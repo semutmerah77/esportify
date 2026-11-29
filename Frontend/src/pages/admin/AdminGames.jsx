@@ -33,6 +33,8 @@ function AdminGames() {
   // Dialog konfirmasi: { type: "delete" | "deactivate", game }
   const [confirm, setConfirm] = useState(null);
   const [working, setWorking] = useState(false);
+  // Popup peringatan saat game tidak bisa dihapus: { game, text }
+  const [blocked, setBlocked] = useState(null);
 
   const loadAll = async () => {
     const [cats, gameList] = await Promise.all([getCategories(), getGames()]);
@@ -83,8 +85,12 @@ function AdminGames() {
       setGames((prev) => prev.filter((g) => g.id !== game.id));
       setMessage({ text: "Game berhasil dihapus.", type: "success" });
     } catch (err) {
-      // 422: "Game tidak dapat dihapus karena sudah memiliki turnamen."
-      setMessage({ text: errorText(err), type: "error" });
+      // 409/422: game sudah punya turnamen -> popup peringatan
+      if (err.status === 409 || err.status === 422) {
+        setBlocked({ game, text: errorText(err) });
+      } else {
+        setMessage({ text: errorText(err), type: "error" });
+      }
     } finally {
       setWorking(false);
       setConfirm(null);
@@ -94,10 +100,6 @@ function AdminGames() {
   return (
     <>
       <h1 className="admin-title">Kelola Game</h1>
-
-      {message.text && (
-        <p className={`admin-message ${message.type}`}>{message.text}</p>
-      )}
 
       {/* ===== Kategori ===== */}
       <section className="admin-panel game-section">
@@ -313,6 +315,82 @@ function AdminGames() {
           <p>Apakah anda yakin ingin menghapus game "{confirm.game.name}"</p>
           <p>Data yang sudah dihapus tidak dapat dikembalikan</p>
         </ConfirmDialog>
+      )}
+
+      {blocked && (
+        <div
+          className="admin-modal-backdrop"
+          onMouseDown={() => setBlocked(null)}
+        >
+          <div
+            className="admin-modal admin-confirm admin-notice"
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="blocked-title"
+            onMouseDown={(e) => e.stopPropagation()}
+          >
+            <span className="admin-confirm-icon warning">
+              <Icon name="alert" size={28} />
+            </span>
+            <h2 id="blocked-title">Game tidak dapat dihapus</h2>
+            <div className="admin-confirm-text">
+              <p>{blocked.text}</p>
+            </div>
+            <div className="admin-modal-actions">
+              <button
+                type="button"
+                className="admin-warn-btn"
+                autoFocus
+                onClick={() => setBlocked(null)}
+              >
+                Mengerti
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+      {message.text && (
+        <div
+          className="admin-modal-backdrop"
+          onMouseDown={() => setMessage({ text: "", type: "" })}
+        >
+          <div
+            className="admin-modal admin-confirm admin-notice"
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="notice-title"
+            onMouseDown={(e) => e.stopPropagation()}
+          >
+            <span
+              className={`admin-confirm-icon ${
+                message.type === "error" ? "danger" : "success"
+              }`}
+            >
+              <Icon
+                name={message.type === "error" ? "alert" : "check"}
+                size={28}
+              />
+            </span>
+            <h2 id="notice-title">
+              {message.type === "error" ? "Terjadi kesalahan" : "Berhasil"}
+            </h2>
+            <div className="admin-confirm-text">
+              <p>{message.text}</p>
+            </div>
+            <div className="admin-modal-actions">
+              <button
+                type="button"
+                className={
+                  message.type === "error" ? "admin-danger-btn" : "admin-ok-btn"
+                }
+                autoFocus
+                onClick={() => setMessage({ text: "", type: "" })}
+              >
+                OK
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </>
   );
