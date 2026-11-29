@@ -64,6 +64,9 @@ use App\Http\Controllers\Player\HomePlayerController;
 use App\Http\Controllers\Player\NotifikasiController;
 use App\Http\Controllers\Player\KelolaRefundTurnamenController;
 use App\Http\Controllers\Api\Player\KategoriController as PlayerKategoriController;
+use App\Http\Controllers\Player\PengajuanKomunitasController;
+use App\Http\Controllers\Player\KomunitasController;
+use App\Http\Controllers\Admin\VerifikasiKomunitasController;
 
 // ==========================================
 // AUTHENTICATION
@@ -90,6 +93,18 @@ Route::get('/provinsi/{id_provinsi}/kota', [
     LokasiController::class,
     'kota'
 ]);
+
+
+// ==========================================
+// FASE 3 PB-03: JELAJAH KOMUNITAS (publik, Guest & Player — R12.01)
+// Token Player opsional: jika dikirim, status keanggotaan ikut dihitung.
+// ==========================================
+
+Route::prefix('komunitas')->group(function () {
+    Route::get('/', [KomunitasController::class, 'lihatDaftarKomunitas']);
+    Route::get('/cari', [KomunitasController::class, 'cariKomunitas']);
+    Route::get('/{id}', [KomunitasController::class, 'lihatProfilKomunitas'])->whereNumber('id');
+});
 
 
 // ==========================================
@@ -374,6 +389,19 @@ Route::middleware('auth:sanctum')->group(function () {
             Route::get('/', [NotifikasiController::class, 'tampilkanDaftarNotifikasi']);
             Route::post('/tandai-semua-dibaca', [NotifikasiController::class, 'tandaiSemuaDibaca']);
             Route::post('/{id}/buka', [NotifikasiController::class, 'bukaNotifikasi'])->whereUuid('id');
+        });
+
+
+        // ==========================================
+        // FASE 3 PB-01: PENGAJUAN KOMUNITAS & KOMUNITAS SAYA
+        // ==========================================
+
+        Route::get('/komunitas-saya', [PengajuanKomunitasController::class, 'lihatKomunitasDiikuti'])
+            ->middleware('permission:lihat_komunitas_diikuti');
+
+        Route::middleware('permission:ajukan_komunitas')->group(function () {
+            Route::get('/pengajuan-komunitas', [PengajuanKomunitasController::class, 'lihatStatusPengajuanKomunitas']);
+            Route::post('/pengajuan-komunitas', [PengajuanKomunitasController::class, 'ajukanKomunitas']);
         });
         
         // ==========================================
@@ -1207,7 +1235,20 @@ Route::middleware(['auth:sanctum', 'role:admin'])
                 'destroy'
             ])->middleware('permission:hapus_data_kategori');
 
+            
+            // ==========================================
+            // FASE 3 PB-02: MODERASI PENGAJUAN KOMUNITAS
+            // ==========================================
+
+            Route::middleware('permission:verifikasi_pengajuan_komunitas')
+                ->prefix('pengajuan-komunitas')
+                ->group(function () {
+                    Route::get('/', [VerifikasiKomunitasController::class, 'lihatDaftarPengajuanKomunitas']);
+                    Route::get('/{id}', [VerifikasiKomunitasController::class, 'lihatDetailPengajuanKomunitas'])->whereNumber('id');
+                    Route::post('/{id}/setujui', [VerifikasiKomunitasController::class, 'setujuiPengajuanKomunitas'])->whereNumber('id');
+                    Route::post('/{id}/tolak', [VerifikasiKomunitasController::class, 'tolakPengajuanKomunitas'])->whereNumber('id');
+                });
+
         });
 
     });
-?>
