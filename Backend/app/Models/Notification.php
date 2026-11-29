@@ -69,6 +69,9 @@ class Notification extends DatabaseNotification
     public const JENIS_PENGAJUAN_DISETUJUI = 'pengajuan_disetujui';
     public const JENIS_PENGAJUAN_PERLU_REVISI = 'pengajuan_perlu_revisi';
     public const JENIS_PENGAJUAN_DITOLAK = 'pengajuan_ditolak';
+    // Fase 3 PB-02 (R16.03)
+    public const JENIS_PENGAJUAN_KOMUNITAS_DISETUJUI = 'pengajuan_komunitas_disetujui';
+    public const JENIS_PENGAJUAN_KOMUNITAS_DITOLAK = 'pengajuan_komunitas_ditolak';
 
     /** R10.15: peran pengirim. */
     public const PENGIRIM_PENYELENGGARA = 'Penyelenggara';
@@ -339,6 +342,45 @@ class Notification extends DatabaseNotification
             'terkait' => static::terkaitPengajuan($pengajuan),
             'tautan' => $tautan,
         ], $kunci);
+    }
+
+    /**
+     * Fase 3 PB-02 — SD Verifikasi Pengajuan Komunitas: buatNotifikasiHasilPengajuanKomunitas(pengajuan) — R16.03.
+     * Disetujui: mengarah ke beranda komunitas. Ditolak: memuat alasan penolakan.
+     */
+    public static function buatNotifikasiHasilPengajuanKomunitas(PengajuanKomunitas $pengajuan): void
+    {
+        $idPengaju = Player::whereKey($pengajuan->id_player)->value('id_user');
+        if (!$idPengaju) {
+            return;
+        }
+
+        $id = $pengajuan->id_pengajuan_komunitas;
+        $nama = $pengajuan->nama_komunitas;
+        $admin = ['peran' => self::PENGIRIM_ADMIN, 'nama' => 'Admin ESPORTIFY'];
+
+        if ($pengajuan->status_pengajuan_komunitas === PengajuanKomunitas::STATUS_DISETUJUI) {
+            $idKomunitas = Komunitas::where('id_pengajuan_komunitas', $id)->value('id_komunitas');
+            static::kirim([$idPengaju], self::JENIS_PENGAJUAN_KOMUNITAS_DISETUJUI, [
+                'judul' => 'Pengajuan komunitas disetujui',
+                'pesan' => "Pengajuan komunitas \"{$nama}\" disetujui. Komunitas sudah dipublikasikan dan kamu menjadi Admin Komunitas.",
+                'pengirim' => $admin,
+                'terkait' => ['tipe' => 'komunitas', 'id' => $idKomunitas, 'nama' => $nama],
+                'tautan' => "/komunitas/{$idKomunitas}",
+            ], "pengajuan_komunitas_disetujui:pengajuan_komunitas:{$id}");
+
+            return;
+        }
+
+        if ($pengajuan->status_pengajuan_komunitas === PengajuanKomunitas::STATUS_DITOLAK) {
+            static::kirim([$idPengaju], self::JENIS_PENGAJUAN_KOMUNITAS_DITOLAK, [
+                'judul' => 'Pengajuan komunitas ditolak',
+                'pesan' => "Pengajuan komunitas \"{$nama}\" ditolak. Alasan: {$pengajuan->alasan_penolakan}",
+                'pengirim' => $admin,
+                'terkait' => ['tipe' => 'pengajuan_komunitas', 'id' => $id, 'nama' => $nama],
+                'tautan' => '/komunitas-saya?tab=status-pengajuan',
+            ], "pengajuan_komunitas_ditolak:pengajuan_komunitas:{$id}");
+        }
     }
 
     /**

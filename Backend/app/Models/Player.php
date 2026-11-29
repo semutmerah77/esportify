@@ -66,11 +66,27 @@ class Player extends Model
 
     /**
      * SD: lihatKomunitasDiikuti(id_player).
-     * Tabel Komunitas baru ada di Fase 3; sementara selalu kosong (keputusan SA).
+     * Komunitas Aktif yang diikuti Player (keanggotaan Aktif), terbaru bergabung di atas.
+     * Home memakai batas 5 (BATAS_HOME); halaman Komunitas Saya mengirim null (semua).
      */
-    public static function lihatKomunitasDiikuti(int $idPlayer): array
+    public static function lihatKomunitasDiikuti(int $idPlayer, ?int $batas = self::BATAS_HOME): array
     {
-        return ['total' => 0, 'data' => collect()];
+        $query = Komunitas::aktif()
+            ->join('anggota_komunitas as ak', 'ak.id_komunitas', '=', 'komunitas.id_komunitas')
+            ->where('ak.id_player', $idPlayer)
+            ->where('ak.status_anggota', AnggotaKomunitas::STATUS_AKTIF);
+
+        $data = (clone $query)
+            ->denganRingkasan()
+            ->addSelect(['ak.role_komunitas', 'ak.tanggal_bergabung'])
+            ->orderByDesc('ak.tanggal_bergabung')
+            ->when($batas, fn ($q) => $q->limit($batas))
+            ->get();
+
+        return [
+            'total' => $query->count(),
+            'data' => $data,
+        ];
     }
 
     /**
@@ -97,4 +113,3 @@ class Player extends Model
         return $this->user->tandaiSemuaNotifikasiDibaca();
     }
 }
-?>

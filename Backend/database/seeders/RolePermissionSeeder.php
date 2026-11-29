@@ -50,6 +50,9 @@ class RolePermissionSeeder extends Seeder
             
             // Pembatalan Turnamen (PB-25)
             'verifikasi_pembatalan_turnamen',
+            
+            // Fase 3 PB-02: Moderasi Pengajuan Komunitas
+            'verifikasi_pengajuan_komunitas',
         ];
 
         // Permission untuk Player
@@ -104,6 +107,9 @@ class RolePermissionSeeder extends Seeder
             'chat_player',
             'lihat_home_player',
             'lihat_notifikasi',
+            // Fase 3 PB-01: Pengajuan Komunitas & Komunitas Saya
+            'ajukan_komunitas',
+            'lihat_komunitas_diikuti',
         ];
 
         $admin = Role::findByName('admin', 'web');

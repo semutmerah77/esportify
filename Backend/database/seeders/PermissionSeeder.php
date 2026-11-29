@@ -96,6 +96,11 @@ class PermissionSeeder extends Seeder
             'chat_player',
             'lihat_home_player',
             'lihat_notifikasi',
+
+            // Fase 3: Komunitas (PB-01 & PB-02)
+            'ajukan_komunitas',
+            'lihat_komunitas_diikuti',
+            'verifikasi_pengajuan_komunitas',
         ];
 
         foreach ($permissions as $permission) {
