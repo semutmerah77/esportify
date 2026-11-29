@@ -1,12 +1,15 @@
 import { useEffect } from "react";
 import Icon from "../icon";
 
-function CommunitySuccessDialog({ title, message, onClose }) {
+// Popup hasil aksi di tengah layar. tone: "success" | "error" | "info"
+function CommunitySuccessDialog({ title, message, tone = "success", onClose }) {
   useEffect(() => {
     const onKey = (e) => e.key === "Escape" && onClose();
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
+
+  const icon = tone === "error" ? "alert" : tone === "info" ? "info" : "check";
 
   return (
     <div
@@ -19,8 +22,8 @@ function CommunitySuccessDialog({ title, message, onClose }) {
         aria-modal="true"
         aria-labelledby="cm-success-title"
       >
-        <span className="cm-success-ic">
-          <Icon name="check" size={24} />
+        <span className={`cm-success-ic ${tone}`}>
+          <Icon name={icon} size={24} />
         </span>
         <h3 id="cm-success-title">{title}</h3>
         {message && <p>{message}</p>}

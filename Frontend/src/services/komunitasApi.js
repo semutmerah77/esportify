@@ -223,3 +223,64 @@ export async function rejectSubmission(id, reason) {
 // 422 "Pengajuan komunitas ini sudah diproses." -> daftar dimuat ulang
 export const isAlreadyProcessed = (err) =>
   err?.status === 422 && /sudah diproses/i.test(err?.message || "");
+
+// ---------- PB-04: Keanggotaan (Player) ----------
+
+// POST /komunitas/{id}/gabung (tanpa body). Langsung jadi anggota (R12.06).
+export async function joinCommunity(id) {
+  const res = await apiRequest(`/komunitas/${encodeURIComponent(id)}/gabung`, {
+    method: "POST",
+  });
+  const d = res?.data ?? {};
+  return {
+    message: res?.message || "",
+    role: d.role_komunitas ?? "Anggota",
+    members: Number(d.jumlah_anggota ?? 0),
+    goToHome: d.arahkan_ke_beranda === true,
+  };
+}
+
+// POST /komunitas/{id}/keluar (tanpa body).
+// diarsipkan = true -> profil komunitas sudah 404, jangan dibuka lagi.
+export async function leaveCommunity(id) {
+  const res = await apiRequest(`/komunitas/${encodeURIComponent(id)}/keluar`, {
+    method: "POST",
+  });
+  const d = res?.data ?? {};
+  return {
+    message: res?.message || "",
+    archived: d.diarsipkan === true,
+    replacement: d.admin_pengganti ? mapPerson(d.admin_pengganti) : null,
+  };
+}
+
+// GET /komunitas/{id}/anggota?keyword=&page= (hanya anggota aktif, 20 per halaman)
+export async function getCommunityMembers(
+  id,
+  { keyword = "", page = 1, signal } = {},
+) {
+  const query = new URLSearchParams({ page: String(page) });
+  const k = String(keyword).trim().slice(0, 50);
+  if (k) query.set("keyword", k);
+  const res = await apiRequest(
+    `/komunitas/${encodeURIComponent(id)}/anggota?${query}`,
+    { signal },
+  );
+  const m = res?.meta ?? {};
+  return {
+    items: (res?.data ?? []).map((p) => ({
+      id: p.id_player,
+      username: p.username ?? "",
+      avatar: p.avatar_url || null,
+      role: p.role_komunitas ?? "Anggota", // "Admin" | "Anggota"
+      joinedAt: p.tanggal_bergabung ?? "",
+    })),
+    page: Number(m.halaman ?? page),
+    lastPage: Number(m.halaman_terakhir ?? 1),
+    total: Number(m.total ?? 0),
+    myRole: m.role_saya ?? null,
+    adminCount: Number(m.jumlah_admin ?? 0),
+    adminMax: Number(m.maks_admin ?? 5),
+    message: res?.message || "",
+  };
+}
