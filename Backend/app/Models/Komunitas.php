@@ -10,7 +10,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
- * Fase 3 — Komunitas (R12.01–R12.04, R12.09).
+ * Fase 3 — Komunitas (R12.01–R12.04, R12.09, R13.04).
  * Nama & tujuan berasal dari pengajuan_komunitas.
  */
 class Komunitas extends Model
@@ -112,6 +112,15 @@ class Komunitas extends Model
             ->orderBy('komunitas.id_komunitas')
             ->limit($batas)
             ->get();
+    }
+
+    /**
+     * SD Keluar: arsipkan() — R13.04.
+     * Satu-satunya anggota keluar → komunitas Diarsipkan (tidak tampil di daftar, pencarian, profil).
+     */
+    public function arsipkan(): void
+    {
+        $this->update(['status_komunitas' => self::STATUS_DIARSIPKAN]);
     }
 
     /** Tanggal dikirim sebagai "Y-m-d H:i:s" waktu lokal (bukan ISO UTC) agar FE tidak bergeser tanggal. */
