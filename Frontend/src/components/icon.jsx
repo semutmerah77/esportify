@@ -71,6 +71,8 @@ import {
   ClipboardCheck,
   Phone,
   Building2,
+  UsersRound,
+  ArrowUpDown,
 } from "lucide-react";
 
 // Untuk menambah ikon: import di atas, lalu tambah satu baris di objek icons.
@@ -150,6 +152,8 @@ const icons = {
   "clipboard-check": ClipboardCheck,
   phone: Phone,
   building: Building2,
+  "users-round": UsersRound,
+  "arrow-up-down": ArrowUpDown,
 };
 
 function Icon({ name, size = 16 }) {

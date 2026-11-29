@@ -37,6 +37,10 @@ import KelolaTurnamen from "./pages/kelola/KelolaTurnamen";
 import PesertaTurnamen from "./pages/tournament/PesertaTurnamen";
 import TournamentCancellation from "./pages/kelola/TournamentCancellation";
 import AdminCancellationDetail from "./pages/admin/AdminCancellationDetail";
+import MyCommunities from "./pages/komunitas/MyCommunities";
+import SearchCommunities from "./pages/komunitas/SearchCommunities";
+import CommunityProfile from "./pages/komunitas/CommunityProfile";
+import AdminCommunitySubmissions from "./pages/admin/AdminCommunitySubmissions";
 
 function App() {
   return (
@@ -50,6 +54,8 @@ function App() {
             Klik "Lihat Detail" akan diarahkan ke login oleh ProtectedRoute. */}
         <Route element={<UserLayout />}>
           <Route path="/turnamen/cari" element={<SearchTournaments />} />
+          <Route path="/komunitas" element={<SearchCommunities />} />
+          <Route path="/komunitas/:id" element={<CommunityProfile />} />
         </Route>
 
         {/* Khusus user biasa: admin diarahkan ke /admin */}
@@ -93,6 +99,7 @@ function App() {
             <Route path="/obrolan" element={<Obrolan />} />
             <Route path="/obrolan/:id" element={<Obrolan />} />
             <Route path="/notifikasi" element={<Notifications />} />
+            <Route path="/komunitas-saya" element={<MyCommunities />} />
           </Route>
         </Route>
 
@@ -118,6 +125,10 @@ function App() {
               element={<AdminCancellationDetail />}
             />
             <Route path="pengajuan/:id" element={<AdminSubmissionDetail />} />
+            <Route
+              path="komunitas/pengajuan"
+              element={<AdminCommunitySubmissions />}
+            />
           </Route>
         </Route>
       </Routes>

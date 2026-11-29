@@ -1,5 +1,6 @@
 import { apiRequest } from "./httpClient";
 import { homeCache } from "./homeCache";
+import { mapCommunity } from "./komunitasApi";
 
 const TTL_MS = 45 * 1000; // 30-60 detik sesuai kontrak
 
@@ -33,7 +34,7 @@ function mapHome(d) {
     },
     community: {
       total: community.total ?? 0,
-      items: community.data ?? [], // selalu kosong sampai Fase 3
+      items: (community.data ?? []).map(mapCommunity), // maks 5, field sama seperti /komunitas-saya
     },
     squads: {
       total: squads.total ?? 0,

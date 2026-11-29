@@ -69,6 +69,18 @@ function AdminSidebar({ open, locked, onNavigate, onLogout }) {
       </NavLink>
 
       {locked ? (
+        <Locked icon="user-plus" label="Pengajuan Komunitas" />
+      ) : (
+        <NavLink
+          to="/admin/komunitas/pengajuan"
+          className={navClass}
+          onClick={onNavigate}
+        >
+          <Icon name="user-plus" size={16} /> Pengajuan Komunitas
+        </NavLink>
+      )}
+
+      {locked ? (
         <Locked icon="gamepad" label="Kelola Game" />
       ) : (
         <NavLink to="/admin/games" className={navClass} onClick={onNavigate}>

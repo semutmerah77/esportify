@@ -1623,6 +1623,75 @@ p.admin-message {
   cursor: not-allowed;
 }
 
+/* Popup berhasil / gagal di Kelola Game */
+.admin-confirm-icon.success {
+  color: #34d6a3;
+  background: rgba(34, 197, 94, 0.14);
+}
+.admin-ok-btn {
+  min-height: 36px;
+  padding: 0 22px;
+  border: 0;
+  border-radius: 8px;
+  background: #22c55e;
+  color: #06210f;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.admin-ok-btn:hover {
+  background: #1fb554;
+}
+
+/* Popup hasil aksi (berhasil / gagal / peringatan) */
+.admin-notice {
+  text-align: center;
+}
+.admin-notice .admin-confirm-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 60px;
+  height: 60px;
+  margin: 4px auto 0;
+  border-radius: 50%;
+}
+.admin-notice .admin-confirm-icon.success {
+  box-shadow: 0 0 0 8px rgba(34, 197, 94, 0.08);
+}
+.admin-notice .admin-confirm-icon.danger {
+  box-shadow: 0 0 0 8px rgba(239, 68, 68, 0.08);
+}
+.admin-notice .admin-confirm-icon.warning {
+  box-shadow: 0 0 0 8px rgba(245, 158, 11, 0.08);
+}
+.admin-notice h2 {
+  margin: 18px 0 8px;
+  font-size: 20px;
+}
+.admin-notice .admin-confirm-text {
+  font-size: 14px;
+  line-height: 1.6;
+  color: #aab4c8;
+}
+.admin-notice .admin-confirm-text p {
+  margin: 0 0 4px;
+}
+.admin-notice .admin-modal-actions {
+  justify-content: center;
+  margin-top: 22px;
+}
+.admin-notice .admin-modal-actions button {
+  width: 100%;
+  min-height: 40px;
+}
+.admin-notice .admin-modal-actions button:focus {
+  outline: none;
+}
+.admin-notice .admin-modal-actions button:focus-visible {
+  box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.25);
+}
+
 /* ========== Responsive ========== */
 @media (max-width: 768px) {
   .admin-menu-btn {

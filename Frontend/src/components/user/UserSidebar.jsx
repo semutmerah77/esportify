@@ -49,6 +49,23 @@ const squadItems = [
   },
 ];
 
+const communityItems = [
+  {
+    label: "Cari Komunitas",
+    to: "/komunitas",
+    icon: "search",
+    locked: false,
+    communityFrom: "search",
+  },
+  {
+    label: "Komunitas Saya",
+    to: "/komunitas-saya",
+    icon: "users-round",
+    locked: true,
+    communityFrom: "mine",
+  },
+];
+
 function UserSidebar({
   open,
   onNavigate,
@@ -74,6 +91,9 @@ function UserSidebar({
     pathname.startsWith("/squad") ||
       (pathname.startsWith("/player") && !playerFromTournament),
   );
+  const [communityOpen, setCommunityOpen] = useState(
+    pathname.startsWith("/komunitas"),
+  );
   const [showGate, setShowGate] = useState(false);
 
   // Pindah halaman (mis. dari Notifikasi): buka grup menu yang sesuai agar menu aktif terlihat
@@ -89,6 +109,7 @@ function UserSidebar({
       (pathname.startsWith("/player") && !playerFromTournament)
     )
       setSquadOpen(true);
+    if (pathname.startsWith("/komunitas")) setCommunityOpen(true);
   }, [pathname]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const returnTo = `${pathname}${search}`;
@@ -126,6 +147,31 @@ function UserSidebar({
     }
   };
 
+  // Ingat halaman daftar komunitas terakhir (Cari Komunitas / Komunitas Saya)
+  const communityList =
+    pathname === "/komunitas"
+      ? "search"
+      : pathname === "/komunitas-saya"
+        ? "mine"
+        : null;
+  useEffect(() => {
+    if (!communityList) return;
+    try {
+      sessionStorage.setItem("community-list-from", communityList);
+    } catch {
+      /* penyimpanan tidak tersedia: pakai default */
+    }
+  }, [communityList]);
+
+  const communityFrom = () => {
+    if (state?.communityFrom) return state.communityFrom;
+    try {
+      return sessionStorage.getItem("community-list-from") || "search";
+    } catch {
+      return "search";
+    }
+  };
+
   // Ingat halaman daftar turnamen terakhir yang dibuka (Cari Turnamen / Turnamen Saya).
   // Hanya halaman daftarnya, bukan detail, supaya detail mengikuti asalnya.
   const tournamentArea =
@@ -153,6 +199,9 @@ function UserSidebar({
 
   const isItemActive = (item) => {
     if (fromHome) return false;
+    // Profil komunitas (/komunitas/:id): menu mengikuti asal (Cari Komunitas atau Komunitas Saya)
+    if (/^\/komunitas\/[^/]+$/.test(pathname) && item.communityFrom)
+      return communityFrom() === item.communityFrom;
     // Detail squad (/squad/:id): menu yang aktif mengikuti asal halaman (Cari Squad atau Squad Saya)
     // PB-23: profil Player (/player/:id) mengikuti asalnya.
     // Dari Turnamen (state.area = "turnamen") -> Cari Turnamen / Turnamen Saya; selain itu -> menu Squad.
@@ -262,6 +311,51 @@ function UserSidebar({
                 to={item.to}
                 end={item.to === "/turnamen/cari"}
                 className={`admin-nav-item ${active ? "active" : ""}`}
+                onClick={onNavigate}
+              >
+                <Icon name={item.icon} size={15} /> {item.label}
+              </NavLink>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Menu komunitas (PB-01/03): Cari Komunitas terbuka untuk guest */}
+      <button
+        type="button"
+        className="admin-nav-item admin-nav-toggle"
+        onClick={() => setCommunityOpen((previous) => !previous)}
+        aria-expanded={communityOpen}
+      >
+        <Icon name="users-round" size={16} /> Komunitas
+        <Icon name={communityOpen ? "chevron-up" : "chevron-down"} size={14} />
+      </button>
+
+      {communityOpen && (
+        <div className="admin-submenu">
+          {communityItems.map((item) => {
+            if (guest && item.locked) {
+              return (
+                <button
+                  key={item.to}
+                  type="button"
+                  className="admin-nav-item guest-locked-item"
+                  onClick={handleLockedClick}
+                  title="Masuk untuk menggunakan fitur ini"
+                  aria-label={`${item.label}, perlu login`}
+                >
+                  <Icon name={item.icon} size={15} /> {item.label}
+                  <Icon name="lock" size={13} />
+                </button>
+              );
+            }
+
+            return (
+              <NavLink
+                key={item.to}
+                to={item.to}
+                end
+                className={`admin-nav-item ${isItemActive(item) ? "active" : ""}`}
                 onClick={onNavigate}
               >
                 <Icon name={item.icon} size={15} /> {item.label}

@@ -245,13 +245,47 @@ function UserHome() {
         </Section>
       )}
 
-      {/* ---------- Komunitas diikuti (selalu kosong sampai Fase 3) ---------- */}
+      {/* ---------- Komunitas diikuti ---------- */}
       {!error && (
-        <Section title="Komunitas diikuti">
-          {loading ? (
-            <SkeletonCards count={1} />
-          ) : (
+        <Section
+          title="Komunitas diikuti"
+          showAll={home && home.community.total > home.community.items.length}
+          onAll={() => navigate("/komunitas-saya")}
+        >
+          {loading && <SkeletonCards count={1} />}
+          {home && home.community.items.length === 0 && (
             <p className="hm-empty">Belum ada komunitas</p>
+          )}
+          {home && home.community.items.length > 0 && (
+            <div className="hm-grid joined">
+              {home.community.items.map((c) => (
+                <article
+                  key={c.id}
+                  className="hm-card"
+                  onClick={() => go(`/komunitas/${c.id}`)}
+                >
+                  <div className="hm-card-top">
+                    <h3 title={c.name}>{c.name}</h3>
+                    {c.role && (
+                      <Badge tone={c.role === "Admin" ? "amber" : "gray"}>
+                        {c.role}
+                      </Badge>
+                    )}
+                  </div>
+                  <ul className="hm-meta">
+                    <li>
+                      <Icon name="user" size={14} />{" "}
+                      {c.members.toLocaleString("id-ID")} anggota
+                    </li>
+                  </ul>
+                  <div className="hm-card-foot">
+                    <DetailButton onClick={() => go(`/komunitas/${c.id}`)}>
+                      Detail
+                    </DetailButton>
+                  </div>
+                </article>
+              ))}
+            </div>
           )}
         </Section>
       )}
