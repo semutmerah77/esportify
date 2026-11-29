@@ -40,6 +40,10 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
-        //
+        // Semua error di /api/* (termasuk belum login) dikembalikan sebagai JSON,
+        // walaupun request dibuka langsung dari browser tanpa header Accept: application/json.
+        $exceptions->shouldRenderJsonWhen(
+            fn (Request $request, \Throwable $e) => $request->is('api/*') || $request->expectsJson()
+        );
     })
     ->create();
