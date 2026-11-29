@@ -7,13 +7,15 @@ use App\Models\AnggotaKomunitas;
 use App\Models\Komunitas;
 use App\Models\Player;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 
 /**
  * Fase 3 PB-03 — Jelajah Komunitas (US04–US07, R12.01–R12.04, R12.09).
- * SD Jelajahi Komunitas (KomunitasController).
- * Endpoint di sini publik: Guest dan Player sama-sama bisa melihat daftar & profil (R12.01).
- * Jika request membawa token Player, status keanggotaannya ikut dikirim.
+ * Fase 3 PB-04 — Keanggotaan Komunitas (R12.05–R12.07, R13.03, R13.04).
+ * SD Jelajahi Komunitas, SD Bergabung Komunitas, SD Keluar Komunitas (KomunitasController).
+ * Daftar, cari, dan profil bersifat publik (Guest & Player). Jika request membawa token Player,
+ * status keanggotaannya ikut dikirim. Gabung, keluar, dan daftar anggota wajib login.
  */
 class KomunitasController extends Controller
 {
@@ -151,6 +153,213 @@ class KomunitasController extends Controller
                 ],
             ],
         ]);
+    }
+
+    /**
+     * POST /komunitas/{id}/gabung
+     * Class Player: gabungKomunitas(id_komunitas) — langsung jadi anggota tanpa persetujuan (R12.06).
+     */
+    public function gabungKomunitas(Request $request, $id)
+    {
+        $player = $request->user()->player;
+        if (!$player) {
+            return $this->bukanPlayer();
+        }
+
+        $hasil = DB::transaction(function () use ($id, $player) {
+            // Kunci baris komunitas agar klik ganda / request bersamaan tidak membuat data dobel
+            $komunitas = Komunitas::aktif()->lockForUpdate()->find($id);
+            if (!$komunitas) {
+                return null;
+            }
+
+            // SD: pernahDikeluarkan(id_komunitas, id_player) — R12.07
+            if (AnggotaKomunitas::pernahDikeluarkan($komunitas->id_komunitas, $player->id_player)) {
+                return 'Kamu telah dikeluarkan dan tidak dapat bergabung kembali ke komunitas ini.';
+            }
+
+            // SD: cekKeanggotaan(id_komunitas, id_player)
+            $anggota = AnggotaKomunitas::cekKeanggotaan($komunitas->id_komunitas, $player->id_player);
+            if ($anggota?->status_anggota === AnggotaKomunitas::STATUS_AKTIF) {
+                return 'Kamu sudah menjadi anggota komunitas ini.';
+            }
+
+            // SD: gabung(id_komunitas, id_player) — R12.06
+            return AnggotaKomunitas::gabung($komunitas->id_komunitas, $player->id_player);
+        });
+
+        if ($hasil === null) {
+            return $this->komunitasTidakDitemukan();
+        }
+        if (is_string($hasil)) {
+            return response()->json(['success' => false, 'message' => $hasil], 422);
+        }
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Kamu berhasil bergabung ke komunitas.',
+            'data' => [
+                'id_komunitas' => $hasil->id_komunitas,
+                'role_komunitas' => $hasil->role_komunitas,
+                'status_anggota' => $hasil->status_anggota,
+                'tanggal_bergabung' => $hasil->tanggal_bergabung?->toDateTimeString(),
+                'jumlah_anggota' => Komunitas::find($hasil->id_komunitas)->anggotaAktif()->count(),
+                'arahkan_ke_beranda' => true,
+            ],
+        ]);
+    }
+
+    /**
+     * POST /komunitas/{id}/keluar
+     * Class Player: keluarKomunitas(id_komunitas) — R13.03, R13.04.
+     * Satu transaksi:
+     *   1. adminTerakhir() → jika masih ada anggota lain, angkatAdminPengganti()
+     *   2. keluar()
+     *   3. jika ia satu-satunya anggota → komunitas arsipkan()
+     */
+    public function keluarKomunitas(Request $request, $id)
+    {
+        $player = $request->user()->player;
+        if (!$player) {
+            return $this->bukanPlayer();
+        }
+
+        $hasil = DB::transaction(function () use ($id, $player) {
+            $komunitas = Komunitas::aktif()->lockForUpdate()->find($id);
+            if (!$komunitas) {
+                return null;
+            }
+
+            // SD: cekKeanggotaan(id_komunitas, id_player)
+            $anggota = AnggotaKomunitas::cekKeanggotaan($komunitas->id_komunitas, $player->id_player);
+            if ($anggota?->status_anggota !== AnggotaKomunitas::STATUS_AKTIF) {
+                return 'Kamu bukan anggota komunitas ini.';
+            }
+
+            $adminPengganti = null;
+
+            // SD: adminTerakhir(id_komunitas, id_player) — R13.04
+            if (AnggotaKomunitas::adminTerakhir($komunitas->id_komunitas, $player->id_player)) {
+                // SD: angkatAdminPengganti(id_komunitas, id_player) — null jika tidak ada anggota lain
+                $adminPengganti = AnggotaKomunitas::angkatAdminPengganti($komunitas->id_komunitas, $player->id_player);
+            }
+
+            // SD: keluar()
+            $anggota->keluar();
+
+            // SD: arsipkan() — ia satu-satunya anggota
+            $diarsipkan = !$komunitas->anggotaAktif()->exists();
+            if ($diarsipkan) {
+                $komunitas->arsipkan();
+            }
+
+            return [
+                'id_komunitas' => $komunitas->id_komunitas,
+                'status_komunitas' => $komunitas->status_komunitas,
+                'diarsipkan' => $diarsipkan,
+                'admin_pengganti' => $adminPengganti ? [
+                    'id_player' => $adminPengganti->id_player,
+                    'username' => $adminPengganti->player?->user?->username,
+                ] : null,
+            ];
+        });
+
+        if ($hasil === null) {
+            return $this->komunitasTidakDitemukan();
+        }
+        if (is_string($hasil)) {
+            return response()->json(['success' => false, 'message' => $hasil], 422);
+        }
+
+        $pesan = match (true) {
+            $hasil['diarsipkan'] => 'Kamu telah keluar. Komunitas diarsipkan karena tidak ada anggota lain.',
+            $hasil['admin_pengganti'] !== null => 'Kamu telah keluar. ' . $hasil['admin_pengganti']['username']
+                . ' otomatis diangkat menjadi Admin Komunitas.',
+            default => 'Kamu telah keluar dari komunitas.',
+        };
+
+        return response()->json([
+            'success' => true,
+            'message' => $pesan,
+            'data' => $hasil,
+        ]);
+    }
+
+    /**
+     * GET /komunitas/{id}/anggota?keyword=&page=
+     * Class Player: lihatDaftarAnggota(id_komunitas, keyword) — hanya anggota aktif yang boleh melihat (R12.02, R12.05).
+     */
+    public function lihatDaftarAnggota(Request $request, $id)
+    {
+        $player = $request->user()->player;
+        if (!$player) {
+            return $this->bukanPlayer();
+        }
+
+        $validator = Validator::make($request->query(), [
+            'keyword' => ['nullable', 'string', 'max:50'],
+        ], [
+            'keyword.max' => 'Kata kunci pencarian maksimal 50 karakter.',
+        ]);
+        if ($validator->fails()) {
+            return response()->json([
+                'success' => false,
+                'message' => $validator->errors()->first(),
+                'errors' => $validator->errors(),
+            ], 422);
+        }
+
+        $komunitas = Komunitas::aktif()->find($id);
+        if (!$komunitas) {
+            return $this->komunitasTidakDitemukan();
+        }
+
+        // SD: cekKeanggotaan(id_komunitas, id_player) — R12.02
+        $anggotaSaya = AnggotaKomunitas::cekKeanggotaan($komunitas->id_komunitas, $player->id_player);
+        if ($anggotaSaya?->status_anggota !== AnggotaKomunitas::STATUS_AKTIF) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Hanya anggota komunitas yang dapat melihat daftar anggota.',
+            ], 403);
+        }
+
+        $keyword = trim((string) $request->query('keyword', ''));
+
+        // SD: getDaftarAnggota(id_komunitas, keyword)
+        $daftarAnggota = AnggotaKomunitas::getDaftarAnggota($komunitas->id_komunitas, $keyword)->withQueryString();
+
+        return response()->json([
+            'success' => true,
+            'message' => $daftarAnggota->total() > 0
+                ? 'Daftar anggota berhasil diambil.'
+                : ($keyword !== '' ? 'Anggota tidak ditemukan.' : 'Belum ada anggota.'),
+            'data' => collect($daftarAnggota->items())->map(fn ($a) => [
+                'id_player' => $a->id_player,
+                'username' => $a->username,
+                'avatar_url' => $a->avatar ? asset('storage/' . $a->avatar) : null,
+                'role_komunitas' => $a->role_komunitas,
+                'tanggal_bergabung' => $a->tanggal_bergabung?->toDateTimeString(),
+            ])->values(),
+            'meta' => [
+                'halaman' => $daftarAnggota->currentPage(),
+                'per_halaman' => $daftarAnggota->perPage(),
+                'total' => $daftarAnggota->total(),
+                'halaman_terakhir' => $daftarAnggota->lastPage(),
+                'role_saya' => $anggotaSaya->role_komunitas,
+                'jumlah_admin' => AnggotaKomunitas::jumlahAdmin($komunitas->id_komunitas),
+                'maks_admin' => AnggotaKomunitas::MAKS_ADMIN,
+            ],
+        ]);
+    }
+
+    private function bukanPlayer()
+    {
+        return response()->json(['success' => false, 'message' => 'Profil player tidak ditemukan.'], 403);
+    }
+
+    private function komunitasTidakDitemukan()
+    {
+        return response()->json(['success' => false, 'message' => 'Komunitas tidak ditemukan.'], 404);
     }
 
     private function statusKeanggotaan(?Player $player, ?AnggotaKomunitas $anggota): string

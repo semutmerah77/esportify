@@ -101,6 +101,10 @@ class PermissionSeeder extends Seeder
             'ajukan_komunitas',
             'lihat_komunitas_diikuti',
             'verifikasi_pengajuan_komunitas',
+            // Fase 3: Keanggotaan Komunitas (PB-04)
+            'gabung_komunitas',
+            'keluar_komunitas',
+            'lihat_anggota_komunitas',
         ];
 
         foreach ($permissions as $permission) {
@@ -113,4 +117,3 @@ class PermissionSeeder extends Seeder
         app(PermissionRegistrar::class)->forgetCachedPermissions();
     }
 }
-?>

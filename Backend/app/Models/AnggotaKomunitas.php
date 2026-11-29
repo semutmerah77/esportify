@@ -2,13 +2,16 @@
 
 namespace App\Models;
 
+use DateTimeInterface;
+use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
  * Fase 3 — Anggota Komunitas (R11.07, R12.02, R12.05–R12.08, R13.02–R13.06).
- * PB-01–PB-03 memakai cekKeanggotaan & getAdminKomunitas; method keanggotaan lain di PB-04.
+ * PB-01–PB-03: cekKeanggotaan, getAdminKomunitas.
+ * PB-04: pernahDikeluarkan, gabung, keluar, adminTerakhir, angkatAdminPengganti, jumlahAdmin, getDaftarAnggota.
  */
 class AnggotaKomunitas extends Model
 {
@@ -25,6 +28,9 @@ class AnggotaKomunitas extends Model
 
     /** R13.02 */
     public const MAKS_ADMIN = 5;
+
+    /** R12.05: daftar anggota per halaman. */
+    public const PER_HALAMAN = 20;
 
     protected $fillable = [
         'id_komunitas',
@@ -71,5 +77,129 @@ class AnggotaKomunitas extends Model
             ->where('status_anggota', self::STATUS_AKTIF)
             ->orderBy('tanggal_bergabung')
             ->get();
+    }
+
+    /**
+     * SD Bergabung: pernahDikeluarkan(id_komunitas, id_player) — R12.07.
+     * Player yang pernah dikeluarkan Admin Komunitas tidak bisa bergabung kembali.
+     */
+    public static function pernahDikeluarkan(int $idKomunitas, int $idPlayer): bool
+    {
+        return static::where('id_komunitas', $idKomunitas)
+            ->where('id_player', $idPlayer)
+            ->where('status_anggota', self::STATUS_DIKELUARKAN)
+            ->exists();
+    }
+
+    /**
+     * SD Bergabung: gabung(id_komunitas, id_player) — R12.06.
+     * Bergabung langsung tanpa persetujuan, role Anggota.
+     * Jika sebelumnya pernah Keluar, baris lama diaktifkan kembali (unik id_komunitas + id_player).
+     */
+    public static function gabung(int $idKomunitas, int $idPlayer): self
+    {
+        $anggota = static::firstOrNew([
+            'id_komunitas' => $idKomunitas,
+            'id_player' => $idPlayer,
+        ]);
+
+        $anggota->fill([
+            'role_komunitas' => self::ROLE_ANGGOTA,
+            'status_anggota' => self::STATUS_AKTIF,
+            'tanggal_bergabung' => now(),
+            'tanggal_keluar' => null,
+        ])->save();
+
+        return $anggota;
+    }
+
+    /** SD Keluar: keluar() — status_anggota = 'Keluar', tanggal_keluar diisi (R13.03). */
+    public function keluar(): void
+    {
+        $this->update([
+            'status_anggota' => self::STATUS_KELUAR,
+            'tanggal_keluar' => now(),
+        ]);
+    }
+
+    /** jumlahAdmin(id_komunitas) — Admin Komunitas aktif (R13.02). */
+    public static function jumlahAdmin(int $idKomunitas): int
+    {
+        return static::where('id_komunitas', $idKomunitas)
+            ->where('role_komunitas', self::ROLE_ADMIN)
+            ->where('status_anggota', self::STATUS_AKTIF)
+            ->count();
+    }
+
+    /** SD Keluar: adminTerakhir(id_komunitas, id_player) — Player adalah satu-satunya Admin Komunitas aktif (R13.04). */
+    public static function adminTerakhir(int $idKomunitas, int $idPlayer): bool
+    {
+        $anggota = static::cekKeanggotaan($idKomunitas, $idPlayer);
+
+        return $anggota
+            && $anggota->status_anggota === self::STATUS_AKTIF
+            && $anggota->role_komunitas === self::ROLE_ADMIN
+            && static::jumlahAdmin($idKomunitas) === 1;
+    }
+
+    /**
+     * SD Keluar: angkatAdminPengganti(id_komunitas, id_player) — R13.04 (dipakai juga R13.05).
+     * Memilih anggota aktif lain yang paling lama bergabung; jika tanggal bergabung sama, dipilih acak.
+     * Mengembalikan anggota yang diangkat, atau null jika tidak ada anggota lain.
+     */
+    public static function angkatAdminPengganti(int $idKomunitas, int $idPlayer): ?self
+    {
+        $kandidat = static::where('id_komunitas', $idKomunitas)
+            ->where('id_player', '!=', $idPlayer)
+            ->where('status_anggota', self::STATUS_AKTIF);
+
+        $tanggalPalingAwal = (clone $kandidat)->min('tanggal_bergabung');
+        if ($tanggalPalingAwal === null) {
+            return null;
+        }
+
+        $pengganti = (clone $kandidat)
+            ->where('tanggal_bergabung', $tanggalPalingAwal)
+            ->inRandomOrder()
+            ->lockForUpdate()
+            ->first();
+
+        $pengganti->update(['role_komunitas' => self::ROLE_ADMIN]);
+
+        return $pengganti;
+    }
+
+    /**
+     * SD Lihat Anggota: getDaftarAnggota(id_komunitas, keyword) — R12.05.
+     * Anggota aktif; Admin Komunitas di atas, lalu yang paling lama bergabung. Cari berdasarkan username.
+     */
+    public static function getDaftarAnggota(int $idKomunitas, ?string $keyword = null): LengthAwarePaginator
+    {
+        return static::query()
+            ->join('players as p', 'p.id_player', '=', 'anggota_komunitas.id_player')
+            ->join('users as u', 'u.id_user', '=', 'p.id_user')
+            ->where('anggota_komunitas.id_komunitas', $idKomunitas)
+            ->where('anggota_komunitas.status_anggota', self::STATUS_AKTIF)
+            ->when($keyword !== null && $keyword !== '', fn ($q) => $q->where(
+                'u.username',
+                'like',
+                '%' . addcslashes($keyword, '%_\\') . '%'
+            ))
+            ->select([
+                'anggota_komunitas.id_player',
+                'u.username',
+                'p.avatar',
+                'anggota_komunitas.role_komunitas',
+                'anggota_komunitas.tanggal_bergabung',
+            ])
+            ->orderByRaw('CASE WHEN anggota_komunitas.role_komunitas = ? THEN 0 ELSE 1 END', [self::ROLE_ADMIN])
+            ->orderBy('anggota_komunitas.tanggal_bergabung')
+            ->orderBy('anggota_komunitas.id_anggota_komunitas')
+            ->paginate(self::PER_HALAMAN);
+    }
+
+    protected function serializeDate(DateTimeInterface $date): string
+    {
+        return $date->format('Y-m-d H:i:s');
     }
 }

@@ -39,7 +39,7 @@ class PengajuanKomunitasController extends Controller
 
     /**
      * POST /pengajuan-komunitas
-     * Class Player: ajukanKomunitas(nama_komunitas, tujuan_komunitas) — R11.01–R11.03.
+     * Class Player: ajukanKomunitas(nama_komunitas, tujuan_komunitas, setuju_ketentuan) — R11.01–R11.03.
      */
     public function ajukanKomunitas(Request $request)
     {
@@ -48,15 +48,18 @@ class PengajuanKomunitasController extends Controller
             return $this->bukanPlayer();
         }
 
-        // SD: validasiForm(nama_komunitas, tujuan_komunitas)
+        // SD: validasiForm(nama_komunitas, tujuan_komunitas, setuju_ketentuan)
         $validator = Validator::make($request->all(), [
             'nama_komunitas' => ['required', 'string', 'max:150'],
             'tujuan_komunitas' => ['required', 'string', 'max:1000'],
+            // R11.02: checkbox Syarat dan Ketentuan wajib dicentang (nilainya tidak disimpan)
+            'setuju_ketentuan' => ['accepted'],
         ], [
             'nama_komunitas.required' => 'Nama komunitas wajib diisi.',
             'nama_komunitas.max' => 'Nama komunitas maksimal 150 karakter.',
             'tujuan_komunitas.required' => 'Tujuan komunitas wajib diisi.',
             'tujuan_komunitas.max' => 'Tujuan komunitas maksimal 1000 karakter.',
+            'setuju_ketentuan.accepted' => 'Kamu wajib menyetujui Syarat dan Ketentuan.',
         ]);
 
         if ($validator->fails()) {

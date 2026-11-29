@@ -403,6 +403,20 @@ Route::middleware('auth:sanctum')->group(function () {
             Route::get('/pengajuan-komunitas', [PengajuanKomunitasController::class, 'lihatStatusPengajuanKomunitas']);
             Route::post('/pengajuan-komunitas', [PengajuanKomunitasController::class, 'ajukanKomunitas']);
         });
+
+        
+        // ==========================================
+        // FASE 3 PB-04: KEANGGOTAAN KOMUNITAS
+        // ==========================================
+
+        Route::prefix('komunitas/{id}')->whereNumber('id')->group(function () {
+            Route::post('/gabung', [KomunitasController::class, 'gabungKomunitas'])
+                ->middleware('permission:gabung_komunitas');
+            Route::post('/keluar', [KomunitasController::class, 'keluarKomunitas'])
+                ->middleware('permission:keluar_komunitas');
+            Route::get('/anggota', [KomunitasController::class, 'lihatDaftarAnggota'])
+                ->middleware('permission:lihat_anggota_komunitas');
+        });
         
         // ==========================================
         // PB-27 & PB-28: CHAT PLAYER, STATUS TERBACA, BLOKIR

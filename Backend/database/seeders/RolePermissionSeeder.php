@@ -110,6 +110,10 @@ class RolePermissionSeeder extends Seeder
             // Fase 3 PB-01: Pengajuan Komunitas & Komunitas Saya
             'ajukan_komunitas',
             'lihat_komunitas_diikuti',
+            // Fase 3 PB-04: Keanggotaan Komunitas
+            'gabung_komunitas',
+            'keluar_komunitas',
+            'lihat_anggota_komunitas',
         ];
 
         $admin = Role::findByName('admin', 'web');

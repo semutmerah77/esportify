@@ -17,25 +17,73 @@ use Illuminate\Support\Facades\Validator;
  */
 class VerifikasiKomunitasController extends Controller
 {
+    private const PER_HALAMAN = 20;
+
     /**
-     * GET /admin/pengajuan-komunitas
-     * Class Admin: lihatDaftarPengajuanKomunitas() — hanya Menunggu, paling lama di atas.
+     * GET /admin/pengajuan-komunitas?status=&page=
+     * Class Admin: lihatDaftarPengajuanKomunitas().
+     * status: Menunggu | Disetujui | Ditolak (kosong = semua).
+     * Urutan: Menunggu dulu (paling lama diajukan di atas), lalu yang sudah diproses (verifikasi terbaru di atas).
      */
-    public function lihatDaftarPengajuanKomunitas()
+    public function lihatDaftarPengajuanKomunitas(Request $request)
     {
-        $daftarPengajuan = PengajuanKomunitas::with('player.user:id_user,username')
-            ->menunggu()
-            ->orderBy('tanggal_pengajuan')
-            ->orderBy('id_pengajuan_komunitas')
-            ->get();
+        $validator = Validator::make($request->query(), [
+            'status' => ['nullable', 'in:' . implode(',', [
+                PengajuanKomunitas::STATUS_MENUNGGU,
+                PengajuanKomunitas::STATUS_DISETUJUI,
+                PengajuanKomunitas::STATUS_DITOLAK,
+            ])],
+        ], [
+            'status.in' => 'Status harus Menunggu, Disetujui, atau Ditolak.',
+        ]);
+        if ($validator->fails()) {
+            return response()->json([
+                'success' => false,
+                'message' => $validator->errors()->first(),
+                'errors' => $validator->errors(),
+            ], 422);
+        }
+
+        $status = $request->query('status');
+
+        $daftarPengajuan = PengajuanKomunitas::with([
+                'player.user:id_user,username',
+                'komunitas:id_komunitas,id_pengajuan_komunitas',
+            ])
+            ->when($status, fn ($q) => $q->where('status_pengajuan_komunitas', $status))
+            ->orderByRaw('CASE WHEN status_pengajuan_komunitas = ? THEN 0 ELSE 1 END', [PengajuanKomunitas::STATUS_MENUNGGU])
+            ->orderByRaw('CASE WHEN status_pengajuan_komunitas = ? THEN tanggal_pengajuan END ASC', [PengajuanKomunitas::STATUS_MENUNGGU])
+            ->orderByRaw('CASE WHEN status_pengajuan_komunitas = ? THEN id_pengajuan_komunitas END ASC', [PengajuanKomunitas::STATUS_MENUNGGU])
+            ->orderByDesc('tanggal_verifikasi')
+            ->orderByDesc('id_pengajuan_komunitas')
+            ->paginate(self::PER_HALAMAN)
+            ->withQueryString();
+
+        // Jumlah per status untuk badge/tab (1 query)
+        $jumlah = PengajuanKomunitas::query()
+            ->selectRaw('status_pengajuan_komunitas, COUNT(*) as total')
+            ->groupBy('status_pengajuan_komunitas')
+            ->pluck('total', 'status_pengajuan_komunitas');
 
         return response()->json([
             'success' => true,
-            'message' => $daftarPengajuan->isEmpty()
-                ? 'Tidak ada pengajuan komunitas yang menunggu.'
-                : 'Daftar pengajuan komunitas berhasil diambil.',
-            'data' => $daftarPengajuan->map(fn ($p) => $this->format($p))->values(),
-            'meta' => ['jumlah_menunggu' => $daftarPengajuan->count()],
+            'message' => $daftarPengajuan->total() > 0
+                ? 'Daftar pengajuan komunitas berhasil diambil.'
+                : match ($status) {
+                    PengajuanKomunitas::STATUS_MENUNGGU => 'Tidak ada pengajuan komunitas yang menunggu.',
+                    null => 'Belum ada pengajuan komunitas.',
+                    default => 'Tidak ada pengajuan komunitas dengan status ' . $status . '.',
+                },
+            'data' => collect($daftarPengajuan->items())->map(fn ($p) => $this->format($p))->values(),
+            'meta' => [
+                'halaman' => $daftarPengajuan->currentPage(),
+                'per_halaman' => $daftarPengajuan->perPage(),
+                'total' => $daftarPengajuan->total(),
+                'halaman_terakhir' => $daftarPengajuan->lastPage(),
+                'jumlah_menunggu' => (int) ($jumlah[PengajuanKomunitas::STATUS_MENUNGGU] ?? 0),
+                'jumlah_disetujui' => (int) ($jumlah[PengajuanKomunitas::STATUS_DISETUJUI] ?? 0),
+                'jumlah_ditolak' => (int) ($jumlah[PengajuanKomunitas::STATUS_DITOLAK] ?? 0),
+            ],
         ]);
     }
 
@@ -45,7 +93,10 @@ class VerifikasiKomunitasController extends Controller
      */
     public function lihatDetailPengajuanKomunitas($id)
     {
-        $pengajuan = PengajuanKomunitas::with('player.user:id_user,username')->find($id);
+        $pengajuan = PengajuanKomunitas::with([
+            'player.user:id_user,username',
+            'komunitas:id_komunitas,id_pengajuan_komunitas',
+        ])->find($id);
         if (!$pengajuan) {
             return $this->tidakDitemukan();
         }
