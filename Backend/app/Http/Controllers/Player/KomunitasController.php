@@ -6,14 +6,16 @@ use App\Http\Controllers\Controller;
 use App\Models\AnggotaKomunitas;
 use App\Models\Komunitas;
 use App\Models\Player;
+use App\Models\PostingKomunitas;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 
 /**
  * Fase 3 PB-03 — Jelajah Komunitas (US04–US07, R12.01–R12.04, R12.09).
- * Fase 3 PB-04 — Keanggotaan Komunitas (R12.05–R12.07, R13.03, R13.04).
- * SD Jelajahi Komunitas, SD Bergabung Komunitas, SD Keluar Komunitas (KomunitasController).
+ * Fase 3 PB-04 — Keanggotaan Komunitas (R12.05–R12.08, R13.04, R13.06).
+ * Fase 3 PB-05 — Beranda Komunitas (R12.02, R14.01).
+ * SD Jelajahi Komunitas, SD Bergabung Komunitas, SD Keluar Komunitas, SD Posting Komunitas (KomunitasController).
  * Daftar, cari, dan profil bersifat publik (Guest & Player). Jika request membawa token Player,
  * status keanggotaannya ikut dikirim. Gabung, keluar, dan daftar anggota wajib login.
  */
@@ -157,7 +159,7 @@ class KomunitasController extends Controller
 
     /**
      * POST /komunitas/{id}/gabung
-     * Class Player: gabungKomunitas(id_komunitas) — langsung jadi anggota tanpa persetujuan (R12.06).
+     * Class Player: gabungKomunitas(id_komunitas) — langsung jadi anggota tanpa persetujuan (R12.05, R12.06).
      */
     public function gabungKomunitas(Request $request, $id)
     {
@@ -173,7 +175,7 @@ class KomunitasController extends Controller
                 return null;
             }
 
-            // SD: pernahDikeluarkan(id_komunitas, id_player) — R12.07
+            // SD: pernahDikeluarkan(id_komunitas, id_player) — R13.06
             if (AnggotaKomunitas::pernahDikeluarkan($komunitas->id_komunitas, $player->id_player)) {
                 return 'Kamu telah dikeluarkan dan tidak dapat bergabung kembali ke komunitas ini.';
             }
@@ -184,7 +186,7 @@ class KomunitasController extends Controller
                 return 'Kamu sudah menjadi anggota komunitas ini.';
             }
 
-            // SD: gabung(id_komunitas, id_player) — R12.06
+            // SD: gabung(id_komunitas, id_player) — R12.05
             return AnggotaKomunitas::gabung($komunitas->id_komunitas, $player->id_player);
         });
 
@@ -211,7 +213,7 @@ class KomunitasController extends Controller
 
     /**
      * POST /komunitas/{id}/keluar
-     * Class Player: keluarKomunitas(id_komunitas) — R13.03, R13.04.
+     * Class Player: keluarKomunitas(id_komunitas) — R12.07, R13.04.
      * Satu transaksi:
      *   1. adminTerakhir() → jika masih ada anggota lain, angkatAdminPengganti()
      *   2. keluar()
@@ -287,7 +289,7 @@ class KomunitasController extends Controller
 
     /**
      * GET /komunitas/{id}/anggota?keyword=&page=
-     * Class Player: lihatDaftarAnggota(id_komunitas, keyword) — hanya anggota aktif yang boleh melihat (R12.02, R12.05).
+     * Class Player: lihatDaftarAnggota(id_komunitas, keyword) — hanya anggota aktif yang boleh melihat (R12.02, R12.08).
      */
     public function lihatDaftarAnggota(Request $request, $id)
     {
@@ -350,6 +352,72 @@ class KomunitasController extends Controller
                 'maks_admin' => AnggotaKomunitas::MAKS_ADMIN,
             ],
         ]);
+    }
+
+    /**
+     * GET /komunitas/{id}/beranda?page=
+     * Class Player: lihatBerandaKomunitas(id_komunitas) — SD Posting Komunitas (R12.02, R14.01).
+     * Hanya anggota aktif. Posting terbaru di atas, 10 per halaman, tanpa pencarian.
+     * Data ringkas komunitas (header beranda) hanya dikirim di halaman 1.
+     */
+    public function lihatBerandaKomunitas(Request $request, $id)
+    {
+        $player = $request->user()->player;
+        if (!$player) {
+            return $this->bukanPlayer();
+        }
+
+        $komunitas = Komunitas::aktif()->find($id);
+        if (!$komunitas) {
+            return $this->komunitasTidakDitemukan();
+        }
+
+        // SD: cekKeanggotaan(id_komunitas, id_player) — R12.02
+        $dataKeanggotaan = AnggotaKomunitas::cekKeanggotaan($komunitas->id_komunitas, $player->id_player);
+        if ($dataKeanggotaan?->status_anggota !== AnggotaKomunitas::STATUS_AKTIF) {
+            return $this->bukanAnggota();
+        }
+
+        // SD: getBerandaKomunitas(id_komunitas, id_player)
+        $daftarPosting = PostingKomunitas::getBerandaKomunitas($komunitas->id_komunitas, $player->id_player);
+
+        $halamanPertama = $daftarPosting->currentPage() === 1;
+        $ringkasanKomunitas = $halamanPertama
+            ? Komunitas::aktif()->denganRingkasan()->where('komunitas.id_komunitas', $komunitas->id_komunitas)->first()
+            : null;
+
+        return response()->json([
+            'success' => true,
+            'message' => $daftarPosting->total() > 0
+                ? 'Beranda komunitas berhasil diambil.'
+                : 'Belum ada posting di komunitas ini.',
+            'data' => [
+                'komunitas' => $ringkasanKomunitas ? [
+                    'id_komunitas' => $ringkasanKomunitas->id_komunitas,
+                    'nama_komunitas' => $ringkasanKomunitas->nama_komunitas,
+                    'tujuan_komunitas' => $ringkasanKomunitas->tujuan_komunitas,
+                    'logo_url' => $ringkasanKomunitas->logo_url,
+                    'deskripsi' => $ringkasanKomunitas->deskripsi,
+                    'jumlah_anggota' => (int) $ringkasanKomunitas->jumlah_anggota,
+                ] : null,
+                'keanggotaan' => [
+                    'role_komunitas' => $dataKeanggotaan->role_komunitas,
+                    'tanggal_bergabung' => $dataKeanggotaan->tanggal_bergabung?->toDateTimeString(),
+                ],
+                'posting' => collect($daftarPosting->items())
+                    ->map(fn ($p) => PostingController::formatPosting($p))
+                    ->values(),
+            ],
+            'meta' => $this->metaHalaman($daftarPosting),
+        ]);
+    }
+
+    private function bukanAnggota()
+    {
+        return response()->json([
+            'success' => false,
+            'message' => 'Hanya anggota komunitas yang dapat melihat beranda komunitas.',
+        ], 403);
     }
 
     private function bukanPlayer()
