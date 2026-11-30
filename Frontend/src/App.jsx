@@ -40,6 +40,7 @@ import AdminCancellationDetail from "./pages/admin/AdminCancellationDetail";
 import MyCommunities from "./pages/komunitas/MyCommunities";
 import SearchCommunities from "./pages/komunitas/SearchCommunities";
 import CommunityProfile from "./pages/komunitas/CommunityProfile";
+import PostDetail from "./pages/komunitas/PostDetail";
 import AdminCommunitySubmissions from "./pages/admin/AdminCommunitySubmissions";
 
 function App() {
@@ -100,6 +101,10 @@ function App() {
             <Route path="/obrolan/:id" element={<Obrolan />} />
             <Route path="/notifikasi" element={<Notifications />} />
             <Route path="/komunitas-saya" element={<MyCommunities />} />
+            <Route
+              path="/komunitas/:id/posting/:postId"
+              element={<PostDetail />}
+            />
           </Route>
         </Route>
 

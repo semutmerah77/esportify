@@ -284,3 +284,90 @@ export async function getCommunityMembers(
     message: res?.message || "",
   };
 }
+
+// ---------- PB-05: Posting & Komentar (hanya anggota aktif) ----------
+
+export function mapPost(p) {
+  return {
+    id: p.id_posting,
+    communityId: p.id_komunitas,
+    text: p.isi_posting ?? "",
+    photo: p.foto_url || null,
+    status: p.status_posting ?? "Aktif",
+    deleted: p.dihapus === true,
+    note: p.keterangan ?? "",
+    author: mapPerson(p.penulis),
+    comments: Number(p.jumlah_komentar ?? 0),
+    createdAt: p.created_at ?? "",
+  };
+}
+
+export function mapComment(c) {
+  return {
+    id: c.id_komentar,
+    postId: c.id_posting,
+    text: c.isi_komentar ?? "",
+    status: c.status_komentar ?? "Aktif",
+    deleted: c.dihapus === true,
+    note: c.keterangan ?? "",
+    author: mapPerson(c.penulis),
+    createdAt: c.created_at ?? "",
+  };
+}
+
+// GET /komunitas/{id}/beranda?page= (10 posting per halaman, terbaru di atas)
+export async function getCommunityHome(id, { page = 1, signal } = {}) {
+  const res = await apiRequest(
+    `/komunitas/${encodeURIComponent(id)}/beranda?page=${page}`,
+    { signal },
+  );
+  const d = res?.data ?? {};
+  return {
+    posts: (d.posting ?? []).map(mapPost),
+    role: d.keanggotaan?.role_komunitas ?? null,
+    ...mapPage(res, page),
+  };
+}
+
+// POST /komunitas/{id}/posting (multipart). Wajib teks ATAU foto.
+export async function createPost(id, { text = "", file = null } = {}) {
+  const form = new FormData();
+  if (text.trim()) form.append("isi_posting", text.trim());
+  if (file) form.append("foto_posting", file);
+  const res = await apiRequest(`/komunitas/${encodeURIComponent(id)}/posting`, {
+    method: "POST",
+    body: form,
+  });
+  return { message: res?.message || "", post: mapPost(res.data) };
+}
+
+// GET /posting/{id}?page= (komentar paling lama di atas, 20 per halaman)
+export async function getPost(postId, { page = 1, signal } = {}) {
+  const res = await apiRequest(
+    `/posting/${encodeURIComponent(postId)}?page=${page}`,
+    { signal },
+  );
+  const d = res?.data ?? {};
+  return {
+    post: d.posting ? mapPost(d.posting) : null,
+    comments: (d.komentar ?? []).map(mapComment),
+    ...mapPage(res, page),
+  };
+}
+
+// POST /posting/{id}/komentar. Balas = isi "@username " di awal (endpoint sama).
+export async function createComment(postId, text) {
+  const res = await apiRequest(
+    `/posting/${encodeURIComponent(postId)}/komentar`,
+    {
+      method: "POST",
+      body: { isi_komentar: text.trim() },
+    },
+  );
+  const d = res?.data ?? {};
+  return {
+    message: res?.message || "",
+    comment: mapComment(d.komentar),
+    count: Number(d.jumlah_komentar ?? 0),
+  };
+}

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import {
   useLocation,
   useNavigate,
+  useOutletContext,
   useParams,
   useSearchParams,
 } from "react-router-dom";
@@ -11,6 +12,7 @@ import Avatar from "../../components/user/Avatar";
 import CommunitySuccessDialog from "../../components/komunitas/CommunitySuccessDialog";
 import LeaveCommunityDialog from "../../components/komunitas/LeaveCommunityDialog";
 import CommunityMembers from "../../components/komunitas/CommunityMembers";
+import CommunityHome from "../../components/komunitas/CommunityHome";
 import { useAuth } from "../../context/AuthContext"; // sesuaikan path bila beda
 import {
   getCommunityProfile,
@@ -82,6 +84,7 @@ function CommunityProfile() {
   const [error, setError] = useState("");
   const [reload, setReload] = useState(0);
   const { user } = useAuth();
+  const ctx = useOutletContext();
   const [params, setParams] = useSearchParams();
   const [busy, setBusy] = useState(false);
   const [leaving, setLeaving] = useState(false);
@@ -388,15 +391,11 @@ function CommunityProfile() {
         </section>
 
         {tab === "beranda" && (
-          <section className="cm-panel">
-            <div className="cm-locked">
-              <span className="cm-lock-ic">
-                <Icon name="users-round" size={24} />
-              </span>
-              <b>Belum ada postingan</b>
-              <p>Posting komunitas akan tampil di sini.</p>
-            </div>
-          </section>
+          <CommunityHome
+            communityId={id}
+            avatar={ctx?.profile?.avatar}
+            username={ctx?.profile?.username ?? user?.username}
+          />
         )}
 
         {tab === "anggota" && (
