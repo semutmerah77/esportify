@@ -29,7 +29,7 @@ class AnggotaKomunitas extends Model
     /** R13.02 */
     public const MAKS_ADMIN = 5;
 
-    /** R12.05: daftar anggota per halaman. */
+    /** R12.08: daftar anggota per halaman. */
     public const PER_HALAMAN = 20;
 
     protected $fillable = [
@@ -80,7 +80,7 @@ class AnggotaKomunitas extends Model
     }
 
     /**
-     * SD Bergabung: pernahDikeluarkan(id_komunitas, id_player) — R12.07.
+     * SD Bergabung: pernahDikeluarkan(id_komunitas, id_player) — R13.06.
      * Player yang pernah dikeluarkan Admin Komunitas tidak bisa bergabung kembali.
      */
     public static function pernahDikeluarkan(int $idKomunitas, int $idPlayer): bool
@@ -92,7 +92,7 @@ class AnggotaKomunitas extends Model
     }
 
     /**
-     * SD Bergabung: gabung(id_komunitas, id_player) — R12.06.
+     * SD Bergabung: gabung(id_komunitas, id_player) — R12.05.
      * Bergabung langsung tanpa persetujuan, role Anggota.
      * Jika sebelumnya pernah Keluar, baris lama diaktifkan kembali (unik id_komunitas + id_player).
      */
@@ -113,7 +113,7 @@ class AnggotaKomunitas extends Model
         return $anggota;
     }
 
-    /** SD Keluar: keluar() — status_anggota = 'Keluar', tanggal_keluar diisi (R13.03). */
+    /** SD Keluar: keluar() — status_anggota = 'Keluar', tanggal_keluar diisi (R12.07). */
     public function keluar(): void
     {
         $this->update([
@@ -144,25 +144,24 @@ class AnggotaKomunitas extends Model
 
     /**
      * SD Keluar: angkatAdminPengganti(id_komunitas, id_player) — R13.04 (dipakai juga R13.05).
-     * Memilih anggota aktif lain yang paling lama bergabung; jika tanggal bergabung sama, dipilih acak.
+     * Memilih anggota aktif lain yang paling lama bergabung; jika tanggal bergabung sama,
+     * dipilih yang tercatat lebih dulu (id_anggota_komunitas terkecil).
      * Mengembalikan anggota yang diangkat, atau null jika tidak ada anggota lain.
      */
     public static function angkatAdminPengganti(int $idKomunitas, int $idPlayer): ?self
     {
-        $kandidat = static::where('id_komunitas', $idKomunitas)
+        // SD: ORDER BY tanggal_bergabung ASC, id_anggota_komunitas ASC LIMIT 1
+        $pengganti = static::where('id_komunitas', $idKomunitas)
             ->where('id_player', '!=', $idPlayer)
-            ->where('status_anggota', self::STATUS_AKTIF);
-
-        $tanggalPalingAwal = (clone $kandidat)->min('tanggal_bergabung');
-        if ($tanggalPalingAwal === null) {
-            return null;
-        }
-
-        $pengganti = (clone $kandidat)
-            ->where('tanggal_bergabung', $tanggalPalingAwal)
-            ->inRandomOrder()
+            ->where('status_anggota', self::STATUS_AKTIF)
+            ->orderBy('tanggal_bergabung')
+            ->orderBy('id_anggota_komunitas')
             ->lockForUpdate()
             ->first();
+
+        if (!$pengganti) {
+            return null;
+        }
 
         $pengganti->update(['role_komunitas' => self::ROLE_ADMIN]);
 
@@ -170,7 +169,7 @@ class AnggotaKomunitas extends Model
     }
 
     /**
-     * SD Lihat Anggota: getDaftarAnggota(id_komunitas, keyword) — R12.05.
+     * getDaftarAnggota(id_komunitas, keyword) — R12.08 (dipakai SD Jadikan Admin & Mengeluarkan Anggota).
      * Anggota aktif; Admin Komunitas di atas, lalu yang paling lama bergabung. Cari berdasarkan username.
      */
     public static function getDaftarAnggota(int $idKomunitas, ?string $keyword = null): LengthAwarePaginator

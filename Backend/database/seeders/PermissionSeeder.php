@@ -105,6 +105,11 @@ class PermissionSeeder extends Seeder
             'gabung_komunitas',
             'keluar_komunitas',
             'lihat_anggota_komunitas',
+
+            // Fase 3 PB-05: Posting & Komentar
+            'lihat_beranda_komunitas',
+            'buat_posting_komunitas',
+            'tulis_komentar_komunitas',
         ];
 
         foreach ($permissions as $permission) {

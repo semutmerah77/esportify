@@ -66,6 +66,7 @@ use App\Http\Controllers\Player\KelolaRefundTurnamenController;
 use App\Http\Controllers\Api\Player\KategoriController as PlayerKategoriController;
 use App\Http\Controllers\Player\PengajuanKomunitasController;
 use App\Http\Controllers\Player\KomunitasController;
+use App\Http\Controllers\Player\PostingController;
 use App\Http\Controllers\Admin\VerifikasiKomunitasController;
 
 // ==========================================
@@ -416,6 +417,26 @@ Route::middleware('auth:sanctum')->group(function () {
                 ->middleware('permission:keluar_komunitas');
             Route::get('/anggota', [KomunitasController::class, 'lihatDaftarAnggota'])
                 ->middleware('permission:lihat_anggota_komunitas');
+        });
+
+        
+        // ==========================================
+        // FASE 3 PB-05: POSTING & KOMENTAR KOMUNITAS
+        // ==========================================
+
+        Route::get('/komunitas/{id}/beranda', [KomunitasController::class, 'lihatBerandaKomunitas'])
+            ->whereNumber('id')
+            ->middleware('permission:lihat_beranda_komunitas');
+
+        Route::post('/komunitas/{id}/posting', [PostingController::class, 'buatPosting'])
+            ->whereNumber('id')
+            ->middleware('permission:buat_posting_komunitas');
+
+        Route::prefix('posting/{id}')->whereNumber('id')->group(function () {
+            Route::get('/', [PostingController::class, 'lihatDetailPosting'])
+                ->middleware('permission:lihat_beranda_komunitas');
+            Route::post('/komentar', [PostingController::class, 'tulisKomentar'])
+                ->middleware('permission:tulis_komentar_komunitas');
         });
         
         // ==========================================
