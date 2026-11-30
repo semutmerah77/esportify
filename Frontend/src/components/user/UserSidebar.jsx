@@ -200,7 +200,10 @@ function UserSidebar({
   const isItemActive = (item) => {
     if (fromHome) return false;
     // Profil komunitas (/komunitas/:id): menu mengikuti asal (Cari Komunitas atau Komunitas Saya)
-    if (/^\/komunitas\/[^/]+$/.test(pathname) && item.communityFrom)
+    if (
+      /^\/komunitas\/[^/]+(\/posting\/[^/]+)?$/.test(pathname) &&
+      item.communityFrom
+    )
       return communityFrom() === item.communityFrom;
     // Detail squad (/squad/:id): menu yang aktif mengikuti asal halaman (Cari Squad atau Squad Saya)
     // PB-23: profil Player (/player/:id) mengikuti asalnya.
