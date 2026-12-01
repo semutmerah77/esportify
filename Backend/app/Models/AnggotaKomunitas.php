@@ -7,6 +7,7 @@ use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Fase 3 — Anggota Komunitas (R11.07, R12.02, R12.05–R12.08, R13.02–R13.06).
@@ -185,6 +186,7 @@ class AnggotaKomunitas extends Model
                 '%' . addcslashes($keyword, '%_\\') . '%'
             ))
             ->select([
+                'anggota_komunitas.id_anggota_komunitas',
                 'anggota_komunitas.id_player',
                 'u.username',
                 'p.avatar',
@@ -195,6 +197,68 @@ class AnggotaKomunitas extends Model
             ->orderBy('anggota_komunitas.tanggal_bergabung')
             ->orderBy('anggota_komunitas.id_anggota_komunitas')
             ->paginate(self::PER_HALAMAN);
+    }
+
+        /** SD PB-06: isAdmin(id_komunitas, id_player) — Player adalah Admin Komunitas aktif (R13.01). */
+    public static function isAdmin(int $idKomunitas, int $idPlayer): bool
+    {
+        return static::where('id_komunitas', $idKomunitas)
+            ->where('id_player', $idPlayer)
+            ->where('role_komunitas', self::ROLE_ADMIN)
+            ->where('status_anggota', self::STATUS_AKTIF)
+            ->exists();
+    }
+
+    /** SD Jadikan Admin: jadikanAdmin() — role_komunitas = 'Admin' (R13.02). */
+    public function jadikanAdmin(): void
+    {
+        $this->update(['role_komunitas' => self::ROLE_ADMIN]);
+    }
+
+    /** SD Mengeluarkan Anggota: keluarkan() — status Dikeluarkan, tanggal_keluar diisi (R13.01, R13.03, R13.06). */
+    public function keluarkan(): void
+    {
+        $this->update([
+            'status_anggota' => self::STATUS_DIKELUARKAN,
+            'tanggal_keluar' => now(),
+        ]);
+    }
+
+    /**
+     * SD Mention: cariAnggotaByUsername(id_komunitas, username) — R14.08.
+     * Anggota aktif dengan username tersebut (tanpa membedakan huruf besar/kecil), atau null.
+     */
+    public static function cariAnggotaByUsername(int $idKomunitas, string $username): ?self
+    {
+        return static::query()
+            ->join('players as p', 'p.id_player', '=', 'anggota_komunitas.id_player')
+            ->join('users as u', 'u.id_user', '=', 'p.id_user')
+            ->where('anggota_komunitas.id_komunitas', $idKomunitas)
+            ->where('anggota_komunitas.status_anggota', self::STATUS_AKTIF)
+            ->whereRaw('LOWER(u.username) = ?', [mb_strtolower($username)])
+            ->select(['anggota_komunitas.*', 'u.username', 'u.id_user', 'p.avatar'])
+            ->first();
+    }
+
+    /**
+     * SD Mention: filterAnggotaTag(id_komunitas, daftarUsername) — R14.08, R16.02.
+     * Dari daftar username, ambil yang merupakan anggota aktif komunitas (1 query).
+     */
+    public static function filterAnggotaTag(int $idKomunitas, array $daftarUsername): Collection
+    {
+        $daftarUsername = array_values(array_unique(array_map('mb_strtolower', $daftarUsername)));
+        if (!$daftarUsername) {
+            return new Collection();
+        }
+
+        return static::query()
+            ->join('players as p', 'p.id_player', '=', 'anggota_komunitas.id_player')
+            ->join('users as u', 'u.id_user', '=', 'p.id_user')
+            ->where('anggota_komunitas.id_komunitas', $idKomunitas)
+            ->where('anggota_komunitas.status_anggota', self::STATUS_AKTIF)
+            ->whereIn(DB::raw('LOWER(u.username)'), $daftarUsername)
+            ->select(['anggota_komunitas.id_player', 'u.username', 'u.id_user'])
+            ->get();
     }
 
     protected function serializeDate(DateTimeInterface $date): string
