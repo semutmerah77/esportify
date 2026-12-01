@@ -4,7 +4,6 @@ namespace App\Http\Controllers\Player;
 
 use App\Http\Controllers\Controller;
 use App\Models\PengajuanKomunitas;
-use App\Models\Player;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
 
@@ -14,29 +13,6 @@ use Illuminate\Support\Facades\Validator;
  */
 class PengajuanKomunitasController extends Controller
 {
-    /**
-     * GET /komunitas-saya
-     * Class Player: lihatKomunitasDiikuti() — tab "Komunitas diikuti".
-     */
-    public function lihatKomunitasDiikuti(Request $request)
-    {
-        $player = $request->user()->player;
-        if (!$player) {
-            return $this->bukanPlayer();
-        }
-
-        $daftarKomunitasDiikuti = Player::lihatKomunitasDiikuti($player->id_player, null);
-
-        return response()->json([
-            'success' => true,
-            'message' => $daftarKomunitasDiikuti['total'] > 0
-                ? 'Daftar komunitas diikuti berhasil diambil.'
-                : 'Kamu belum mengikuti komunitas.',
-            'data' => $daftarKomunitasDiikuti['data']->values(),
-            'meta' => ['total' => $daftarKomunitasDiikuti['total']],
-        ]);
-    }
-
     /**
      * POST /pengajuan-komunitas
      * Class Player: ajukanKomunitas(nama_komunitas, tujuan_komunitas, setuju_ketentuan) — R11.01–R11.03.

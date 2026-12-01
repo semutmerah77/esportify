@@ -9,8 +9,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
- * Fase 3 — Posting Komunitas (R12.04, R14.01–R14.04, R14.07).
- * PB-05: getBerandaKomunitas. hapusOlehAdmin(kategori_pelanggaran) dibuat di PB-06.
+ * Fase 3 — Posting Komunitas (R12.04, R14.01–R14.04, R14.07, R16.04).
+ * PB-05: getBerandaKomunitas. PB-06: hapusOlehAdmin(kategori_pelanggaran).
  */
 class PostingKomunitas extends Model
 {
@@ -28,8 +28,15 @@ class PostingKomunitas extends Model
     /** R14.01: beranda dimuat 10 posting per halaman. */
     public const PER_HALAMAN = 10;
 
-    /** R14.07: pengganti isi posting/komentar yang dihapus Admin Komunitas. */
-    public const KETERANGAN_DIHAPUS = 'Konten ini telah dihapus oleh admin komunitas';
+    /** Alasan penghapusan oleh Admin Komunitas (sama dengan kategori laporan konten, R16.04). */
+    public const KATEGORI_PELANGGARAN = [
+        'Spam',
+        'Kata kasar/pelecehan',
+        'Ujaran kebencian/SARA',
+        'Konten tidak pantas',
+        'Penipuan',
+        'Lainnya',
+    ];
 
     protected $fillable = [
         'id_komunitas',
@@ -67,7 +74,7 @@ class PostingKomunitas extends Model
 
     /**
      * SD Posting Komunitas: getBerandaKomunitas(id_komunitas, id_player) — R14.01.
-     * Posting terbaru di atas, 10 per halaman (?page=), tanpa pencarian.
+     * Hanya posting Aktif (R14.07: posting yang dihapus tidak ditampilkan). Terbaru di atas, 10 per halaman.
      * Penulis & jumlah komentar aktif diambil sekaligus (tanpa N+1).
      * id_player disiapkan untuk penanda "Kamu telah melaporkan konten ini" (R15.06, dibuat di PB-08).
      */
@@ -76,6 +83,7 @@ class PostingKomunitas extends Model
         return static::with('player.user:id_user,username')
             ->withCount('komentarAktif as jumlah_komentar')
             ->where('id_komunitas', $idKomunitas)
+            ->where('status_posting', self::STATUS_AKTIF)
             ->orderByDesc('created_at')
             ->orderByDesc('id_posting')
             ->paginate(self::PER_HALAMAN);
@@ -84,6 +92,20 @@ class PostingKomunitas extends Model
     public function getFotoUrlAttribute(): ?string
     {
         return $this->foto_posting ? asset('storage/' . $this->foto_posting) : null;
+    }
+
+    /**
+     * SD Hapus Postingan: hapusOlehAdmin(kategori_pelanggaran) — R13.01, R14.07.
+     * Data tetap tersimpan (soft delete), status menjadi Dihapus dan tidak ditampilkan lagi (R14.07).
+     * Kategori: alasan yang dipilih Admin Komunitas, atau kategori laporan terbanyak (PB-08).
+     */
+    public function hapusOlehAdmin(string $kategoriPelanggaran): void
+    {
+        $this->update([
+            'status_posting' => self::STATUS_DIHAPUS,
+            'kategori_pelanggaran' => $kategoriPelanggaran,
+            'tanggal_dihapus' => now(),
+        ]);
     }
 
     protected function serializeDate(DateTimeInterface $date): string

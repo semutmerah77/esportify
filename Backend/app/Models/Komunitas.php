@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\Storage;
 
 /**
  * Fase 3 — Komunitas (R12.01–R12.04, R12.09, R13.04).
@@ -121,6 +122,26 @@ class Komunitas extends Model
     public function arsipkan(): void
     {
         $this->update(['status_komunitas' => self::STATUS_DIARSIPKAN]);
+    }
+
+    /**
+     * SD Mengubah Informasi Komunitas: ubahInformasi(deskripsi, logo_komunitas) — R11.04.
+     * Deskripsi kosong disimpan NULL. Logo hanya diganti jika ada file baru; file logo lama dihapus.
+     * Nama & tujuan komunitas tidak dapat diubah.
+     */
+    public function ubahInformasi(?string $deskripsi, ?string $logoKomunitas = null): void
+    {
+        $logoLama = $this->logo_komunitas;
+
+        $this->deskripsi = ($deskripsi !== null && trim($deskripsi) !== '') ? trim($deskripsi) : null;
+        if ($logoKomunitas !== null) {
+            $this->logo_komunitas = $logoKomunitas;
+        }
+        $this->save();
+
+        if ($logoKomunitas !== null && $logoLama && $logoLama !== $logoKomunitas) {
+            Storage::disk('public')->delete($logoLama);
+        }
     }
 
     /** Tanggal dikirim sebagai "Y-m-d H:i:s" waktu lokal (bukan ISO UTC) agar FE tidak bergeser tanggal. */

@@ -4,6 +4,8 @@ namespace App\Http\Controllers\Player;
 
 use App\Http\Controllers\Controller;
 use App\Models\Notification;
+use App\Models\Komunitas;
+use App\Models\PostingKomunitas;
 use App\Models\Pengumuman;
 use Illuminate\Http\Request;
 
@@ -120,6 +122,19 @@ class NotifikasiController extends Controller
         if ($n->type === Notification::JENIS_PENGUMUMAN_BARU
             && !Pengumuman::whereKey($n->data['id_pengumuman'] ?? 0)->exists()) {
             return 'Pengumuman ini sudah dihapus oleh Penyelenggara.';
+        }
+        // Fase 3 PB-07 (R14.07): posting yang dituju sudah dihapus Admin Komunitas / komunitas tidak aktif
+        $idPosting = $n->data['terkait']['id_posting'] ?? (($n->data['terkait']['tipe'] ?? null) === 'posting'
+            ? ($n->data['terkait']['id'] ?? null)
+            : null);
+        if (in_array($n->type, [Notification::JENIS_KOMENTAR_BARU, Notification::JENIS_DITANDAI, Notification::JENIS_KONTEN_DIHAPUS], true)
+            && $idPosting
+            && str_contains((string) ($n->data['tautan'] ?? ''), '/posting/')
+            && !PostingKomunitas::whereKey($idPosting)
+                ->where('status_posting', PostingKomunitas::STATUS_AKTIF)
+                ->whereHas('komunitas', fn ($q) => $q->where('status_komunitas', Komunitas::STATUS_AKTIF))
+                ->exists()) {
+            return 'Posting ini sudah tidak tersedia.';
         }
 
         return null;

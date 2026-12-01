@@ -67,6 +67,7 @@ use App\Http\Controllers\Api\Player\KategoriController as PlayerKategoriControll
 use App\Http\Controllers\Player\PengajuanKomunitasController;
 use App\Http\Controllers\Player\KomunitasController;
 use App\Http\Controllers\Player\PostingController;
+use App\Http\Controllers\Player\KelolaKomunitasController;
 use App\Http\Controllers\Admin\VerifikasiKomunitasController;
 
 // ==========================================
@@ -397,7 +398,7 @@ Route::middleware('auth:sanctum')->group(function () {
         // FASE 3 PB-01: PENGAJUAN KOMUNITAS & KOMUNITAS SAYA
         // ==========================================
 
-        Route::get('/komunitas-saya', [PengajuanKomunitasController::class, 'lihatKomunitasDiikuti'])
+        Route::get('/komunitas-saya', [KomunitasController::class, 'lihatKomunitasDiikuti'])
             ->middleware('permission:lihat_komunitas_diikuti');
 
         Route::middleware('permission:ajukan_komunitas')->group(function () {
@@ -438,6 +439,32 @@ Route::middleware('auth:sanctum')->group(function () {
             Route::post('/komentar', [PostingController::class, 'tulisKomentar'])
                 ->middleware('permission:tulis_komentar_komunitas');
         });
+
+        // ==========================================
+        // FASE 3 PB-06: PENGELOLAAN OLEH ADMIN KOMUNITAS
+        // (cek Admin Komunitas dilakukan di controller lewat isAdmin)
+        // ==========================================
+
+        Route::middleware('permission:kelola_komunitas')->group(function () {
+            Route::post('/komunitas/{id}/informasi', [KelolaKomunitasController::class, 'ubahInformasiKomunitas'])
+                ->whereNumber('id');
+            Route::post('/komunitas/{id}/anggota/{id_anggota}/jadikan-admin', [KelolaKomunitasController::class, 'jadikanAdmin'])
+                ->whereNumber(['id', 'id_anggota']);
+            Route::post('/komunitas/{id}/anggota/{id_anggota}/keluarkan', [KelolaKomunitasController::class, 'keluarkanAnggotaKomunitas'])
+                ->whereNumber(['id', 'id_anggota']);
+            Route::delete('/posting/{id}', [KelolaKomunitasController::class, 'hapusPosting'])
+                ->whereNumber('id');
+            Route::delete('/komentar/{id}', [KelolaKomunitasController::class, 'hapusKomentar'])
+                ->whereNumber('id');
+        });
+
+        // ==========================================
+        // FASE 3 PB-07: TAG ANGGOTA (@username)
+        // ==========================================
+
+        Route::get('/komunitas/{id}/cek-tag', [PostingController::class, 'cekAnggotaTag'])
+            ->whereNumber('id')
+            ->middleware('permission:lihat_beranda_komunitas');
         
         // ==========================================
         // PB-27 & PB-28: CHAT PLAYER, STATUS TERBACA, BLOKIR

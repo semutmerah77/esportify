@@ -22,6 +22,30 @@ use Illuminate\Support\Facades\Validator;
 class KomunitasController extends Controller
 {
     private const PER_HALAMAN = 20;
+    
+    /**
+     * GET /komunitas-saya
+     * Class Player: lihatKomunitasDiikuti() — tab "Komunitas diikuti" (komunitas Aktif yang diikuti).
+     * Dipindah dari PengajuanKomunitasController sesuai SD revisi PB-01.
+     */
+    public function lihatKomunitasDiikuti(Request $request)
+    {
+        $player = $request->user()->player;
+        if (!$player) {
+            return $this->bukanPlayer();
+        }
+
+        $daftarKomunitasDiikuti = Player::lihatKomunitasDiikuti($player->id_player, null);
+
+        return response()->json([
+            'success' => true,
+            'message' => $daftarKomunitasDiikuti['total'] > 0
+                ? 'Daftar komunitas diikuti berhasil diambil.'
+                : 'Kamu belum mengikuti komunitas.',
+            'data' => $daftarKomunitasDiikuti['data']->values(),
+            'meta' => ['total' => $daftarKomunitasDiikuti['total']],
+        ]);
+    }
 
     /**
      * GET /komunitas?page=
@@ -336,6 +360,7 @@ class KomunitasController extends Controller
                 ? 'Daftar anggota berhasil diambil.'
                 : ($keyword !== '' ? 'Anggota tidak ditemukan.' : 'Belum ada anggota.'),
             'data' => collect($daftarAnggota->items())->map(fn ($a) => [
+                'id_anggota_komunitas' => $a->id_anggota_komunitas,
                 'id_player' => $a->id_player,
                 'username' => $a->username,
                 'avatar_url' => $a->avatar ? asset('storage/' . $a->avatar) : null,
@@ -381,6 +406,12 @@ class KomunitasController extends Controller
         // SD: getBerandaKomunitas(id_komunitas, id_player)
         $daftarPosting = PostingKomunitas::getBerandaKomunitas($komunitas->id_komunitas, $player->id_player);
 
+        // R14.08: tag anggota untuk semua posting di halaman ini (1 query)
+        $petaTag = PostingController::petaTagAnggota(
+            $komunitas->id_komunitas,
+            collect($daftarPosting->items())->pluck('isi_posting')
+        );
+
         $halamanPertama = $daftarPosting->currentPage() === 1;
         $ringkasanKomunitas = $halamanPertama
             ? Komunitas::aktif()->denganRingkasan()->where('komunitas.id_komunitas', $komunitas->id_komunitas)->first()
@@ -405,7 +436,7 @@ class KomunitasController extends Controller
                     'tanggal_bergabung' => $dataKeanggotaan->tanggal_bergabung?->toDateTimeString(),
                 ],
                 'posting' => collect($daftarPosting->items())
-                    ->map(fn ($p) => PostingController::formatPosting($p))
+                    ->map(fn ($p) => PostingController::formatPosting($p, $petaTag))
                     ->values(),
             ],
             'meta' => $this->metaHalaman($daftarPosting),

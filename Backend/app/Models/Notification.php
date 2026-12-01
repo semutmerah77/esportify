@@ -72,6 +72,11 @@ class Notification extends DatabaseNotification
     // Fase 3 PB-02 (R16.03)
     public const JENIS_PENGAJUAN_KOMUNITAS_DISETUJUI = 'pengajuan_komunitas_disetujui';
     public const JENIS_PENGAJUAN_KOMUNITAS_DITOLAK = 'pengajuan_komunitas_ditolak';
+    // Fase 3 PB-07 (R16.01, R16.02, R16.04)
+    public const JENIS_KOMENTAR_BARU = 'komentar_baru';
+    public const JENIS_DITANDAI = 'ditandai';
+    public const JENIS_KONTEN_DIHAPUS = 'konten_dihapus';
+    public const JENIS_DIKELUARKAN_KOMUNITAS = 'dikeluarkan_komunitas';
 
     /** R10.15: peran pengirim. */
     public const PENGIRIM_PENYELENGGARA = 'Penyelenggara';
@@ -79,6 +84,7 @@ class Notification extends DatabaseNotification
     public const PENGIRIM_PLAYER = 'Player';
     public const PENGIRIM_ADMIN = 'Admin Platform';
     public const PENGIRIM_SISTEM = 'Sistem';
+    public const PENGIRIM_ADMIN_KOMUNITAS = 'Admin Komunitas';
 
     /**
      * SD: cekNotifikasiSudahDibuat() : boolean
@@ -381,6 +387,158 @@ class Notification extends DatabaseNotification
                 'tautan' => '/komunitas-saya?tab=status-pengajuan',
             ], "pengajuan_komunitas_ditolak:pengajuan_komunitas:{$id}");
         }
+    }
+
+    /**
+     * Fase 3 PB-07 — SD Komentar Postingan: buatNotifikasiKomentarBaru(komentar) — R16.01.
+     * Dikirim ke pemilik posting (bukan penulis komentar itu sendiri), mengarah ke detail posting.
+     */
+    public static function buatNotifikasiKomentarBaru(KomentarPosting $komentar): void
+    {
+        $posting = static::postingDari($komentar);
+        if (!$posting || $posting->id_player === $komentar->id_player) {
+            return;
+        }
+        $posting->loadMissing('komunitas.pengajuan:id_pengajuan_komunitas,nama_komunitas');
+
+        $idPemilik = Player::whereKey($posting->id_player)->value('id_user');
+        $pengomentar = static::userDariPlayer($komentar->id_player)?->username;
+        $namaKomunitas = $posting->komunitas?->pengajuan?->nama_komunitas;
+
+        static::kirim([$idPemilik], self::JENIS_KOMENTAR_BARU, [
+            'judul' => 'Komentar baru di posting kamu',
+            'pesan' => "{$pengomentar} mengomentari posting kamu di komunitas \"{$namaKomunitas}\".",
+            'pengirim' => ['peran' => self::PENGIRIM_PLAYER, 'nama' => $pengomentar],
+            'terkait' => static::terkaitPosting($posting, $namaKomunitas),
+            'tautan' => static::tautanPosting($posting),
+        ], "komentar_baru:komentar:{$komentar->id_komentar}");
+    }
+
+    /**
+     * Fase 3 PB-07 — SD Mention: buatNotifikasiDitandai(konten, daftarAnggotaDitandai) — R16.02.
+     * konten = PostingKomunitas atau KomentarPosting. Penanda tidak menerima notifikasi untuk dirinya sendiri.
+     */
+    public static function buatNotifikasiDitandai(PostingKomunitas|KomentarPosting $konten, iterable $daftarAnggotaDitandai): void
+    {
+        $diPosting = $konten instanceof PostingKomunitas;
+        $posting = static::postingDari($konten);
+        if (!$posting) {
+            return;
+        }
+        $posting->loadMissing('komunitas.pengajuan:id_pengajuan_komunitas,nama_komunitas');
+
+        $penandaUser = static::userDariPlayer($konten->id_player);
+        $idUserPenanda = $penandaUser?->id_user;
+        $penanda = $penandaUser?->username;
+        $namaKomunitas = $posting->komunitas?->pengajuan?->nama_komunitas;
+
+        $penerima = collect($daftarAnggotaDitandai)
+            ->pluck('id_user')
+            ->reject(fn ($id) => (int) $id === (int) $idUserPenanda);
+
+        $tipe = $diPosting ? 'posting' : 'komentar';
+        $id = $diPosting ? $konten->id_posting : $konten->id_komentar;
+
+        static::kirim($penerima, self::JENIS_DITANDAI, [
+            'judul' => 'Kamu ditandai',
+            'pesan' => "{$penanda} menandai kamu di sebuah {$tipe} pada komunitas \"{$namaKomunitas}\".",
+            'pengirim' => ['peran' => self::PENGIRIM_PLAYER, 'nama' => $penanda],
+            'terkait' => static::terkaitPosting($posting, $namaKomunitas),
+            'tautan' => static::tautanPosting($posting),
+        ], "ditandai:{$tipe}:{$id}");
+    }
+
+    /**
+     * Fase 3 PB-06 — SD Hapus Postingan/Komentar: buatNotifikasiKontenDihapus(konten, kategori_pelanggaran) — R16.04.
+     * Dikirim ke penulis, selalu beserta kategori pelanggaran: alasan yang dipilih admin (hapus langsung)
+     * atau kategori laporan terbanyak (tinjauan laporan, PB-08).
+     */
+    public static function buatNotifikasiKontenDihapus(PostingKomunitas|KomentarPosting $konten, string $kategoriPelanggaran): void
+    {
+        $diPosting = $konten instanceof PostingKomunitas;
+        $posting = static::postingDari($konten);
+        if (!$posting) {
+            return;
+        }
+        $posting->loadMissing('komunitas.pengajuan:id_pengajuan_komunitas,nama_komunitas');
+
+        $idPenulis = Player::whereKey($konten->id_player)->value('id_user');
+        $namaKomunitas = $posting->komunitas?->pengajuan?->nama_komunitas;
+        $tipe = $diPosting ? 'posting' : 'komentar';
+        $id = $diPosting ? $konten->id_posting : $konten->id_komentar;
+
+        $pesan = ucfirst($tipe) . " kamu di komunitas \"{$namaKomunitas}\" dihapus oleh Admin Komunitas."
+            . " Kategori pelanggaran: {$kategoriPelanggaran}.";
+
+        static::kirim([$idPenulis], self::JENIS_KONTEN_DIHAPUS, [
+            'judul' => ucfirst($tipe) . ' kamu dihapus',
+            'pesan' => $pesan,
+            'pengirim' => ['peran' => self::PENGIRIM_ADMIN_KOMUNITAS, 'nama' => $namaKomunitas],
+            'terkait' => [
+                'tipe' => $tipe,
+                'id' => $id,
+                'id_posting' => $posting->id_posting,
+                'id_komunitas' => $posting->id_komunitas,
+                'nama' => $namaKomunitas,
+                'kategori_pelanggaran' => $kategoriPelanggaran,
+            ],
+            // Posting dihapus tidak bisa dibuka lagi (R14.07) → beranda komunitas; komentar dihapus → detail postingnya
+            'tautan' => $diPosting ? "/komunitas/{$posting->id_komunitas}" : static::tautanPosting($posting),
+        ], "konten_dihapus:{$tipe}:{$id}");
+    }
+
+    /**
+     * Fase 3 PB-06 — SD Mengeluarkan Anggota: buatNotifikasiDikeluarkan(anggota) — R16.04.
+     * Mengarah ke profil publik komunitas (status keanggotaan "dikeluarkan").
+     */
+    public static function buatNotifikasiDikeluarkan(AnggotaKomunitas $anggota): void
+    {
+        $idUser = Player::whereKey($anggota->id_player)->value('id_user');
+        $komunitas = Komunitas::with('pengajuan:id_pengajuan_komunitas,nama_komunitas')->find($anggota->id_komunitas);
+        $nama = $komunitas?->pengajuan?->nama_komunitas;
+
+        static::kirim([$idUser], self::JENIS_DIKELUARKAN_KOMUNITAS, [
+            'judul' => 'Kamu dikeluarkan dari komunitas',
+            'pesan' => "Kamu dikeluarkan dari komunitas \"{$nama}\" oleh Admin Komunitas dan tidak dapat bergabung kembali.",
+            'pengirim' => ['peran' => self::PENGIRIM_ADMIN_KOMUNITAS, 'nama' => $nama],
+            'terkait' => ['tipe' => 'komunitas', 'id' => $anggota->id_komunitas, 'nama' => $nama],
+            'tautan' => "/komunitas/{$anggota->id_komunitas}",
+        ], "dikeluarkan_komunitas:anggota_komunitas:{$anggota->id_anggota_komunitas}");
+    }
+
+    /** Posting dari konten (memakai relasi yang sudah dimuat jika ada). */
+    protected static function postingDari(PostingKomunitas|KomentarPosting $konten): ?PostingKomunitas
+    {
+        if ($konten instanceof PostingKomunitas) {
+            return $konten;
+        }
+
+        return $konten->relationLoaded('posting') ? $konten->posting : $konten->posting()->first();
+    }
+
+    /** id_user & username dari id_player (1 query). */
+    protected static function userDariPlayer(int $idPlayer): ?object
+    {
+        return DB::table('players')
+            ->join('users', 'users.id_user', '=', 'players.id_user')
+            ->where('players.id_player', $idPlayer)
+            ->first(['users.id_user', 'users.username']);
+    }
+
+    protected static function terkaitPosting(PostingKomunitas $posting, ?string $namaKomunitas): array
+    {
+        return [
+            'tipe' => 'posting',
+            'id' => $posting->id_posting,
+            'id_komunitas' => $posting->id_komunitas,
+            'nama' => $namaKomunitas,
+        ];
+    }
+
+    /** Halaman detail posting di FE. */
+    protected static function tautanPosting(PostingKomunitas $posting): string
+    {
+        return "/komunitas/{$posting->id_komunitas}/posting/{$posting->id_posting}";
     }
 
     /**
