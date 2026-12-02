@@ -323,7 +323,7 @@ export async function getCommunityHome(id, { page = 1, signal } = {}) {
   );
   const d = res?.data ?? {};
   return {
-    posts: (d.posting ?? []).map(mapPost),
+    posts: (d.posting ?? []).map(mapPost).filter((p) => !p.deleted),
     role: d.keanggotaan?.role_komunitas ?? null,
     ...mapPage(res, page),
   };
@@ -349,8 +349,8 @@ export async function getPost(postId, { page = 1, signal } = {}) {
   );
   const d = res?.data ?? {};
   return {
-    post: d.posting ? mapPost(d.posting) : null,
-    comments: (d.komentar ?? []).map(mapComment),
+    post: d.posting && d.posting.dihapus !== true ? mapPost(d.posting) : null,
+    comments: (d.komentar ?? []).map(mapComment).filter((c) => !c.deleted),
     ...mapPage(res, page),
   };
 }

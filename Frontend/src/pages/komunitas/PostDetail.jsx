@@ -90,6 +90,8 @@ function PostDetail() {
     setError({ message: "", status: 0 });
     getPost(postId, { page: 1, signal: ctrl.signal })
       .then((res) => {
+        if (!res.post)
+          setError({ message: "Posting tidak ditemukan.", status: 404 });
         setPost(res.post);
         setComments(res.comments);
         setPage(1);
@@ -158,7 +160,9 @@ function PostDetail() {
         title: "Gagal mengirim komentar",
         message: err.message || "Komentar gagal dikirim. Coba lagi.",
         tone: "error",
-        reload: err.status === 422 && /dihapus/i.test(err.message || ""),
+        reload:
+          err.status === 404 ||
+          (err.status === 422 && /dihapus/i.test(err.message || "")),
       });
     } finally {
       setSending(false);
