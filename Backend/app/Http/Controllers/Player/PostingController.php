@@ -122,7 +122,8 @@ class PostingController extends Controller
         }
 
         // SD: cekKeanggotaan(id_komunitas, id_player) — R12.02
-        if (!$this->anggotaAktif($posting->id_komunitas, $player->id_player)) {
+        $dataKeanggotaan = AnggotaKomunitas::cekKeanggotaan($posting->id_komunitas, $player->id_player);
+        if ($dataKeanggotaan?->status_anggota !== AnggotaKomunitas::STATUS_AKTIF) {
             return $this->bukanAnggota('Hanya anggota komunitas yang dapat melihat posting ini.');
         }
 
@@ -148,6 +149,10 @@ class PostingController extends Controller
             'message' => 'Detail posting berhasil diambil.',
             'data' => [
                 'posting' => self::formatPosting($posting, $petaTag),
+                // Untuk menampilkan menu Admin (hapus posting/komentar) tanpa memanggil GET /komunitas/{id}
+                'keanggotaan' => [
+                    'role_komunitas' => $dataKeanggotaan->role_komunitas,
+                ],
                 'komentar' => collect($daftarKomentar->items())
                     ->map(fn ($k) => self::formatKomentar($k, $petaTag))
                     ->values(),
