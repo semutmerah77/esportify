@@ -77,6 +77,8 @@ class Notification extends DatabaseNotification
     public const JENIS_DITANDAI = 'ditandai';
     public const JENIS_KONTEN_DIHAPUS = 'konten_dihapus';
     public const JENIS_DIKELUARKAN_KOMUNITAS = 'dikeluarkan_komunitas';
+    // Fase 3 PB-08 (R15.07)
+    public const JENIS_LAPORAN_DITINDAKLANJUTI = 'laporan_ditindaklanjuti';
 
     /** R10.15: peran pengirim. */
     public const PENGIRIM_PENYELENGGARA = 'Penyelenggara';
@@ -504,6 +506,39 @@ class Notification extends DatabaseNotification
             'terkait' => ['tipe' => 'komunitas', 'id' => $anggota->id_komunitas, 'nama' => $nama],
             'tautan' => "/komunitas/{$anggota->id_komunitas}",
         ], "dikeluarkan_komunitas:anggota_komunitas:{$anggota->id_anggota_komunitas}");
+    }
+
+    /**
+     * Fase 3 PB-08 — SD Tinjau Laporan / Hapus Postingan / Hapus Komentar:
+     * buatNotifikasiLaporanDitindaklanjuti(daftarPelapor) — R15.07, R15.09.
+     * daftarPelapor = hasil LaporanKonten::tindakLanjuti (id_user, jenis_konten, id_konten, id_komunitas).
+     * Laporan yang ditolak tidak memicu notifikasi.
+     */
+    public static function buatNotifikasiLaporanDitindaklanjuti(iterable $daftarPelapor): void
+    {
+        $daftarPelapor = collect($daftarPelapor);
+        $pertama = $daftarPelapor->first();
+        if (!$pertama) {
+            return;
+        }
+
+        $nama = Komunitas::with('pengajuan:id_pengajuan_komunitas,nama_komunitas')
+            ->find($pertama->id_komunitas)?->pengajuan?->nama_komunitas;
+        $tipe = $pertama->jenis_konten;
+
+        static::kirim($daftarPelapor->pluck('id_user'), self::JENIS_LAPORAN_DITINDAKLANJUTI, [
+            'judul' => 'Laporan kamu ditindaklanjuti',
+            'pesan' => "Laporan kamu terhadap sebuah {$tipe} di komunitas \"{$nama}\" telah ditindaklanjuti. "
+                . 'Konten tersebut sudah dihapus oleh Admin Komunitas.',
+            'pengirim' => ['peran' => self::PENGIRIM_ADMIN_KOMUNITAS, 'nama' => $nama],
+            'terkait' => [
+                'tipe' => $tipe,
+                'id' => (int) $pertama->id_konten,
+                'id_komunitas' => (int) $pertama->id_komunitas,
+                'nama' => $nama,
+            ],
+            'tautan' => "/komunitas/{$pertama->id_komunitas}",
+        ], "laporan_ditindaklanjuti:{$tipe}:{$pertama->id_konten}");
     }
 
     /** Posting dari konten (memakai relasi yang sudah dimuat jika ada). */

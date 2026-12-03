@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\AnggotaKomunitas;
 use App\Models\KomentarPosting;
 use App\Models\Komunitas;
+use App\Models\LaporanKonten;
 use App\Models\Notification;
 use App\Models\PostingKomunitas;
 use Illuminate\Http\Request;
@@ -250,6 +251,12 @@ class KelolaKomunitasController extends Controller
             if ($posting->id_player !== $player->id_player) {
                 Notification::buatNotifikasiKontenDihapus($posting, $kategori);
             }
+
+            // R15.09: laporan Menunggu untuk posting ini ikut selesai & pelapor diberi notifikasi (R15.07)
+            $daftarPelapor = LaporanKonten::tindakLanjuti(LaporanKonten::JENIS_POSTING, $posting->id_posting);
+            if ($daftarPelapor->isNotEmpty()) {
+                Notification::buatNotifikasiLaporanDitindaklanjuti($daftarPelapor);
+            }
         });
 
         return response()->json([
@@ -305,6 +312,12 @@ class KelolaKomunitasController extends Controller
             // SD: buatNotifikasiKontenDihapus(komentar, kategori_pelanggaran)
             if ($komentar->id_player !== $player->id_player) {
                 Notification::buatNotifikasiKontenDihapus($komentar, $kategori);
+            }
+
+            // R15.09: laporan Menunggu untuk komentar ini ikut selesai & pelapor diberi notifikasi (R15.07)
+            $daftarPelapor = LaporanKonten::tindakLanjuti(LaporanKonten::JENIS_KOMENTAR, $komentar->id_komentar);
+            if ($daftarPelapor->isNotEmpty()) {
+                Notification::buatNotifikasiLaporanDitindaklanjuti($daftarPelapor);
             }
         });
 

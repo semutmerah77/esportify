@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\AnggotaKomunitas;
 use App\Models\KomentarPosting;
 use App\Models\Komunitas;
+use App\Models\LaporanKonten;
 use App\Models\Notification;
 use App\Models\PostingKomunitas;
 use Illuminate\Http\Request;
@@ -18,9 +19,15 @@ use Illuminate\Support\Facades\Validator;
  * SD Posting Komunitas, SD Komentar Postingan, SD Balas Komentar Postingan, SD Mention di Postingan/Komentar.
  * Balas komentar = komentar biasa yang diawali @username (diisi FE), tanpa kolom induk (R14.05, R14.06).
  * Setiap posting/komentar dikirim dengan tag_anggota: @username yang benar-benar anggota aktif (R14.08).
+ * Fase 3 PB-08 — posting/komentar yang pernah dilaporkan Player disembunyikan darinya (R15.06),
+ * dan bisa_dilaporkan menandai tombol Laporkan (R15.01, R15.05).
  */
 class PostingController extends Controller
 {
+    /** R15.06 */
+    public const KETERANGAN_POSTING_DILAPORKAN = 'Kamu telah melaporkan posting ini';
+    public const KETERANGAN_KOMENTAR_DILAPORKAN = 'Kamu telah melaporkan komentar ini';
+
     /**
      * POST /komunitas/{id}/posting   (multipart/form-data)
      * Class Player: buatPosting(id_komunitas, isi_posting, foto_posting) — R14.02, R14.03.
@@ -99,7 +106,11 @@ class PostingController extends Controller
         return response()->json([
             'success' => true,
             'message' => 'Posting berhasil dibuat.',
-            'data' => self::formatPosting($posting, self::petaTag($daftarAnggotaDitandai)),
+            'data' => self::formatPosting(
+                $posting,
+                self::petaTag($daftarAnggotaDitandai),
+                self::penampil($player->id_player, null)
+            ),
         ], 201);
     }
 
@@ -127,8 +138,32 @@ class PostingController extends Controller
             return $this->bukanAnggota('Hanya anggota komunitas yang dapat melihat posting ini.');
         }
 
+        $penampil = self::penampil($player->id_player, $dataKeanggotaan->role_komunitas);
+
+        // R15.06: posting yang sudah dilaporkan Player ini diganti keterangan & komentarnya tidak ditampilkan
+        if (LaporanKonten::sudahMelaporkan($player->id_player, LaporanKonten::JENIS_POSTING, $posting->id_posting)) {
+            $posting->dilaporkan_saya = true;
+
+            return response()->json([
+                'success' => true,
+                'message' => self::KETERANGAN_POSTING_DILAPORKAN,
+                'data' => [
+                    'posting' => self::formatPosting($posting, [], $penampil),
+                    'keanggotaan' => ['role_komunitas' => $dataKeanggotaan->role_komunitas],
+                    'komentar' => [],
+                ],
+                'meta' => [
+                    'halaman' => 1,
+                    'per_halaman' => KomentarPosting::PER_HALAMAN,
+                    'total' => 0,
+                    'halaman_terakhir' => 1,
+                ],
+            ]);
+        }
+
         // SD: where(id_posting) — komentar Aktif urut paling lama (R14.05, R14.07)
         $daftarKomentar = KomentarPosting::with('player.user:id_user,username')
+            ->withExists(['laporan as dilaporkan_saya' => fn ($q) => $q->where('id_pelapor', $player->id_player)])
             ->where('id_posting', $posting->id_posting)
             ->where('status_komentar', KomentarPosting::STATUS_AKTIF)
             ->orderBy('created_at')
@@ -148,13 +183,13 @@ class PostingController extends Controller
             'success' => true,
             'message' => 'Detail posting berhasil diambil.',
             'data' => [
-                'posting' => self::formatPosting($posting, $petaTag),
+                'posting' => self::formatPosting($posting, $petaTag, $penampil),
                 // Untuk menampilkan menu Admin (hapus posting/komentar) tanpa memanggil GET /komunitas/{id}
                 'keanggotaan' => [
                     'role_komunitas' => $dataKeanggotaan->role_komunitas,
                 ],
                 'komentar' => collect($daftarKomentar->items())
-                    ->map(fn ($k) => self::formatKomentar($k, $petaTag))
+                    ->map(fn ($k) => self::formatKomentar($k, $petaTag, $penampil))
                     ->values(),
             ],
             'meta' => [
@@ -235,7 +270,11 @@ class PostingController extends Controller
             'success' => true,
             'message' => 'Komentar berhasil dikirim.',
             'data' => [
-                'komentar' => self::formatKomentar($komentar, self::petaTag($daftarAnggotaDitandai)),
+                'komentar' => self::formatKomentar(
+                    $komentar,
+                    self::petaTag($daftarAnggotaDitandai),
+                    self::penampil($player->id_player, null)
+                ),
                 'jumlah_komentar' => $posting->komentarAktif()->count(),
             ],
         ], 201);
@@ -339,9 +378,49 @@ class PostingController extends Controller
             ->all();
     }
 
-    /** Format posting untuk beranda & detail (hanya posting Aktif yang dikirim, R14.07). */
-    public static function formatPosting(PostingKomunitas $p, array $petaTag = []): array
+    /**
+     * Data Player yang sedang melihat konten, untuk menentukan bisa_dilaporkan (R15.01, R15.05).
+     * role_komunitas null = bukan Admin Komunitas.
+     */
+    public static function penampil(int $idPlayer, ?string $roleKomunitas): array
     {
+        return [
+            'id_player' => $idPlayer,
+            'admin' => $roleKomunitas === AnggotaKomunitas::ROLE_ADMIN,
+        ];
+    }
+
+    /** R15.01 & R15.05: bukan milik sendiri, bukan Admin Komunitas, dan belum pernah melaporkan. */
+    private static function bisaDilaporkan($konten, ?array $penampil): bool
+    {
+        return $penampil !== null
+            && !$penampil['admin']
+            && (int) $konten->id_player !== (int) $penampil['id_player']
+            && !$konten->dilaporkan_saya;
+    }
+
+    /**
+     * Format posting untuk beranda & detail (hanya posting Aktif yang dikirim, R14.07).
+     * Posting yang sudah dilaporkan penampil: isinya disembunyikan & diganti keterangan (R15.06).
+     */
+    public static function formatPosting(PostingKomunitas $p, array $petaTag = [], ?array $penampil = null): array
+    {
+        if ($p->dilaporkan_saya) {
+            return [
+                'id_posting' => $p->id_posting,
+                'id_komunitas' => $p->id_komunitas,
+                'isi_posting' => null,
+                'foto_url' => null,
+                'penulis' => null,
+                'tag_anggota' => [],
+                'jumlah_komentar' => 0,
+                'created_at' => $p->created_at?->toDateTimeString(),
+                'dilaporkan_saya' => true,
+                'keterangan_laporan' => self::KETERANGAN_POSTING_DILAPORKAN,
+                'bisa_dilaporkan' => false,
+            ];
+        }
+
         return [
             'id_posting' => $p->id_posting,
             'id_komunitas' => $p->id_komunitas,
@@ -351,12 +430,29 @@ class PostingController extends Controller
             'tag_anggota' => self::tagDiTeks($p->isi_posting, $petaTag),
             'jumlah_komentar' => (int) ($p->jumlah_komentar ?? 0),
             'created_at' => $p->created_at?->toDateTimeString(),
+            'dilaporkan_saya' => false,
+            'keterangan_laporan' => null,
+            'bisa_dilaporkan' => self::bisaDilaporkan($p, $penampil),
         ];
     }
 
-    /** Format komentar (hanya komentar Aktif yang dikirim, R14.07). */
-    public static function formatKomentar(KomentarPosting $k, array $petaTag = []): array
+    /** Format komentar (hanya komentar Aktif yang dikirim, R14.07; komentar yang dilaporkan penampil disembunyikan, R15.06). */
+    public static function formatKomentar(KomentarPosting $k, array $petaTag = [], ?array $penampil = null): array
     {
+        if ($k->dilaporkan_saya) {
+            return [
+                'id_komentar' => $k->id_komentar,
+                'id_posting' => $k->id_posting,
+                'isi_komentar' => null,
+                'tag_anggota' => [],
+                'penulis' => null,
+                'created_at' => $k->created_at?->toDateTimeString(),
+                'dilaporkan_saya' => true,
+                'keterangan_laporan' => self::KETERANGAN_KOMENTAR_DILAPORKAN,
+                'bisa_dilaporkan' => false,
+            ];
+        }
+
         return [
             'id_komentar' => $k->id_komentar,
             'id_posting' => $k->id_posting,
@@ -364,6 +460,9 @@ class PostingController extends Controller
             'tag_anggota' => self::tagDiTeks($k->isi_komentar, $petaTag),
             'penulis' => self::ringkasPenulis($k->player),
             'created_at' => $k->created_at?->toDateTimeString(),
+            'dilaporkan_saya' => false,
+            'keterangan_laporan' => null,
+            'bisa_dilaporkan' => self::bisaDilaporkan($k, $penampil),
         ];
     }
 
