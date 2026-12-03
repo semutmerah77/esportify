@@ -13,12 +13,14 @@ import CommunitySuccessDialog from "../../components/komunitas/CommunitySuccessD
 import LeaveCommunityDialog from "../../components/komunitas/LeaveCommunityDialog";
 import CommunityMembers from "../../components/komunitas/CommunityMembers";
 import CommunityHome from "../../components/komunitas/CommunityHome";
+import { CameraIcon } from "../../components/komunitas/PostIcons";
 import { useAuth } from "../../context/AuthContext"; // sesuaikan path bila beda
 import {
   getCommunityProfile,
   isAbort,
   joinCommunity,
   leaveCommunity,
+  updateCommunityInfo,
 } from "../../services/komunitasApi";
 import "../../styles/komunitas.css";
 
@@ -93,6 +95,9 @@ function CommunityProfile() {
   const [draft, setDraft] = useState("");
   const [result, setResult] = useState(null); // {title,message,tone,after}
   const menuRef = useRef(null);
+  const logoRef = useRef(null);
+  const [saving, setSaving] = useState(false);
+  const [logoBusy, setLogoBusy] = useState(false);
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -253,6 +258,90 @@ function CommunityProfile() {
     else if (after === "public") setParams({}, { replace: true });
   };
 
+  // PB-06: simpan deskripsi dan logo secara terpisah. Hasil dipakai langsung (tanpa muat ulang).
+  const saveDescription = async () => {
+    if (saving) return;
+    setSaving(true);
+    try {
+      const res = await updateCommunityInfo(id, { description: draft });
+      setData((d) => ({
+        ...d,
+        description: res.description,
+        members: res.members || d.members,
+      }));
+      setEditMode(false);
+      setResult({
+        title: "Deskripsi disimpan",
+        message: res.message || "Informasi komunitas berhasil diubah.",
+      });
+    } catch (err) {
+      setResult({
+        title: "Gagal menyimpan",
+        message: err.message || "Deskripsi gagal disimpan. Coba lagi.",
+        tone: "error",
+      });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const pickLogo = async (e) => {
+    const f = e.target.files?.[0];
+    e.target.value = "";
+    if (!f || logoBusy) return;
+    if (!["image/jpeg", "image/png"].includes(f.type)) {
+      setResult({
+        title: "Logo tidak valid",
+        message: "Logo komunitas harus berformat JPG atau PNG.",
+        tone: "error",
+      });
+      return;
+    }
+    if (f.size > 2 * 1024 * 1024) {
+      setResult({
+        title: "Logo tidak valid",
+        message: "Ukuran logo komunitas maksimal 2 MB.",
+        tone: "error",
+      });
+      return;
+    }
+    setLogoBusy(true);
+    try {
+      const res = await updateCommunityInfo(id, { logo: f });
+      setData((d) => ({
+        ...d,
+        logo: res.logo,
+        members: res.members || d.members,
+      }));
+      setResult({
+        title: "Logo diperbarui",
+        message: res.message || "Informasi komunitas berhasil diubah.",
+      });
+    } catch (err) {
+      setResult({
+        title: "Gagal mengganti logo",
+        message: err.message || "Logo gagal diunggah. Coba lagi.",
+        tone: "error",
+      });
+    } finally {
+      setLogoBusy(false);
+    }
+  };
+
+  // Aksi admin di tab Anggota: perbarui header dan tab Tentang dari respons
+  const memberChanged = (ev) =>
+    setData((d) => ({
+      ...d,
+      members: ev.members ?? d.members,
+      adminCount: ev.adminCount ?? d.adminCount,
+      admins:
+        ev.type === "promote"
+          ? [...d.admins, ev.person]
+          : ev.type === "kick"
+            ? d.admins.filter((a) => a.id !== ev.person.id)
+            : d.admins,
+    }));
+
   const onlyMember = data.members <= 1;
   const lastAdmin = m.role === "Admin" && data.adminCount <= 1;
   const leaveWarning = onlyMember
@@ -320,7 +409,29 @@ function CommunityProfile() {
 
         <section className="cm-hero is-member">
           <div className="cm-hero-main">
-            <CommunityLogo community={data} size={64} />
+            {isAdmin ? (
+              <span className="cm-logo-wrap">
+                <CommunityLogo community={data} size={64} />
+                <button
+                  type="button"
+                  className="cm-cam"
+                  aria-label="Ganti logo komunitas"
+                  disabled={logoBusy}
+                  onClick={() => logoRef.current?.click()}
+                >
+                  <CameraIcon size={12} />
+                </button>
+                <input
+                  ref={logoRef}
+                  type="file"
+                  accept="image/jpeg,image/png"
+                  hidden
+                  onChange={pickLogo}
+                />
+              </span>
+            ) : (
+              <CommunityLogo community={data} size={64} />
+            )}
             <div className="cm-hero-text">
               <h2>{data.name}</h2>
               <p>{data.purpose}</p>
@@ -395,11 +506,16 @@ function CommunityProfile() {
             communityId={id}
             avatar={ctx?.profile?.avatar}
             username={ctx?.profile?.username ?? user?.username}
+            isAdmin={isAdmin}
           />
         )}
 
         {tab === "anggota" && (
-          <CommunityMembers communityId={id} myUsername={user?.username} />
+          <CommunityMembers
+            communityId={id}
+            myUsername={user?.username}
+            onChanged={memberChanged}
+          />
         )}
 
         {tab === "tentang" && (
@@ -439,11 +555,10 @@ function CommunityProfile() {
                   <button
                     type="button"
                     className="cm-btn primary"
-                    onClick={() =>
-                      soon("Fitur simpan deskripsi sedang disiapkan.")
-                    }
+                    disabled={saving}
+                    onClick={saveDescription}
                   >
-                    Simpan
+                    {saving ? "Menyimpan..." : "Simpan"}
                   </button>
                 </div>
               </div>

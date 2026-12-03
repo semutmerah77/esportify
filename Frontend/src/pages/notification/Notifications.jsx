@@ -23,6 +23,16 @@ const mergeById = (prev, incoming) => {
   return [...prev, ...incoming.filter((n) => !seen.has(n.id))];
 };
 
+// Jenis yang tujuannya bisa sudah dihapus: selalu lewat /buka walau sudah dibaca.
+// Untuk posting komunitas, bila tidak tersedia tampilkan pesan saja (tanpa pindah halaman).
+const CHECK_ON_OPEN = [
+  "pengumuman_baru",
+  "komentar_baru",
+  "ditandai",
+  "konten_dihapus",
+];
+const STAY_ON_NOTE = ["komentar_baru", "ditandai", "konten_dihapus"];
+
 // Hanya tautan internal yang boleh dipakai untuk navigasi
 const safeLink = (l) =>
   typeof l === "string" && l.startsWith("/") && !l.startsWith("//") ? l : "";
@@ -105,7 +115,7 @@ function Notifications() {
   // Notifikasi yang sudah dibaca langsung pindah, kecuali pengumuman (perlu cek keterangan "sudah dihapus").
   const open = async (n) => {
     if (busyId) return;
-    if (n.read && n.kind !== "pengumuman_baru") {
+    if (n.read && !CHECK_ON_OPEN.includes(n.kind)) {
       const to = safeLink(n.link);
       if (to) navigate(to);
       return;
@@ -122,7 +132,11 @@ function Notifications() {
       );
       if (!n.read) notif.refresh(); // titik biru: cek ulang sekali
       const target = safeLink(r.link || n.link);
-      if (r.note) setInfo({ message: r.note, link: target });
+      if (r.note)
+        setInfo({
+          message: r.note,
+          link: STAY_ON_NOTE.includes(n.kind) ? "" : target,
+        });
       else if (target) navigate(target);
     } catch (e) {
       if (e.status === 404) {

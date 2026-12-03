@@ -2190,6 +2190,294 @@
   padding: 0 14px;
 }
 
+/* ===== PB-06 & PB-07 ===== */
+.cm-content-menu {
+  margin-left: auto;
+}
+.cm-content-menu .cm-post-more {
+  margin-left: 0;
+}
+.cm-comment .cm-content-menu {
+  margin-left: 0;
+}
+.cm-content-pop {
+  min-width: 170px;
+  z-index: 30;
+}
+.cm-content-pop button,
+.cm-member-pop button {
+  padding: 10px 14px;
+  font-size: 13px;
+}
+
+/* Menu ⋮ di daftar anggota */
+.cm-member-more {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  margin-left: 4px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: #8a94ab;
+  cursor: pointer;
+}
+.cm-member-more:hover {
+  background: #1a2540;
+  color: #fff;
+}
+.cm-member-pop {
+  position: fixed;
+  z-index: 1100;
+  min-width: 170px;
+}
+
+/* Dialog Jadikan Admin */
+.cm-dialog.cm-promote {
+  max-width: 480px;
+  padding: 26px 24px 24px;
+  border-radius: 16px;
+  border-color: #1d2538;
+  background: #131a2a;
+  box-shadow: none;
+  text-align: left;
+}
+.cm-promote-ic {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  margin-bottom: 16px;
+  border-radius: 12px;
+  background: #13233f;
+  color: #3b82f6;
+}
+.cm-promote h3 {
+  font-size: 20px;
+}
+.cm-promote p {
+  color: #8b95ab;
+  line-height: 1.7;
+}
+.cm-promote .cm-form-actions {
+  margin-top: 24px;
+  gap: 12px;
+}
+.cm-promote .cm-form-actions .cm-btn {
+  padding: 10px 18px;
+  border-radius: 10px;
+  font-size: 14px;
+  font-weight: 500;
+}
+.cm-promote .cm-form-actions .cm-btn:not(.primary) {
+  border: 1px solid #2a3347;
+  background: #111a2d;
+  color: #e6ebf5;
+}
+.cm-promote .cm-form-actions .cm-btn.primary {
+  border-color: #2166ec;
+  background: #2166ec;
+}
+.cm-strong {
+  color: #fff;
+  font-weight: 700;
+}
+
+/* Dialog Hapus posting/komentar */
+.cm-dialog.cm-del {
+  max-width: 480px;
+  padding: 24px;
+  border-radius: 16px;
+  border-color: #1d2538;
+  background: #131a2a;
+  box-shadow: none;
+}
+.cm-del h3 {
+  font-size: 19px;
+}
+.cm-del p {
+  color: #8b95ab;
+  line-height: 1.7;
+}
+.cm-del-label {
+  display: block;
+  margin: 18px 0 10px;
+  font-size: 14px;
+  color: #c3ccdf;
+}
+.cm-del-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.cm-del-opt {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 13px 16px;
+  border-radius: 10px;
+  border: 1px solid #1f2a40;
+  background: #0f1626;
+  color: #c3ccdf;
+  font-size: 14px;
+  cursor: pointer;
+}
+.cm-del-opt:hover {
+  border-color: #2a3652;
+}
+.cm-del-opt input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+.cm-del-opt i {
+  width: 18px;
+  height: 18px;
+  box-sizing: border-box;
+  border-radius: 50%;
+  border: 2px solid #3a4560;
+}
+.cm-del-opt.on {
+  border-color: #2563eb;
+  background: #16224a;
+  color: #fff;
+}
+.cm-del-opt.on i {
+  border-color: #2563eb;
+  background: radial-gradient(circle, #2563eb 0 38%, transparent 42%);
+}
+.cm-del .cm-form-actions {
+  margin-top: 22px;
+  gap: 12px;
+}
+.cm-del .cm-form-actions .cm-btn {
+  padding: 10px 20px;
+  border-radius: 10px;
+  font-size: 14px;
+  font-weight: 500;
+}
+.cm-del .cm-form-actions .cm-btn:not(.cm-del-btn) {
+  border: 1px solid #2a3347;
+  background: #111a2d;
+  color: #e6ebf5;
+}
+.cm-del-btn {
+  border: 1px solid #ef4444;
+  background: #ef4444;
+  color: #fff;
+}
+.cm-del-btn:hover:not(:disabled) {
+  border-color: #dc2626;
+  background: #dc2626;
+}
+
+/* Posting tidak ditemukan */
+.cm-gone {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  margin-top: 16px;
+  padding: 80px 24px;
+  text-align: center;
+}
+.cm-gone-ic {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 72px;
+  height: 72px;
+  margin-bottom: 8px;
+  border-radius: 50%;
+  border: 1px solid #1f2a40;
+  background: #16203a;
+  color: #8a94ab;
+}
+.cm-gone b {
+  font-size: 18px;
+  color: #fff;
+}
+.cm-gone p {
+  margin: 0 0 12px;
+  font-size: 13px;
+  color: #8a94ab;
+}
+.cm-gone .cm-btn {
+  border-color: #2a3347;
+  background: #111a2d;
+}
+
+/* Tag @username */
+a.cm-mention {
+  text-decoration: none;
+}
+a.cm-mention:hover {
+  background: #1a2f55;
+}
+.cm-taghint {
+  margin-top: 8px;
+}
+.cm-taghint button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px 6px 8px;
+  border-radius: 999px;
+  border: 1px solid #2a4a8a;
+  background: #13233f;
+  color: #fff;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.cm-taghint button:hover {
+  background: #1a2f55;
+}
+.cm-taghint small {
+  font-size: 11px;
+  color: #7fb0ff;
+}
+.cm-taghint.muted {
+  font-size: 12px;
+  color: #8a94ab;
+}
+.cm-comment-form {
+  position: relative;
+}
+.cm-comment-form .cm-taghint {
+  position: absolute;
+  left: 44px;
+  bottom: calc(100% - 10px);
+  z-index: 5;
+  margin: 0;
+  padding: 6px;
+  border-radius: 10px;
+  border: 1px solid #1f2a40;
+  background: #101728;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
+}
+.cm-comment-form .cm-taghint.muted {
+  padding: 8px 12px;
+}
+
+.cm-taghint.list {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+  min-width: 230px;
+}
+.cm-taghint.list button {
+  width: 100%;
+  border-radius: 8px;
+}
+
 @media (max-width: 640px) {
   .cm-composer {
     flex-wrap: wrap;

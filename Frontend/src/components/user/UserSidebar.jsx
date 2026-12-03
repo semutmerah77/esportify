@@ -82,17 +82,22 @@ function UserSidebar({
   // Profil Player (/player/:id) dibuka dari Turnamen (state.area = "turnamen") atau dari Squad
   const playerFromTournament =
     pathname.startsWith("/player") && state?.area === "turnamen";
+  const playerFromCommunity =
+    pathname.startsWith("/player") && state?.area === "komunitas";
+  const playerFromSquad =
+    pathname.startsWith("/player") &&
+    !playerFromTournament &&
+    !playerFromCommunity;
   const [menuOpen, setMenuOpen] = useState(
     pathname.startsWith("/turnamen") ||
       pathname.startsWith("/pendaftaran") ||
       playerFromTournament,
   );
   const [squadOpen, setSquadOpen] = useState(
-    pathname.startsWith("/squad") ||
-      (pathname.startsWith("/player") && !playerFromTournament),
+    pathname.startsWith("/squad") || playerFromSquad,
   );
   const [communityOpen, setCommunityOpen] = useState(
-    pathname.startsWith("/komunitas"),
+    pathname.startsWith("/komunitas") || playerFromCommunity,
   );
   const [showGate, setShowGate] = useState(false);
 
@@ -104,12 +109,9 @@ function UserSidebar({
       playerFromTournament
     )
       setMenuOpen(true);
-    if (
-      pathname.startsWith("/squad") ||
-      (pathname.startsWith("/player") && !playerFromTournament)
-    )
-      setSquadOpen(true);
-    if (pathname.startsWith("/komunitas")) setCommunityOpen(true);
+    if (pathname.startsWith("/squad") || playerFromSquad) setSquadOpen(true);
+    if (pathname.startsWith("/komunitas") || playerFromCommunity)
+      setCommunityOpen(true);
   }, [pathname]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const returnTo = `${pathname}${search}`;
@@ -209,6 +211,11 @@ function UserSidebar({
     // PB-23: profil Player (/player/:id) mengikuti asalnya.
     // Dari Turnamen (state.area = "turnamen") -> Cari Turnamen / Turnamen Saya; selain itu -> menu Squad.
     const isPlayerPage = /^\/player\/[^/]+$/.test(pathname);
+    // Profil Player dari komunitas (tag @username): menu Komunitas sesuai asal daftar
+    if (isPlayerPage && state?.area === "komunitas")
+      return item.communityFrom
+        ? communityFrom() === item.communityFrom
+        : false;
     if (isPlayerPage && state?.area === "turnamen")
       return (
         item.to ===

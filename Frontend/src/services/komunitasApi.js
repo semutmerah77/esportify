@@ -273,6 +273,7 @@ export async function getCommunityMembers(
       username: p.username ?? "",
       avatar: p.avatar_url || null,
       role: p.role_komunitas ?? "Anggota", // "Admin" | "Anggota"
+      memberId: p.id_anggota_komunitas ?? null, // dipakai untuk Jadikan Admin & Keluarkan
       joinedAt: p.tanggal_bergabung ?? "",
     })),
     page: Number(m.halaman ?? page),
@@ -293,10 +294,8 @@ export function mapPost(p) {
     communityId: p.id_komunitas,
     text: p.isi_posting ?? "",
     photo: p.foto_url || null,
-    status: p.status_posting ?? "Aktif",
-    deleted: p.dihapus === true,
-    note: p.keterangan ?? "",
     author: mapPerson(p.penulis),
+    tags: (p.tag_anggota ?? []).map(mapPerson),
     comments: Number(p.jumlah_komentar ?? 0),
     createdAt: p.created_at ?? "",
   };
@@ -307,10 +306,8 @@ export function mapComment(c) {
     id: c.id_komentar,
     postId: c.id_posting,
     text: c.isi_komentar ?? "",
-    status: c.status_komentar ?? "Aktif",
-    deleted: c.dihapus === true,
-    note: c.keterangan ?? "",
     author: mapPerson(c.penulis),
+    tags: (c.tag_anggota ?? []).map(mapPerson),
     createdAt: c.created_at ?? "",
   };
 }
@@ -349,7 +346,8 @@ export async function getPost(postId, { page = 1, signal } = {}) {
   );
   const d = res?.data ?? {};
   return {
-    post: d.posting && d.posting.dihapus !== true ? mapPost(d.posting) : null,
+    post: d.posting ? mapPost(d.posting) : null,
+    role: d.keanggotaan?.role_komunitas ?? null,
     comments: (d.komentar ?? []).map(mapComment).filter((c) => !c.deleted),
     ...mapPage(res, page),
   };
@@ -369,5 +367,103 @@ export async function createComment(postId, text) {
     message: res?.message || "",
     comment: mapComment(d.komentar),
     count: Number(d.jumlah_komentar ?? 0),
+  };
+}
+
+export const DELETE_REASONS = [
+  "Spam",
+  "Kata kasar/pelecehan",
+  "Ujaran kebencian/SARA",
+  "Konten tidak pantas",
+  "Penipuan",
+  "Lainnya",
+];
+
+// ---------- PB-06: Admin Komunitas ----------
+
+// POST /komunitas/{id}/informasi (multipart). Kirim hanya field yang diubah.
+// description "" = kosongkan deskripsi.
+export async function updateCommunityInfo(id, { description, logo } = {}) {
+  const form = new FormData();
+  if (description !== undefined) form.append("deskripsi", description.trim());
+  if (logo) form.append("logo_komunitas", logo);
+  const res = await apiRequest(
+    `/komunitas/${encodeURIComponent(id)}/informasi`,
+    {
+      method: "POST",
+      body: form,
+    },
+  );
+  const d = res?.data ?? {};
+  return {
+    message: res?.message || "",
+    description: d.deskripsi ?? "",
+    logo: d.logo_url || null,
+    members: Number(d.jumlah_anggota ?? 0),
+  };
+}
+
+// POST /komunitas/{id}/anggota/{id_anggota_komunitas}/jadikan-admin
+export async function makeAdmin(id, memberId) {
+  const res = await apiRequest(
+    `/komunitas/${encodeURIComponent(id)}/anggota/${encodeURIComponent(memberId)}/jadikan-admin`,
+    { method: "POST" },
+  );
+  const d = res?.data ?? {};
+  return {
+    message: res?.message || "",
+    adminCount: Number(d.jumlah_admin ?? 0),
+    adminMax: Number(d.maks_admin ?? 5),
+  };
+}
+
+// POST /komunitas/{id}/anggota/{id_anggota_komunitas}/keluarkan
+export async function kickMember(id, memberId) {
+  const res = await apiRequest(
+    `/komunitas/${encodeURIComponent(id)}/anggota/${encodeURIComponent(memberId)}/keluarkan`,
+    { method: "POST" },
+  );
+  const d = res?.data ?? {};
+  return {
+    message: res?.message || "",
+    members: Number(d.jumlah_anggota ?? 0),
+    adminCount: Number(d.jumlah_admin ?? 0),
+  };
+}
+
+// DELETE /posting/{id} dan /komentar/{id}, body JSON { kategori_pelanggaran }
+export async function deletePost(postId, category) {
+  const res = await apiRequest(`/posting/${encodeURIComponent(postId)}`, {
+    method: "DELETE",
+    body: { kategori_pelanggaran: category },
+  });
+  return { message: res?.message || "" };
+}
+
+export async function deleteComment(commentId, category) {
+  const res = await apiRequest(`/komentar/${encodeURIComponent(commentId)}`, {
+    method: "DELETE",
+    body: { kategori_pelanggaran: category },
+  });
+  const d = res?.data ?? {};
+  return {
+    message: res?.message || "",
+    count: Number(d.jumlah_komentar ?? 0),
+  };
+}
+
+// ---------- PB-07: Tag @username ----------
+
+// GET /komunitas/{id}/cek-tag?username=
+export async function checkTag(id, username, { signal } = {}) {
+  const name = String(username).replace(/^@/, "");
+  const res = await apiRequest(
+    `/komunitas/${encodeURIComponent(id)}/cek-tag?username=${encodeURIComponent(name)}`,
+    { signal },
+  );
+  const d = res?.data ?? {};
+  return {
+    valid: d.valid === true,
+    member: d.anggota ? mapPerson(d.anggota) : null,
   };
 }

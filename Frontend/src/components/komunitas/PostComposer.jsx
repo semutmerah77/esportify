@@ -2,13 +2,23 @@ import { useEffect, useRef, useState } from "react";
 import Icon from "../icon";
 import Avatar from "../user/Avatar";
 import { ImageIcon } from "./PostIcons";
+import TagHint from "./TagHint";
+import useTagCheck from "../../hooks/useTagCheck";
 
 const MAX_TEXT = 2000;
 const MAX_BYTES = 2 * 1024 * 1024;
 const TYPES = ["image/jpeg", "image/png"];
 
 // Kotak "Tulis sesuatu untuk komunitas...". onSubmit({text,file}) -> Promise<boolean>
-function PostComposer({ avatar, username, busy, onSubmit, onInvalid }) {
+function PostComposer({
+  communityId,
+  avatar,
+  username,
+  busy,
+  onSubmit,
+  onInvalid,
+}) {
+  const tag = useTagCheck(communityId);
   const [open, setOpen] = useState(false);
   const [text, setText] = useState("");
   const [file, setFile] = useState(null);
@@ -45,6 +55,19 @@ function PostComposer({ avatar, username, busy, onSubmit, onInvalid }) {
     setFile(f);
     setPreview(URL.createObjectURL(f));
     setOpen(true);
+  };
+
+  const pickTag = (name) => {
+    const h = tag.hint;
+    if (!h) return;
+    setText(
+      `${text.slice(0, h.start)}@${name} ${text.slice(h.end)}`.slice(
+        0,
+        MAX_TEXT,
+      ),
+    );
+    tag.clear();
+    textRef.current?.focus();
   };
 
   const canSend = (text.trim() !== "" || file) && !busy;
@@ -98,12 +121,17 @@ function PostComposer({ avatar, username, busy, onSubmit, onInvalid }) {
             value={text}
             maxLength={MAX_TEXT}
             placeholder="Tulis sesuatu untuk komunitas..."
-            onChange={(e) => setText(e.target.value)}
+            onChange={(e) => {
+              setText(e.target.value);
+              tag.check(e.target.value, e.target.selectionStart);
+            }}
+            onBlur={tag.clear}
           />
           <small>
             {text.length}/{MAX_TEXT.toLocaleString("id-ID")}
           </small>
         </div>
+        <TagHint hint={tag.hint} onPick={pickTag} />
 
         {preview && (
           <div className="cm-compose-preview">
