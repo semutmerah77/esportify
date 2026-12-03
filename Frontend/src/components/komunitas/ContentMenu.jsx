@@ -1,15 +1,18 @@
 import { useEffect, useRef, useState } from "react";
-import { MoreVerticalIcon, TrashIcon } from "./PostIcons";
+import { FlagIcon, MoreVerticalIcon, TrashIcon } from "./PostIcons";
 
-// Tombol ⋮ pada posting/komentar. Admin Komunitas: menu hapus.
-// Bukan admin: onOther (laporan = PB-08).
+// Tombol ⋮ pada posting/komentar.
+// Admin Komunitas: menu hapus. Anggota: menu laporkan (hanya bila bisa_dilaporkan = true).
+// Tidak ada aksi yang tersedia (konten milik sendiri / sudah dilaporkan): tombol tidak tampil.
 function ContentMenu({
   canDelete,
+  canReport,
   deleteLabel,
+  reportLabel,
   label,
   size = 16,
   onDelete,
-  onOther,
+  onReport,
 }) {
   const [open, setOpen] = useState(false);
   const ref = useRef(null);
@@ -21,6 +24,8 @@ function ContentMenu({
     return () => document.removeEventListener("mousedown", off);
   }, [open]);
 
+  if (!canDelete && !canReport) return null;
+
   return (
     <span className="cm-menu cm-content-menu" ref={ref}>
       <button
@@ -28,23 +33,36 @@ function ContentMenu({
         className="cm-post-more"
         aria-label={label}
         aria-expanded={open}
-        onClick={() => (canDelete ? setOpen((o) => !o) : onOther?.())}
+        onClick={() => setOpen((o) => !o)}
       >
         <MoreVerticalIcon size={size} />
       </button>
       {open && (
         <div className="cm-menu-pop cm-content-pop" role="menu">
-          <button
-            type="button"
-            role="menuitem"
-            className="danger"
-            onClick={() => {
-              setOpen(false);
-              onDelete?.();
-            }}
-          >
-            <TrashIcon /> {deleteLabel}
-          </button>
+          {canDelete ? (
+            <button
+              type="button"
+              role="menuitem"
+              className="danger"
+              onClick={() => {
+                setOpen(false);
+                onDelete?.();
+              }}
+            >
+              <TrashIcon /> {deleteLabel}
+            </button>
+          ) : (
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setOpen(false);
+                onReport?.();
+              }}
+            >
+              <FlagIcon /> {reportLabel}
+            </button>
+          )}
         </div>
       )}
     </span>

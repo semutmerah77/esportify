@@ -3,21 +3,19 @@ import CommunityLogo from "./CommunityLogo";
 
 const number = (n) => Number(n || 0).toLocaleString("id-ID");
 
-// "Postingan terbaru" belum ada datanya di API (fitur posting = PB-05),
-// sementara tampil "Belum ada postingan" seperti keadaan kosong di desain.
+// Kartu di tab "Komunitas diikuti". Badge "N baru" muncul bila ada posting baru (maks 99+).
 function MyCommunityCard({ community, onOpen }) {
   const isAdmin = community.role === "Admin";
+  const fresh = community.newPosts;
 
   return (
     <article className="cm-card mine">
       <div className="cm-card-head">
         <CommunityLogo community={community} size={48} />
         <h3>{community.name}</h3>
-      </div>
-
-      <div className="cm-latest">
-        <small>POSTINGAN TERBARU</small>
-        <p className="empty">Belum ada postingan</p>
+        {fresh > 0 && (
+          <span className="cm-new">{fresh > 99 ? "99+" : fresh} baru</span>
+        )}
       </div>
 
       <div className="cm-card-foot divided">

@@ -45,6 +45,7 @@ export function mapCommunity(c) {
     role: c.role_komunitas ?? null, // "Admin" | "Anggota"
     joinedAt: c.tanggal_bergabung ?? "",
     postsLast7Days: Number(c.jumlah_posting_7_hari ?? 0),
+    newPosts: Number(c.jumlah_posting_baru ?? 0), // badge "N baru" di Komunitas diikuti
   };
 }
 
@@ -288,6 +289,14 @@ export async function getCommunityMembers(
 
 // ---------- PB-05: Posting & Komentar (hanya anggota aktif) ----------
 
+// PB-08: status laporan pada posting/komentar
+const mapReportState = (o) => ({
+  reported: o.dilaporkan_saya === true,
+  reportNote: o.keterangan_laporan ?? null,
+  canReport: o.bisa_dilaporkan === true,
+  reportCount: o.jumlah_laporan_menunggu ?? null,
+});
+
 export function mapPost(p) {
   return {
     id: p.id_posting,
@@ -297,6 +306,7 @@ export function mapPost(p) {
     author: mapPerson(p.penulis),
     tags: (p.tag_anggota ?? []).map(mapPerson),
     comments: Number(p.jumlah_komentar ?? 0),
+    ...mapReportState(p),
     createdAt: p.created_at ?? "",
   };
 }
@@ -308,6 +318,7 @@ export function mapComment(c) {
     text: c.isi_komentar ?? "",
     author: mapPerson(c.penulis),
     tags: (c.tag_anggota ?? []).map(mapPerson),
+    ...mapReportState(c),
     createdAt: c.created_at ?? "",
   };
 }
@@ -432,18 +443,22 @@ export async function kickMember(id, memberId) {
 }
 
 // DELETE /posting/{id} dan /komentar/{id}, body JSON { kategori_pelanggaran }
-export async function deletePost(postId, category) {
+export async function deletePost(postId, category, note = "") {
+  const body = { kategori_pelanggaran: category };
+  if (category === "Lainnya") body.keterangan = note;
   const res = await apiRequest(`/posting/${encodeURIComponent(postId)}`, {
     method: "DELETE",
-    body: { kategori_pelanggaran: category },
+    body,
   });
   return { message: res?.message || "" };
 }
 
-export async function deleteComment(commentId, category) {
+export async function deleteComment(commentId, category, note = "") {
+  const body = { kategori_pelanggaran: category };
+  if (category === "Lainnya") body.keterangan = note;
   const res = await apiRequest(`/komentar/${encodeURIComponent(commentId)}`, {
     method: "DELETE",
-    body: { kategori_pelanggaran: category },
+    body,
   });
   const d = res?.data ?? {};
   return {
@@ -465,5 +480,108 @@ export async function checkTag(id, username, { signal } = {}) {
   return {
     valid: d.valid === true,
     member: d.anggota ? mapPerson(d.anggota) : null,
+  };
+}
+
+// ---------- PB-08: Laporan konten ----------
+
+export const REPORT_REASONS = [...DELETE_REASONS];
+
+const kindPath = (kind) => (kind === "komentar" ? "komentar" : "posting");
+
+// POST /posting/{id}/laporkan | /komentar/{id}/laporkan
+export async function reportContent(kind, id, { category, note = "" }) {
+  const body = { kategori_laporan: category };
+  if (category === "Lainnya") body.keterangan = note.trim();
+  const res = await apiRequest(
+    `/${kindPath(kind)}/${encodeURIComponent(id)}/laporkan`,
+    { method: "POST", body },
+  );
+  return {
+    message: res?.message || "",
+    note: res?.data?.keterangan_laporan || "",
+  };
+}
+
+const mapReportGroup = (g) => {
+  // Kontrak: konten.posting / konten.komentar. Cadangan: konten langsung berisi field.
+  const k = g.konten?.posting ?? g.konten?.komentar ?? g.konten ?? {};
+  const isComment = g.jenis_konten === "komentar";
+  return {
+    kind: g.jenis_konten,
+    contentId: g.id_konten,
+    count: Number(g.jumlah_pelapor ?? 0),
+    topCategory: g.kategori_terbanyak ?? "",
+    topCount: Number(g.jumlah_kategori_terbanyak ?? 0),
+    firstAt: g.laporan_pertama ?? "",
+    lastAt: g.laporan_terakhir ?? "",
+    content: {
+      id: isComment
+        ? (k.id_komentar ?? g.id_konten)
+        : (k.id_posting ?? g.id_konten),
+      // Untuk posting, id_konten = id_posting; untuk komentar wajib dari konten.id_posting
+      postId: k.id_posting ?? (isComment ? null : g.id_konten),
+      text: k.isi ?? k.isi_posting ?? k.isi_komentar ?? "",
+      photo: k.foto_url || null,
+      author: mapPerson(k.penulis),
+      postAuthor: mapPerson(k.penulis_posting), // khusus komentar: "pada posting @x"
+      createdAt: k.created_at ?? "",
+    },
+  };
+};
+
+// GET /komunitas/{id}/laporan?page= (Admin Komunitas, 20 per halaman)
+export async function getReports(id, { page = 1, signal } = {}) {
+  const res = await apiRequest(
+    `/komunitas/${encodeURIComponent(id)}/laporan?page=${page}`,
+    { signal },
+  );
+  return {
+    items: (res?.data ?? []).map(mapReportGroup),
+    ...mapPage(res, page),
+  };
+}
+
+// GET /laporan-konten/{jenis}/{id}?page= (rincian pelapor, 20 per halaman)
+export async function getReportDetail(
+  kind,
+  contentId,
+  { page = 1, signal } = {},
+) {
+  const res = await apiRequest(
+    `/laporan-konten/${kind}/${encodeURIComponent(contentId)}?page=${page}`,
+    { signal },
+  );
+  const d = res?.data ?? {};
+  return {
+    communityId: d.id_komunitas,
+    count: Number(d.jumlah_pelapor ?? 0),
+    topCategory: d.kategori_terbanyak ?? "",
+    topCount: Number(d.jumlah_kategori_terbanyak ?? 0),
+    summary: (d.ringkasan_kategori ?? []).map((s) => ({
+      category: s.kategori_laporan,
+      count: Number(s.jumlah ?? 0),
+    })),
+    reports: (d.laporan ?? []).map((r) => ({
+      id: r.id_laporan_konten,
+      reporter: mapPerson(r.pelapor),
+      category: r.kategori_laporan ?? "",
+      note: r.keterangan ?? "",
+      createdAt: r.created_at ?? "",
+    })),
+    ...mapPage(res, page),
+  };
+}
+
+// action: "hapus" | "hapus-keluarkan" | "tolak" (tanpa body; semua laporan konten ikut selesai)
+export async function resolveReport(kind, contentId, action) {
+  const res = await apiRequest(
+    `/laporan-konten/${kind}/${encodeURIComponent(contentId)}/${action}`,
+    { method: "POST" },
+  );
+  return {
+    message: res?.message || "",
+    kickedAuthor: res?.data?.penulis_dikeluarkan === true,
+    category: res?.data?.kategori_pelanggaran ?? "",
   };
 }

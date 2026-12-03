@@ -42,6 +42,7 @@ import SearchCommunities from "./pages/komunitas/SearchCommunities";
 import CommunityProfile from "./pages/komunitas/CommunityProfile";
 import PostDetail from "./pages/komunitas/PostDetail";
 import AdminCommunitySubmissions from "./pages/admin/AdminCommunitySubmissions";
+import Terms from "./pages/Terms";
 
 function App() {
   return (
@@ -50,6 +51,7 @@ function App() {
         <Route path="/" element={<Landing />} />
         <Route path="/register" element={<Register />} />
         <Route path="/login" element={<Login />} />
+        <Route path="/syarat-dan-ketentuan" element={<Terms />} />
 
         {/* Publik: guest boleh melihat daftar turnamen.
             Klik "Lihat Detail" akan diarahkan ke login oleh ProtectedRoute. */}

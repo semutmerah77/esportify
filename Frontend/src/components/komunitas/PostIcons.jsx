@@ -79,6 +79,20 @@ export const FileXIcon = ({ size = 28 }) => (
   </svg>
 );
 
+export const FlagIcon = ({ size = 15 }) => (
+  <svg {...base} width={size} height={size}>
+    <path d="M4 22V4" />
+    <path d="M4 4h13l-2 4 2 4H4" />
+  </svg>
+);
+
+export const ShieldCheckIcon = ({ size = 24 }) => (
+  <svg {...base} width={size} height={size}>
+    <path d="M12 3 5 6v6c0 4.5 3 7.5 7 9 4-1.5 7-4.5 7-9V6Z" />
+    <path d="m9 12 2 2 4-4" />
+  </svg>
+);
+
 // "@username" hanya menjadi tautan profil bila ada di tag_anggota (R14.08).
 // @username lain dan email (a@b.com) tampil sebagai teks biasa.
 const MENTION = /(^|[^A-Za-z0-9_.])@([A-Za-z0-9_]+(?:\.[A-Za-z0-9_]+)*)/g;

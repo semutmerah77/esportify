@@ -11,6 +11,7 @@ import PostCard from "../../components/komunitas/PostCard";
 import ContentMenu from "../../components/komunitas/ContentMenu";
 import TagHint from "../../components/komunitas/TagHint";
 import DeleteContentDialog from "../../components/komunitas/DeleteContentDialog";
+import ReportDialog from "../../components/komunitas/ReportDialog";
 import CommunitySuccessDialog from "../../components/komunitas/CommunitySuccessDialog";
 import {
   FileXIcon,
@@ -26,6 +27,7 @@ import {
   getCommunityProfile,
   getPost,
   isAbort,
+  reportContent,
 } from "../../services/komunitasApi";
 import {
   patchFeedPost,
@@ -36,9 +38,33 @@ import "../../styles/komunitas.css";
 
 const MAX_COMMENT = 500;
 
-function CommentRow({ comment, mine, isAdmin, onReply, onDelete, onMore }) {
+function CommentRow({
+  comment,
+  mine,
+  isAdmin,
+  highlight,
+  onReply,
+  onDelete,
+  onReport,
+}) {
+  const ref = useRef(null);
+  useEffect(() => {
+    if (highlight) ref.current?.scrollIntoView({ block: "center" });
+  }, [highlight]);
+
+  if (comment.reported) {
+    return (
+      <li className="cm-comment cm-comment-reported" ref={ref}>
+        <Icon name="eye-off" size={15} />
+        <span>
+          {comment.reportNote || "Kamu telah melaporkan komentar ini"}
+        </span>
+      </li>
+    );
+  }
+
   return (
-    <li className="cm-comment">
+    <li className={`cm-comment ${highlight ? "hl" : ""}`} ref={ref}>
       <Avatar
         src={comment.author?.avatar}
         name={comment.author?.username ?? "?"}
@@ -48,7 +74,8 @@ function CommentRow({ comment, mine, isAdmin, onReply, onDelete, onMore }) {
         <div className="cm-comment-head">
           <b>@{comment.author?.username ?? "-"}</b>
           {mine && <span className="cm-tag">Anda</span>}
-          <span className="cm-post-time">· {timeAgo(comment.createdAt)}</span>
+          <span className="cm-post-time">{timeAgo(comment.createdAt)}</span>
+          {highlight && <span className="cm-flag-tag">Dilaporkan</span>}
         </div>
         <p className="cm-comment-text">
           {renderTagged(comment.text, comment.tags)}
@@ -59,11 +86,13 @@ function CommentRow({ comment, mine, isAdmin, onReply, onDelete, onMore }) {
       </div>
       <ContentMenu
         canDelete={isAdmin}
+        canReport={comment.canReport}
         deleteLabel="Hapus Komentar"
+        reportLabel="Laporkan Komentar"
         label="Menu komentar"
         size={14}
         onDelete={onDelete}
-        onOther={onMore}
+        onReport={onReport}
       />
     </li>
   );
@@ -92,9 +121,12 @@ function PostDetail() {
   const [role, setRole] = useState(location.state?.role ?? null);
   const [target, setTarget] = useState(null); // {kind, item} yang akan dihapus
   const [deleting, setDeleting] = useState(false);
+  const [reportTarget, setReportTarget] = useState(null); // {kind, item}
+  const [reporting, setReporting] = useState(false);
   const inputRef = useRef(null);
   const tag = useTagCheck(id);
   const isAdmin = role === "Admin";
+  const highlightId = location.state?.highlight ?? null;
 
   const toHome = () =>
     navigate(`/komunitas/${id}?tab=beranda`, {
@@ -204,13 +236,13 @@ function PostDetail() {
   };
 
   // Hapus posting/komentar (Admin Komunitas)
-  const confirmDelete = async (category) => {
+  const confirmDelete = async (category, note) => {
     if (deleting || !target) return;
     const { kind, item } = target;
     setDeleting(true);
     try {
       if (kind === "posting") {
-        const res = await deletePost(postId, category);
+        const res = await deletePost(postId, category, note);
         removeFeedPost(id, Number(postId));
         setTarget(null);
         setResult({
@@ -268,12 +300,71 @@ function PostDetail() {
     inputRef.current?.focus();
   };
 
-  const soon = () =>
-    setResult({
-      title: "Segera hadir",
-      message: "Menu ini sedang disiapkan.",
-      tone: "info",
-    });
+  const markReported = (kind, item, note) => {
+    if (kind === "posting") {
+      const msg = note || "Kamu telah melaporkan posting ini";
+      setPost((p) => ({
+        ...p,
+        reported: true,
+        reportNote: msg,
+        canReport: false,
+      }));
+      setComments([]);
+      patchFeedPost(id, Number(postId), {
+        reported: true,
+        reportNote: msg,
+        canReport: false,
+        text: "",
+        photo: null,
+        author: null,
+        tags: [],
+      });
+    } else {
+      setComments((list) =>
+        list.map((c) =>
+          c.id === item.id
+            ? {
+                ...c,
+                reported: true,
+                reportNote: note || "Kamu telah melaporkan komentar ini",
+                canReport: false,
+                text: "",
+                author: null,
+                tags: [],
+              }
+            : c,
+        ),
+      );
+    }
+  };
+
+  const confirmReport = async ({ category, note }) => {
+    if (reporting || !reportTarget) return;
+    const { kind, item } = reportTarget;
+    setReporting(true);
+    try {
+      const res = await reportContent(kind, item.id, { category, note });
+      markReported(kind, item, res.note);
+      setReportTarget(null);
+      setResult({
+        title: "Laporan terkirim",
+        message:
+          res.message || "Laporan kamu akan ditinjau oleh Admin Komunitas.",
+      });
+    } catch (err) {
+      setReportTarget(null);
+      if (err.status === 422 && /sudah melaporkan/i.test(err.message || ""))
+        markReported(kind, item);
+      setResult({
+        title: "Gagal melaporkan",
+        message: err.message || "Laporan gagal dikirim. Coba lagi.",
+        tone: "error",
+        reload: err.status === 404,
+      });
+    } finally {
+      setReporting(false);
+    }
+  };
 
   if (post === undefined) {
     return (
@@ -341,87 +432,102 @@ function PostDetail() {
         detail
         isAdmin={isAdmin}
         onDelete={() => setTarget({ kind: "posting", item: post })}
-        onMore={soon}
+        onReport={() => setReportTarget({ kind: "posting", item: post })}
       />
 
-      <section className="cm-panel cm-comments">
-        <h3>Komentar ({post.comments.toLocaleString("id-ID")})</h3>
+      {!post.reported && (
+        <section className="cm-panel cm-comments">
+          <h3>Komentar ({post.comments.toLocaleString("id-ID")})</h3>
 
-        {comments.length === 0 ? (
-          <p className="cm-empty-text">
-            Belum ada komentar. Jadilah yang pertama.
-          </p>
-        ) : (
-          <ul className="cm-comment-list">
-            {comments.map((c) => (
-              <CommentRow
-                key={c.id}
-                comment={c}
-                mine={c.author?.username === me}
-                isAdmin={isAdmin}
-                onReply={() => reply(c.author?.username)}
-                onDelete={() => setTarget({ kind: "komentar", item: c })}
-                onMore={soon}
-              />
-            ))}
-          </ul>
-        )}
+          {comments.length === 0 ? (
+            <p className="cm-empty-text">
+              Belum ada komentar. Jadilah yang pertama.
+            </p>
+          ) : (
+            <ul className="cm-comment-list">
+              {comments.map((c) => (
+                <CommentRow
+                  key={c.id}
+                  comment={c}
+                  mine={c.author?.username === me}
+                  isAdmin={isAdmin}
+                  highlight={highlightId === c.id}
+                  onReply={() => reply(c.author?.username)}
+                  onDelete={() => setTarget({ kind: "komentar", item: c })}
+                  onReport={() =>
+                    setReportTarget({ kind: "komentar", item: c })
+                  }
+                />
+              ))}
+            </ul>
+          )}
 
-        {page < lastPage && (
-          <div className="cm-more-wrap">
-            <button
-              type="button"
-              className="cm-btn"
-              disabled={more}
-              onClick={loadMore}
-            >
-              {more ? "Memuat..." : "Muat lebih banyak"}
-            </button>
-          </div>
-        )}
+          {page < lastPage && (
+            <div className="cm-more-wrap">
+              <button
+                type="button"
+                className="cm-btn"
+                disabled={more}
+                onClick={loadMore}
+              >
+                {more ? "Memuat..." : "Muat lebih banyak"}
+              </button>
+            </div>
+          )}
 
-        <form
-          className="cm-comment-form"
-          onSubmit={(e) => {
-            e.preventDefault();
-            send();
-          }}
-        >
-          <TagHint hint={tag.hint} onPick={pickTag} />
-          <Avatar src={avatar} name={me} size={32} />
-          <label className="cm-comment-input">
-            <input
-              ref={inputRef}
-              type="text"
-              value={text}
-              maxLength={MAX_COMMENT}
-              placeholder="Tulis komentar..."
-              onChange={(e) => {
-                setText(e.target.value);
-                tag.check(e.target.value, e.target.selectionStart);
-              }}
-              onBlur={tag.clear}
-            />
-            <small>
-              {text.length}/{MAX_COMMENT}
-            </small>
-          </label>
-          <button
-            type="submit"
-            className="cm-btn primary"
-            disabled={sending || text.trim() === ""}
+          <form
+            className="cm-comment-form"
+            onSubmit={(e) => {
+              e.preventDefault();
+              send();
+            }}
           >
-            {sending ? "Mengirim..." : "Kirim"}
-          </button>
-        </form>
-      </section>
+            <TagHint hint={tag.hint} onPick={pickTag} />
+            <Avatar src={avatar} name={me} size={32} />
+            <label className="cm-comment-input">
+              <input
+                ref={inputRef}
+                type="text"
+                value={text}
+                maxLength={MAX_COMMENT}
+                placeholder="Tulis komentar..."
+                onChange={(e) => {
+                  setText(e.target.value);
+                  tag.check(e.target.value, e.target.selectionStart);
+                }}
+                onBlur={tag.clear}
+              />
+              <small>
+                {text.length}/{MAX_COMMENT}
+              </small>
+            </label>
+            <button
+              type="submit"
+              className="cm-btn primary"
+              disabled={sending || text.trim() === ""}
+            >
+              {sending ? "Mengirim..." : "Kirim"}
+            </button>
+          </form>
+        </section>
+      )}
 
       {target && (
         <DeleteContentDialog
           kind={target.kind}
+          reportCount={target.item.reportCount}
           busy={deleting}
           onConfirm={confirmDelete}
           onClose={() => setTarget(null)}
+        />
+      )}
+
+      {reportTarget && (
+        <ReportDialog
+          kind={reportTarget.kind}
+          busy={reporting}
+          onConfirm={confirmReport}
+          onClose={() => setReportTarget(null)}
         />
       )}
 

@@ -72,9 +72,10 @@ const toList = (res) => {
 const mapCommunity = (d) => ({
   id: d.id_komunitas ?? d.id,
   name: d.nama_komunitas ?? d.nama ?? d.name ?? "",
-  image: toMediaUrl(d.gambar ?? d.poster ?? d.image),
+  image: toMediaUrl(d.logo_url ?? d.gambar ?? d.poster ?? d.image),
   game: d.game?.nama_game ?? d.game?.nama ?? d.nama_game ?? d.game_name ?? "",
-  description: d.deskripsi ?? d.description ?? "",
+  // Deskripsi bisa null: pakai tujuan komunitas sebagai cadangan
+  description: d.deskripsi || d.tujuan_komunitas || d.description || "",
   members: Number(d.jumlah_anggota ?? d.anggota_count ?? d.members_count ?? 0),
 });
 
@@ -179,19 +180,30 @@ export async function getLatestTournaments(limit = 3) {
   return getFeaturedTournaments(limit);
 }
 
-// ASSUMPTION: endpoint publik komunitas.
-// Backend belum punya modul komunitas. Ubah ke true saat GET /communities siap.
-const COMMUNITY_API_READY = false;
-
+// GET /komunitas?page=1 (publik). Data: { komunitas_populer: [...], komunitas: [...] }.
+// Landing: gabungkan keduanya, urutkan anggota terbanyak, ambil `limit` teratas.
 export async function getTopCommunities(limit = 3) {
-  if (USE_LANDING_MOCK || !COMMUNITY_API_READY) {
+  if (USE_LANDING_MOCK) {
     await wait();
     return mockCommunities.slice(0, limit);
   }
 
-  const res = await apiRequest(`/communities?sort=members&limit=${limit}`);
+  const res = await apiRequest("/komunitas?page=1");
+  const d = res?.data ?? {};
+  const all = [...(d.komunitas_populer ?? []), ...(d.komunitas ?? toList(res))];
 
-  return toList(res).slice(0, limit).map(mapCommunity);
+  const seen = new Set();
+  return all
+    .filter((c) => {
+      if (seen.has(c.id_komunitas)) return false;
+      seen.add(c.id_komunitas);
+      return true;
+    })
+    .sort(
+      (a, b) => Number(b.jumlah_anggota ?? 0) - Number(a.jumlah_anggota ?? 0),
+    )
+    .slice(0, limit)
+    .map(mapCommunity);
 }
 
 // Endpoint publik game.

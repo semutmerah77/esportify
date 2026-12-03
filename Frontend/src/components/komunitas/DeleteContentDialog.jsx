@@ -1,10 +1,17 @@
 import { useState } from "react";
 import { DELETE_REASONS } from "../../services/komunitasApi";
+import { FlagIcon } from "./PostIcons";
 
-// Dialog hapus posting/komentar (khusus Admin Komunitas). Alasan wajib dipilih.
-function DeleteContentDialog({ kind, busy, onConfirm, onClose }) {
+const MAX_NOTE = 500;
+
+// Dialog hapus posting/komentar (khusus Admin Komunitas). Alasan wajib dipilih;
+// pilih "Lainnya" wajib mengisi keterangan.
+function DeleteContentDialog({ kind, reportCount, busy, onConfirm, onClose }) {
   const [reason, setReason] = useState(DELETE_REASONS[0]);
+  const [note, setNote] = useState("");
   const isPost = kind === "posting";
+  const other = reason === "Lainnya";
+  const canSend = !busy && (!other || note.trim() !== "");
 
   return (
     <div
@@ -33,6 +40,34 @@ function DeleteContentDialog({ kind, busy, onConfirm, onClose }) {
             </label>
           ))}
         </div>
+
+        {other && (
+          <>
+            <span className="cm-del-label">Keterangan *</span>
+            <textarea
+              className="cm-report-note"
+              value={note}
+              maxLength={MAX_NOTE}
+              placeholder="Jelaskan alasan penghapusan..."
+              onChange={(e) => setNote(e.target.value)}
+            />
+            <small className="cm-report-count">
+              {note.length}/{MAX_NOTE}
+            </small>
+          </>
+        )}
+
+        {reportCount > 0 && (
+          <div className="cm-del-warn">
+            <FlagIcon size={14} />
+            <span>
+              {isPost ? "Posting" : "Komentar"} ini memiliki {reportCount}{" "}
+              laporan. Laporan akan otomatis diselesaikan dan pelapor menerima
+              notifikasi.
+            </span>
+          </div>
+        )}
+
         <div className="cm-form-actions">
           <button
             type="button"
@@ -45,8 +80,8 @@ function DeleteContentDialog({ kind, busy, onConfirm, onClose }) {
           <button
             type="button"
             className="cm-btn cm-del-btn"
-            disabled={busy}
-            onClick={() => onConfirm(reason)}
+            disabled={!canSend}
+            onClick={() => onConfirm(reason, other ? note.trim() : "")}
           >
             {busy ? "Menghapus..." : "Hapus"}
           </button>

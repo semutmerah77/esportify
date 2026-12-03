@@ -4,12 +4,14 @@ import Icon from "../icon";
 import PostCard from "./PostCard";
 import PostComposer from "./PostComposer";
 import DeleteContentDialog from "./DeleteContentDialog";
+import ReportDialog from "./ReportDialog";
 import CommunitySuccessDialog from "./CommunitySuccessDialog";
 import {
   createPost,
   deletePost,
   getCommunityHome,
   isAbort,
+  reportContent,
 } from "../../services/komunitasApi";
 import { getFeed, setFeed } from "../../services/communityFeedCache";
 
@@ -29,6 +31,8 @@ function CommunityHome({ communityId, avatar, username, isAdmin = false }) {
   const [reload, setReload] = useState(0);
   const [target, setTarget] = useState(null); // posting yang akan dihapus (admin)
   const [deleting, setDeleting] = useState(false);
+  const [reportTarget, setReportTarget] = useState(null); // posting yang akan dilaporkan
+  const [reporting, setReporting] = useState(false);
 
   // Satu request untuk halaman 1. Kalau cache masih segar, tidak ada request.
   useEffect(() => {
@@ -104,12 +108,12 @@ function CommunityHome({ communityId, avatar, username, isAdmin = false }) {
   };
 
   // Hapus posting (Admin Komunitas): item dibuang dari state, tanpa memuat ulang
-  const confirmDelete = async (category) => {
+  const confirmDelete = async (category, note) => {
     if (deleting || !target) return;
     const post = target;
     setDeleting(true);
     try {
-      const res = await deletePost(post.id, category);
+      const res = await deletePost(post.id, category, note);
       setPosts((list) => list.filter((p) => p.id !== post.id));
       setTarget(null);
       setResult({
@@ -133,12 +137,56 @@ function CommunityHome({ communityId, avatar, username, isAdmin = false }) {
     }
   };
 
-  const soon = () =>
-    setResult({
-      title: "Segera hadir",
-      message: "Menu posting sedang disiapkan.",
-      tone: "info",
-    });
+  // Posting yang sudah dilaporkan: isi dikosongkan, hanya keterangan yang tampil
+  const markReported = (postId, note) =>
+    setPosts((list) =>
+      list.map((p) =>
+        p.id === postId
+          ? {
+              ...p,
+              reported: true,
+              reportNote: note || "Kamu telah melaporkan posting ini",
+              canReport: false,
+              text: "",
+              photo: null,
+              author: null,
+              tags: [],
+            }
+          : p,
+      ),
+    );
+
+  const confirmReport = async ({ category, note }) => {
+    if (reporting || !reportTarget) return;
+    const post = reportTarget;
+    setReporting(true);
+    try {
+      const res = await reportContent("posting", post.id, { category, note });
+      markReported(post.id, res.note);
+      setReportTarget(null);
+      setResult({
+        title: "Laporan terkirim",
+        message:
+          res.message || "Laporan kamu akan ditinjau oleh Admin Komunitas.",
+      });
+    } catch (err) {
+      setReportTarget(null);
+      if (err.status === 404)
+        setPosts((list) => list.filter((p) => p.id !== post.id));
+      else if (
+        err.status === 422 &&
+        /sudah melaporkan/i.test(err.message || "")
+      )
+        markReported(post.id);
+      setResult({
+        title: "Gagal melaporkan",
+        message: err.message || "Laporan gagal dikirim. Coba lagi.",
+        tone: "error",
+      });
+    } finally {
+      setReporting(false);
+    }
+  };
 
   const open = (post) =>
     navigate(`/komunitas/${communityId}/posting/${post.id}`, {
@@ -199,7 +247,7 @@ function CommunityHome({ communityId, avatar, username, isAdmin = false }) {
             isAdmin={isAdmin}
             onOpen={() => open(p)}
             onDelete={() => setTarget(p)}
-            onMore={soon}
+            onReport={() => setReportTarget(p)}
           />
         ))}
 
@@ -219,9 +267,19 @@ function CommunityHome({ communityId, avatar, username, isAdmin = false }) {
       {target && (
         <DeleteContentDialog
           kind="posting"
+          reportCount={target.reportCount}
           busy={deleting}
           onConfirm={confirmDelete}
           onClose={() => setTarget(null)}
+        />
+      )}
+
+      {reportTarget && (
+        <ReportDialog
+          kind="posting"
+          busy={reporting}
+          onConfirm={confirmReport}
+          onClose={() => setReportTarget(null)}
         />
       )}
 

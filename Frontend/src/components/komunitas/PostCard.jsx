@@ -1,17 +1,28 @@
 import Avatar from "../user/Avatar";
+import Icon from "../icon";
 import ContentMenu from "./ContentMenu";
 import { CommentIcon, renderTagged } from "./PostIcons";
 import { timeAgo } from "../../utils/timeAgo";
 
 // Kartu posting. detail = true: dipakai di halaman detail (tanpa tautan "Lihat komentar").
+// Posting yang sudah dilaporkan oleh pengguna ini hanya menampilkan keterangannya (R15.06).
 function PostCard({
   post,
   detail = false,
   isAdmin = false,
   onOpen,
   onDelete,
-  onMore,
+  onReport,
 }) {
+  if (post.reported) {
+    return (
+      <article className={`cm-post cm-reported ${detail ? "is-detail" : ""}`}>
+        <Icon name="eye-off" size={16} />
+        <span>{post.reportNote || "Kamu telah melaporkan posting ini"}</span>
+      </article>
+    );
+  }
+
   return (
     <article className={`cm-post ${detail ? "is-detail" : ""}`}>
       <header className="cm-post-head">
@@ -27,10 +38,12 @@ function PostCard({
         <span className="cm-post-time">{timeAgo(post.createdAt)}</span>
         <ContentMenu
           canDelete={isAdmin}
+          canReport={post.canReport}
           deleteLabel="Hapus Posting"
+          reportLabel="Laporkan Posting"
           label="Menu posting"
           onDelete={onDelete}
-          onOther={onMore}
+          onReport={onReport}
         />
       </header>
 
