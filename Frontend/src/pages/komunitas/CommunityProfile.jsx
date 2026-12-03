@@ -19,10 +19,12 @@ import {
   getCommunityProfile,
   isAbort,
   joinCommunity,
+  getReports,
   leaveCommunity,
   updateCommunityInfo,
 } from "../../services/komunitasApi";
 import "../../styles/komunitas.css";
+import CommunityReports from "../../components/komunitas/CommunityReports";
 
 const MONTHS = [
   "Januari",
@@ -98,6 +100,23 @@ function CommunityProfile() {
   const logoRef = useRef(null);
   const [saving, setSaving] = useState(false);
   const [logoBusy, setLogoBusy] = useState(false);
+  const [reportCount, setReportCount] = useState(null);
+
+  // Badge tab Laporan: ambil total laporan menunggu begitu tahu pengguna adalah admin
+  const adminRole =
+    data?.membership?.status === "anggota" &&
+    data?.membership?.role === "Admin";
+  // Diambil ulang tiap pindah tab: laporan bisa selesai karena konten dihapus
+  // langsung dari Beranda / detail posting (BE menyelesaikannya otomatis).
+  const tabParam = params.get("tab");
+  useEffect(() => {
+    if (!adminRole || tabParam === "laporan") return undefined;
+    const ctrl = new AbortController();
+    getReports(id, { page: 1, signal: ctrl.signal })
+      .then((res) => setReportCount(res.total))
+      .catch(() => {});
+    return () => ctrl.abort();
+  }, [id, adminRole, tabParam]);
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -131,11 +150,16 @@ function CommunityProfile() {
       );
   };
 
+  const backButton = (
+    <button type="button" className="cm-back" onClick={back}>
+      <Icon name="chevron-left" size={28} /> Kembali
+    </button>
+  );
+
+  // Judul hanya untuk yang belum bergabung (tamu / bukan anggota / dikeluarkan)
   const header = (
     <>
-      <button type="button" className="cm-back" onClick={back}>
-        <Icon name="chevron-left" size={28} /> Kembali
-      </button>
+      {backButton}
       <h1 className="cm-title">Profil Komunitas</h1>
     </>
   );
@@ -405,7 +429,7 @@ function CommunityProfile() {
   if (member) {
     return (
       <div className="cm-page wide">
-        {header}
+        {backButton}
 
         <section className="cm-hero is-member">
           <div className="cm-hero-main">
@@ -496,6 +520,9 @@ function CommunityProfile() {
                 onClick={() => setParams({ tab: key }, { replace: true })}
               >
                 {label}
+                {key === "laporan" && reportCount > 0 && (
+                  <i className="cm-badge">{reportCount}</i>
+                )}
               </button>
             ))}
           </nav>
@@ -597,15 +624,7 @@ function CommunityProfile() {
         )}
 
         {tab === "laporan" && isAdmin && (
-          <section className="cm-panel">
-            <div className="cm-locked">
-              <span className="cm-lock-ic">
-                <Icon name="info" size={24} />
-              </span>
-              <b>Laporan komunitas</b>
-              <p>Laporan dari anggota akan tampil di sini.</p>
-            </div>
-          </section>
+          <CommunityReports communityId={id} onCount={setReportCount} />
         )}
 
         {leaving && (

@@ -1,8 +1,9 @@
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import AuthShell from "../components/auth/AuthShell";
 import FormField from "../components/auth/FormField";
 import Icon from "../components/icon";
+import TermsModal from "../components/auth/TermsModal";
 import { register } from "../services/authApi";
 
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -10,6 +11,7 @@ const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 // Nama field backend -> nama field di form
 const fieldMap = {
   password_confirmation: "confirmPassword",
+  setuju_ketentuan: "agree",
 };
 
 function Register() {
@@ -26,6 +28,9 @@ function Register() {
   const [errors, setErrors] = useState({});
   const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(false);
+  const [agree, setAgree] = useState(false);
+  const [showTerms, setShowTerms] = useState(false);
+  const closeTerms = useCallback(() => setShowTerms(false), []);
 
   // Validasi klien
   const usernameValid = form.username.trim().length >= 3;
@@ -69,6 +74,10 @@ function Register() {
       result.confirmPassword = "Konfirmasi password tidak sama.";
     }
 
+    if (!agree) {
+      result.agree = "Kamu harus menyetujui Syarat dan Ketentuan.";
+    }
+
     return result;
   };
 
@@ -88,7 +97,7 @@ function Register() {
     setMessage("");
 
     try {
-      await register(form);
+      await register({ ...form, agree });
       navigate("/login");
     } catch (err) {
       const fieldErrors = {};
@@ -212,14 +221,37 @@ function Register() {
             </p>
           )}
 
+          <label className="auth-agree">
+            <input
+              type="checkbox"
+              checked={agree}
+              onChange={(e) => {
+                setAgree(e.target.checked);
+                setErrors((prev) => ({ ...prev, agree: "" }));
+                setMessage("");
+              }}
+            />
+            <span>
+              Saya menyetujui{" "}
+              <button
+                type="button"
+                className="auth-agree-link"
+                onClick={() => setShowTerms(true)}
+              >
+                Syarat dan Ketentuan
+              </button>
+            </span>
+          </label>
+          {errors.agree && <p className="field-error">{errors.agree}</p>}
+
           {message && <p className="auth-error">{message}</p>}
 
           {/* Hanya satu tombol: Buat Akun full-width */}
           <div className="auth-form-actions">
             <button
               type="submit"
-              className="btn btn-primary auth-submit"
-              disabled={loading}
+              className={`btn btn-primary auth-submit ${agree ? "" : "is-off"}`}
+              disabled={loading || !agree}
             >
               {loading ? "Memproses..." : "Buat Akun"}
               {!loading && <Icon name="arrow-right" size={16} />}
@@ -233,6 +265,8 @@ function Register() {
             Login <Icon name="login" size={12} />
           </Link>
         </p>
+
+        {showTerms && <TermsModal onClose={closeTerms} />}
       </div>
     </AuthShell>
   );

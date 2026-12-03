@@ -26,7 +26,7 @@ const PATHS = {
   // Isi saat route detail sudah ada di App.jsx. Selama null, setelah login user
   // dibawa ke beranda (bukan ke halaman kosong).
   tournamentDetail: (id) => `/turnamen/cari/${id}`,
-  communityDetail: null, // contoh: (id) => `/communities/${id}`
+  communityDetail: (id) => `/komunitas/${id}`,
 };
 
 // Fungsi level modul supaya referensinya stabil untuk useAsync
@@ -491,6 +491,7 @@ function Landing() {
               </a>
               <Link to="/login">Masuk</Link>
               <Link to="/register">Daftar</Link>
+              <Link to="/syarat-dan-ketentuan">Syarat dan Ketentuan</Link>
             </nav>
           </div>
           <div className="ld-foot-bot">

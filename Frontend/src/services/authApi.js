@@ -4,12 +4,19 @@ import { mockRegister } from "./mock/authMock";
 import { getToken, setToken, clearToken } from "./tokenStorage";
 
 // POST /api/register (nama field: konfirmasikan dengan backend)
-export async function register({ username, email, password, confirmPassword }) {
+export async function register({
+  username,
+  email,
+  password,
+  confirmPassword,
+  agree,
+}) {
   const payload = {
     username,
     email,
     password,
     password_confirmation: confirmPassword,
+    setuju_ketentuan: agree === true,
   };
   if (USE_MOCK) return mockRegister(payload);
   return apiRequest("/register", { method: "POST", body: payload });

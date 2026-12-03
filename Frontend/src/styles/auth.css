@@ -331,6 +331,52 @@
   color: var(--white);
 }
 
+/* ===== PB-09 Persetujuan Syarat dan Ketentuan ===== */
+.auth-agree {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 4px 0 14px;
+  font-size: 13px;
+  color: #9aa5bd;
+  cursor: pointer;
+}
+.auth-agree input {
+  appearance: none;
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  border-radius: 4px;
+  border: 1px solid #3a4866;
+  background: transparent;
+  cursor: pointer;
+}
+.auth-agree input:checked {
+  border-color: #6f86ff;
+  background: #6f86ff
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 12 5 5 9-10'/%3E%3C/svg%3E")
+    center / 12px no-repeat;
+}
+.auth-agree input:focus-visible {
+  outline: 2px solid #6f86ff;
+  outline-offset: 2px;
+}
+.auth-agree-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #8ea2ff;
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.register-page .auth-form-actions .auth-submit.is-off {
+  background: #2a3550;
+  color: #8a96b3;
+  cursor: not-allowed;
+}
+
 /* ========== RESPONSIVE ========== */
 
 @media (max-width: 900px) {
