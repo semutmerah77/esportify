@@ -9,7 +9,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
  * Fase 3 — Komentar Posting (R14.02, R14.04–R14.07).
- * PB-05: menulis & melihat komentar. PB-06: hapusOlehAdmin(kategori_pelanggaran).
+ * PB-05: menulis & melihat komentar. PB-06: hapusOlehAdmin(kategori_pelanggaran, keterangan_pelanggaran).
+ * PB-08: relasi laporan (R15.06).
  */
 class KomentarPosting extends Model
 {
@@ -32,6 +33,7 @@ class KomentarPosting extends Model
         'isi_komentar',
         'status_komentar',
         'kategori_pelanggaran',
+        'keterangan_pelanggaran',
         'tanggal_dihapus',
     ];
 
@@ -49,7 +51,6 @@ class KomentarPosting extends Model
         return $this->belongsTo(Player::class, 'id_player', 'id_player');
     }
 
-    
     /** Laporan untuk komentar ini (PB-08). */
     public function laporan(): HasMany
     {
@@ -58,15 +59,17 @@ class KomentarPosting extends Model
     }
 
     /**
-     * SD Hapus Komentar: hapusOlehAdmin(kategori_pelanggaran) — R13.01, R14.07.
+     * SD Hapus Komentar / Tinjau Laporan: hapusOlehAdmin(kategori_pelanggaran, keterangan_pelanggaran) — R13.01, R14.07, R16.04.
      * Data tetap tersimpan (soft delete), status menjadi Dihapus dan tidak ditampilkan lagi (R14.07).
      * Kategori: alasan yang dipilih Admin Komunitas, atau kategori laporan terbanyak (PB-08).
+     * Keterangan: hanya untuk kategori Lainnya saat dihapus langsung; lewat tinjauan laporan selalu NULL.
      */
-    public function hapusOlehAdmin(string $kategoriPelanggaran): void
+    public function hapusOlehAdmin(string $kategoriPelanggaran, ?string $keteranganPelanggaran = null): void
     {
         $this->update([
             'status_komentar' => self::STATUS_DIHAPUS,
             'kategori_pelanggaran' => $kategoriPelanggaran,
+            'keterangan_pelanggaran' => $keteranganPelanggaran,
             'tanggal_dihapus' => now(),
         ]);
     }

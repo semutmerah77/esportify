@@ -10,7 +10,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
  * Fase 3 — Posting Komunitas (R12.04, R14.01–R14.04, R14.07, R16.04).
- * PB-05: getBerandaKomunitas. PB-06: hapusOlehAdmin(kategori_pelanggaran).
+ * PB-05: getBerandaKomunitas. PB-06: hapusOlehAdmin(kategori_pelanggaran, keterangan_pelanggaran).
+ * PB-08: relasi laporan (R15.06). F3-US56: hitungPostingBaru (R12.10).
  */
 class PostingKomunitas extends Model
 {
@@ -27,6 +28,9 @@ class PostingKomunitas extends Model
 
     /** R14.01: beranda dimuat 10 posting per halaman. */
     public const PER_HALAMAN = 10;
+
+    /** R12.10: posting "baru" = dibuat dalam 24 jam terakhir. */
+    public const JAM_POSTING_BARU = 24;
 
     /** Alasan penghapusan oleh Admin Komunitas (sama dengan kategori laporan konten, R16.04). */
     public const KATEGORI_PELANGGARAN = [
@@ -45,6 +49,7 @@ class PostingKomunitas extends Model
         'foto_posting',
         'status_posting',
         'kategori_pelanggaran',
+        'keterangan_pelanggaran',
         'tanggal_dihapus',
     ];
 
@@ -71,7 +76,7 @@ class PostingKomunitas extends Model
     {
         return $this->komentar()->where('status_komentar', KomentarPosting::STATUS_AKTIF);
     }
-    
+
     /** Laporan untuk posting ini (PB-08). */
     public function laporan(): HasMany
     {
@@ -83,7 +88,7 @@ class PostingKomunitas extends Model
      * SD Posting Komunitas: getBerandaKomunitas(id_komunitas, id_player) — R14.01.
      * Hanya posting Aktif (R14.07: posting yang dihapus tidak ditampilkan). Terbaru di atas, 10 per halaman.
      * Penulis & jumlah komentar aktif diambil sekaligus (tanpa N+1).
-     * id_player disiapkan untuk penanda "Kamu telah melaporkan konten ini" (R15.06, dibuat di PB-08).
+     * dilaporkan_saya: posting yang pernah dilaporkan Player ini disembunyikan darinya (R15.06, PB-08).
      */
     public static function getBerandaKomunitas(int $idKomunitas, int $idPlayer): LengthAwarePaginator
     {
@@ -97,21 +102,47 @@ class PostingKomunitas extends Model
             ->paginate(self::PER_HALAMAN);
     }
 
+    /**
+     * SD Komunitas Saya: hitungPostingBaru(daftar_id_komunitas, id_player) — F3-US56, R12.10.
+     * Jumlah posting Aktif dalam 24 jam terakhir per komunitas, tanpa posting milik sendiri
+     * dan tanpa posting yang pernah dilaporkan Player ini. 1 query (GROUP BY id_komunitas).
+     * Hasil: [id_komunitas => jumlah]; komunitas tanpa posting baru tidak ada di array (berarti 0).
+     */
+    public static function hitungPostingBaru(array $daftarIdKomunitas, int $idPlayer): array
+    {
+        if (!$daftarIdKomunitas) {
+            return [];
+        }
+
+        return static::whereIn('id_komunitas', $daftarIdKomunitas)
+            ->where('status_posting', self::STATUS_AKTIF)
+            ->where('created_at', '>=', now()->subHours(self::JAM_POSTING_BARU))
+            ->where('id_player', '!=', $idPlayer)
+            ->whereDoesntHave('laporan', fn ($q) => $q->where('id_pelapor', $idPlayer))
+            ->groupBy('id_komunitas')
+            ->selectRaw('id_komunitas, COUNT(*) as jumlah')
+            ->pluck('jumlah', 'id_komunitas')
+            ->map(fn ($n) => (int) $n)
+            ->all();
+    }
+
     public function getFotoUrlAttribute(): ?string
     {
         return $this->foto_posting ? asset('storage/' . $this->foto_posting) : null;
     }
 
     /**
-     * SD Hapus Postingan: hapusOlehAdmin(kategori_pelanggaran) — R13.01, R14.07.
+     * SD Hapus Postingan / Tinjau Laporan: hapusOlehAdmin(kategori_pelanggaran, keterangan_pelanggaran) — R13.01, R14.07, R16.04.
      * Data tetap tersimpan (soft delete), status menjadi Dihapus dan tidak ditampilkan lagi (R14.07).
      * Kategori: alasan yang dipilih Admin Komunitas, atau kategori laporan terbanyak (PB-08).
+     * Keterangan: hanya untuk kategori Lainnya saat dihapus langsung; lewat tinjauan laporan selalu NULL.
      */
-    public function hapusOlehAdmin(string $kategoriPelanggaran): void
+    public function hapusOlehAdmin(string $kategoriPelanggaran, ?string $keteranganPelanggaran = null): void
     {
         $this->update([
             'status_posting' => self::STATUS_DIHAPUS,
             'kategori_pelanggaran' => $kategoriPelanggaran,
+            'keterangan_pelanggaran' => $keteranganPelanggaran,
             'tanggal_dihapus' => now(),
         ]);
     }

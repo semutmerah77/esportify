@@ -173,6 +173,14 @@ class PostingController extends Controller
         $posting->load('player.user:id_user,username');
         $posting->jumlah_komentar = $daftarKomentar->total();
 
+        // Khusus Admin Komunitas: jumlah laporan Menunggu untuk posting & komentar di halaman ini (1 query)
+        if ($penampil['admin']) {
+            $penampil = self::penampil($player->id_player, $dataKeanggotaan->role_komunitas, self::petaLaporanMenunggu(
+                [$posting->id_posting],
+                collect($daftarKomentar->items())->pluck('id_komentar')->all()
+            ));
+        }
+
         // R14.08: tag anggota untuk posting + komentar di halaman ini (1 query)
         $petaTag = self::petaTagAnggota(
             $posting->id_komunitas,
@@ -382,12 +390,50 @@ class PostingController extends Controller
      * Data Player yang sedang melihat konten, untuk menentukan bisa_dilaporkan (R15.01, R15.05).
      * role_komunitas null = bukan Admin Komunitas.
      */
-    public static function penampil(int $idPlayer, ?string $roleKomunitas): array
+    public static function penampil(int $idPlayer, ?string $roleKomunitas, array $laporanMenunggu = []): array
     {
         return [
             'id_player' => $idPlayer,
             'admin' => $roleKomunitas === AnggotaKomunitas::ROLE_ADMIN,
+            // 'posting:15' => 2, 'komentar:40' => 1 — hanya diisi untuk Admin Komunitas
+            'laporan_menunggu' => $laporanMenunggu,
         ];
+    }
+
+    /**
+     * Jumlah laporan Menunggu per konten (1 query), untuk catatan di dialog hapus Admin Komunitas.
+     * Kunci: "posting:{id}" / "komentar:{id}".
+     */
+    public static function petaLaporanMenunggu(array $idPosting, array $idKomentar = []): array
+    {
+        if (!$idPosting && !$idKomentar) {
+            return [];
+        }
+
+        return LaporanKonten::where('status_laporan', LaporanKonten::STATUS_MENUNGGU)
+            ->where(function ($q) use ($idPosting, $idKomentar) {
+                if ($idPosting) {
+                    $q->orWhere(fn ($w) => $w->where('jenis_konten', LaporanKonten::JENIS_POSTING)->whereIn('id_konten', $idPosting));
+                }
+                if ($idKomentar) {
+                    $q->orWhere(fn ($w) => $w->where('jenis_konten', LaporanKonten::JENIS_KOMENTAR)->whereIn('id_konten', $idKomentar));
+                }
+            })
+            ->groupBy('jenis_konten', 'id_konten')
+            ->selectRaw('jenis_konten, id_konten, COUNT(*) as jumlah')
+            ->get()
+            ->mapWithKeys(fn ($l) => [$l->jenis_konten . ':' . $l->id_konten => (int) $l->jumlah])
+            ->all();
+    }
+
+    /** Khusus Admin Komunitas: jumlah laporan Menunggu (0 bila tidak ada); selain admin null. */
+    private static function jumlahLaporanMenunggu(string $jenis, int $id, ?array $penampil): ?int
+    {
+        if (!$penampil || !$penampil['admin']) {
+            return null;
+        }
+
+        return $penampil['laporan_menunggu'][$jenis . ':' . $id] ?? 0;
     }
 
     /** R15.01 & R15.05: bukan milik sendiri, bukan Admin Komunitas, dan belum pernah melaporkan. */
@@ -418,6 +464,7 @@ class PostingController extends Controller
                 'dilaporkan_saya' => true,
                 'keterangan_laporan' => self::KETERANGAN_POSTING_DILAPORKAN,
                 'bisa_dilaporkan' => false,
+                'jumlah_laporan_menunggu' => null,
             ];
         }
 
@@ -433,6 +480,7 @@ class PostingController extends Controller
             'dilaporkan_saya' => false,
             'keterangan_laporan' => null,
             'bisa_dilaporkan' => self::bisaDilaporkan($p, $penampil),
+            'jumlah_laporan_menunggu' => self::jumlahLaporanMenunggu(LaporanKonten::JENIS_POSTING, $p->id_posting, $penampil),
         ];
     }
 
@@ -450,6 +498,7 @@ class PostingController extends Controller
                 'dilaporkan_saya' => true,
                 'keterangan_laporan' => self::KETERANGAN_KOMENTAR_DILAPORKAN,
                 'bisa_dilaporkan' => false,
+                'jumlah_laporan_menunggu' => null,
             ];
         }
 
@@ -463,6 +512,7 @@ class PostingController extends Controller
             'dilaporkan_saya' => false,
             'keterangan_laporan' => null,
             'bisa_dilaporkan' => self::bisaDilaporkan($k, $penampil),
+            'jumlah_laporan_menunggu' => self::jumlahLaporanMenunggu(LaporanKonten::JENIS_KOMENTAR, $k->id_komentar, $penampil),
         ];
     }
 
