@@ -68,6 +68,7 @@ use App\Http\Controllers\Player\PengajuanKomunitasController;
 use App\Http\Controllers\Player\KomunitasController;
 use App\Http\Controllers\Player\PostingController;
 use App\Http\Controllers\Player\KelolaKomunitasController;
+use App\Http\Controllers\Player\LaporanKontenController;
 use App\Http\Controllers\Admin\VerifikasiKomunitasController;
 
 // ==========================================
@@ -466,6 +467,34 @@ Route::middleware('auth:sanctum')->group(function () {
             ->whereNumber('id')
             ->middleware('permission:lihat_beranda_komunitas');
         
+        
+        // ==========================================
+        // FASE 3 PB-08: LAPORAN KONTEN (POSTING & KOMENTAR)
+        // ==========================================
+
+        // Melaporkan — anggota komunitas (bukan Admin Komunitas, bukan konten sendiri; dicek di controller)
+        Route::middleware('permission:laporkan_konten')->group(function () {
+            Route::post('/posting/{id}/laporkan', [LaporanKontenController::class, 'laporkanPosting'])
+                ->whereNumber('id');
+            Route::post('/komentar/{id}/laporkan', [LaporanKontenController::class, 'laporkanKomentar'])
+                ->whereNumber('id');
+        });
+
+        // Meninjau — khusus Admin Komunitas (dicek di controller lewat isAdmin)
+        Route::middleware('permission:kelola_komunitas')->group(function () {
+            Route::get('/komunitas/{id}/laporan', [LaporanKontenController::class, 'lihatLaporanKonten'])
+                ->whereNumber('id');
+
+            Route::prefix('laporan-konten/{jenis_konten}/{id_konten}')
+                ->whereIn('jenis_konten', ['posting', 'komentar'])
+                ->whereNumber('id_konten')
+                ->group(function () {
+                    Route::get('/', [LaporanKontenController::class, 'lihatDetailLaporanKonten']);
+                    Route::post('/hapus', [LaporanKontenController::class, 'hapusKontenTerlapor']);
+                    Route::post('/hapus-keluarkan', [LaporanKontenController::class, 'hapusKontenDanKeluarkanPenulis']);
+                    Route::post('/tolak', [LaporanKontenController::class, 'tolakLaporanKonten']);
+                });
+        });
         // ==========================================
         // PB-27 & PB-28: CHAT PLAYER, STATUS TERBACA, BLOKIR
         // (pesan baru diambil FE lewat polling pesan-terbaru)

@@ -71,6 +71,13 @@ class PostingKomunitas extends Model
     {
         return $this->komentar()->where('status_komentar', KomentarPosting::STATUS_AKTIF);
     }
+    
+    /** Laporan untuk posting ini (PB-08). */
+    public function laporan(): HasMany
+    {
+        return $this->hasMany(LaporanKonten::class, 'id_konten', 'id_posting')
+            ->where('jenis_konten', LaporanKonten::JENIS_POSTING);
+    }
 
     /**
      * SD Posting Komunitas: getBerandaKomunitas(id_komunitas, id_player) — R14.01.
@@ -82,6 +89,7 @@ class PostingKomunitas extends Model
     {
         return static::with('player.user:id_user,username')
             ->withCount('komentarAktif as jumlah_komentar')
+            ->withExists(['laporan as dilaporkan_saya' => fn ($q) => $q->where('id_pelapor', $idPlayer)])
             ->where('id_komunitas', $idKomunitas)
             ->where('status_posting', self::STATUS_AKTIF)
             ->orderByDesc('created_at')

@@ -17,6 +17,8 @@ class RegisterController extends Controller
             'username' => ['required', 'string', 'max:50', 'unique:users,username'],
             'email' => ['required', 'string', 'email', 'max:255', 'unique:users,email'],
             'password' => ['required', 'string', 'min:8', 'confirmed'],
+            // Fase 3 PB-09: persetujuan Syarat dan Ketentuan wajib dicentang
+            'setuju_ketentuan' => ['accepted'],
         ], [
             'username.required' => 'Username wajib diisi.',
             'username.unique' => 'Username sudah digunakan.',
@@ -27,6 +29,7 @@ class RegisterController extends Controller
             'password.required' => 'Password wajib diisi.',
             'password.min' => 'Password minimal 8 karakter.',
             'password.confirmed' => 'Konfirmasi password tidak cocok.',
+            'setuju_ketentuan.accepted' => 'Kamu harus menyetujui Syarat dan Ketentuan.',
         ]);
 
         if ($validator->fails()) {

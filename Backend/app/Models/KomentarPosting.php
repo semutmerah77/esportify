@@ -5,6 +5,7 @@ namespace App\Models;
 use DateTimeInterface;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
  * Fase 3 — Komentar Posting (R14.02, R14.04–R14.07).
@@ -46,6 +47,14 @@ class KomentarPosting extends Model
     public function player(): BelongsTo
     {
         return $this->belongsTo(Player::class, 'id_player', 'id_player');
+    }
+
+    
+    /** Laporan untuk komentar ini (PB-08). */
+    public function laporan(): HasMany
+    {
+        return $this->hasMany(LaporanKonten::class, 'id_konten', 'id_komentar')
+            ->where('jenis_konten', LaporanKonten::JENIS_KOMENTAR);
     }
 
     /**

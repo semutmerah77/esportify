@@ -1,0 +1,554 @@
+<?php
+
+namespace App\Http\Controllers\Player;
+
+use App\Http\Controllers\Controller;
+use App\Models\AnggotaKomunitas;
+use App\Models\KomentarPosting;
+use App\Models\Komunitas;
+use App\Models\LaporanKonten;
+use App\Models\Notification;
+use App\Models\PostingKomunitas;
+use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\Rule;
+
+/**
+ * Fase 3 PB-08 — Laporan Konten (US15, US23, US24, US32; R15.01–R15.09, R16.04).
+ * SD Melaporkan Postingan Komunitas, SD Melaporkan Komentar, SD Tinjau Laporan Konten Komunitas.
+ * Melapor: anggota aktif, bukan konten sendiri, bukan Admin Komunitas, satu kali per konten.
+ * Meninjau: hanya Admin Komunitas di komunitas tersebut (isAdmin).
+ */
+class LaporanKontenController extends Controller
+{
+    /**
+     * POST /posting/{id}/laporkan     body: { kategori_laporan, keterangan? }
+     * Class Player: laporkanPosting(id_posting, kategori_laporan, keterangan) — US23.
+     */
+    public function laporkanPosting(Request $request, $id)
+    {
+        return $this->laporkan($request, LaporanKonten::JENIS_POSTING, $id);
+    }
+
+    /**
+     * POST /komentar/{id}/laporkan    body: { kategori_laporan, keterangan? }
+     * Class Player: laporkanKomentar(id_komentar, kategori_laporan, keterangan) — US24.
+     */
+    public function laporkanKomentar(Request $request, $id)
+    {
+        return $this->laporkan($request, LaporanKonten::JENIS_KOMENTAR, $id);
+    }
+
+    /**
+     * GET /komunitas/{id}/laporan?page=
+     * Class Player: lihatLaporanKonten(id_komunitas) — tab Laporan (R15.08).
+     * Dikelompokkan per konten, urut jumlah pelapor terbanyak. Khusus Admin Komunitas.
+     */
+    public function lihatLaporanKonten(Request $request, $id)
+    {
+        $player = $request->user()->player;
+        if (!$player) {
+            return $this->bukanPlayer();
+        }
+
+        $komunitas = Komunitas::aktif()->find($id);
+        if (!$komunitas) {
+            return $this->tidakDitemukan('Komunitas tidak ditemukan.');
+        }
+
+        // SD: isAdmin(id_komunitas, id_player)
+        if (!AnggotaKomunitas::isAdmin($komunitas->id_komunitas, $player->id_player)) {
+            return $this->dilarang('Hanya Admin Komunitas yang dapat melihat laporan.');
+        }
+
+        // SD: getLaporanPerKonten(id_komunitas)
+        $daftarLaporan = LaporanKonten::getLaporanPerKonten($komunitas->id_komunitas);
+        $item = collect($daftarLaporan->items());
+
+        // Konten & kategori terbanyak untuk semua item di halaman ini (tanpa N+1)
+        $idPosting = $item->where('jenis_konten', LaporanKonten::JENIS_POSTING)->pluck('id_konten')->all();
+        $idKomentar = $item->where('jenis_konten', LaporanKonten::JENIS_KOMENTAR)->pluck('id_konten')->all();
+        $daftarPosting = $idPosting
+            ? PostingKomunitas::with('player.user:id_user,username')->whereIn('id_posting', $idPosting)->get()->keyBy('id_posting')
+            : collect();
+        $daftarKomentar = $idKomentar
+            ? KomentarPosting::with('player.user:id_user,username')->whereIn('id_komentar', $idKomentar)->get()->keyBy('id_komentar')
+            : collect();
+        $kategoriTerbanyak = $this->kategoriTerbanyakPerKonten($item);
+
+        return response()->json([
+            'success' => true,
+            'message' => $daftarLaporan->total() > 0
+                ? 'Daftar laporan berhasil diambil.'
+                : 'Belum ada laporan yang perlu ditinjau.',
+            'data' => $item->map(function ($l) use ($daftarPosting, $daftarKomentar, $kategoriTerbanyak) {
+                $konten = $l->jenis_konten === LaporanKonten::JENIS_POSTING
+                    ? $daftarPosting->get($l->id_konten)
+                    : $daftarKomentar->get($l->id_konten);
+
+                return [
+                    'jenis_konten' => $l->jenis_konten,
+                    'id_konten' => (int) $l->id_konten,
+                    'jumlah_pelapor' => (int) $l->jumlah_pelapor,
+                    'kategori_terbanyak' => $kategoriTerbanyak[$l->jenis_konten . ':' . $l->id_konten] ?? null,
+                    'laporan_pertama' => $l->laporan_pertama ? (string) $l->laporan_pertama : null,
+                    'laporan_terakhir' => $l->laporan_terakhir ? (string) $l->laporan_terakhir : null,
+                    'konten' => $konten ? $this->ringkasKonten($l->jenis_konten, $konten) : null,
+                ];
+            })->values(),
+            'meta' => [
+                'halaman' => $daftarLaporan->currentPage(),
+                'per_halaman' => $daftarLaporan->perPage(),
+                'total' => $daftarLaporan->total(),
+                'halaman_terakhir' => $daftarLaporan->lastPage(),
+            ],
+        ]);
+    }
+
+    /**
+     * GET /laporan-konten/{jenis_konten}/{id_konten}?page=
+     * Class Player: lihatDetailLaporanKonten(jenis_konten, id_konten) — detail laporan & konten terlapor.
+     */
+    public function lihatDetailLaporanKonten(Request $request, $jenisKonten, $idKonten)
+    {
+        $player = $request->user()->player;
+        if (!$player) {
+            return $this->bukanPlayer();
+        }
+
+        // SD: find(id_konten) — posting / komentar
+        $konten = $this->temukanKonten($jenisKonten, $idKonten);
+        if (!$konten) {
+            return $this->tidakDitemukan('Konten tidak ditemukan.');
+        }
+        $idKomunitas = $this->idKomunitas($jenisKonten, $konten);
+
+        if (!AnggotaKomunitas::isAdmin($idKomunitas, $player->id_player)) {
+            return $this->dilarang('Hanya Admin Komunitas yang dapat melihat laporan.');
+        }
+
+        // SD: where(jenis_konten, id_konten, status_laporan = 'Menunggu')
+        $detailLaporan = LaporanKonten::with('pelapor.user:id_user,username')
+            ->where('jenis_konten', $jenisKonten)
+            ->where('id_konten', $konten->getKey())
+            ->where('status_laporan', LaporanKonten::STATUS_MENUNGGU)
+            ->orderBy('created_at')
+            ->orderBy('id_laporan_konten')
+            ->paginate(LaporanKonten::PER_HALAMAN);
+
+        if ($detailLaporan->total() === 0) {
+            return $this->tidakDitemukan('Tidak ada laporan yang menunggu untuk konten ini.');
+        }
+
+        $ringkasanKategori = LaporanKonten::where('jenis_konten', $jenisKonten)
+            ->where('id_konten', $konten->getKey())
+            ->where('status_laporan', LaporanKonten::STATUS_MENUNGGU)
+            ->groupBy('kategori_laporan')
+            ->select('kategori_laporan', DB::raw('COUNT(*) as jumlah'), DB::raw('MIN(created_at) as pertama'))
+            ->orderByDesc('jumlah')
+            ->orderBy('pertama')
+            ->get();
+
+        $konten->loadMissing('player.user:id_user,username');
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Detail laporan berhasil diambil.',
+            'data' => [
+                'jenis_konten' => $jenisKonten,
+                'id_konten' => $konten->getKey(),
+                'id_komunitas' => $idKomunitas,
+                'konten' => $this->ringkasKonten($jenisKonten, $konten),
+                'jumlah_pelapor' => $detailLaporan->total(),
+                'kategori_terbanyak' => $ringkasanKategori->first()?->kategori_laporan,
+                'ringkasan_kategori' => $ringkasanKategori->map(fn ($k) => [
+                    'kategori_laporan' => $k->kategori_laporan,
+                    'jumlah' => (int) $k->jumlah,
+                ])->values(),
+                'laporan' => collect($detailLaporan->items())->map(fn ($l) => [
+                    'id_laporan_konten' => $l->id_laporan_konten,
+                    'pelapor' => $l->pelapor ? [
+                        'id_player' => $l->pelapor->id_player,
+                        'username' => $l->pelapor->user?->username,
+                        'avatar_url' => $l->pelapor->avatar ? asset('storage/' . $l->pelapor->avatar) : null,
+                    ] : null,
+                    'kategori_laporan' => $l->kategori_laporan,
+                    'keterangan' => $l->keterangan,
+                    'created_at' => $l->created_at?->toDateTimeString(),
+                ])->values(),
+            ],
+            'meta' => [
+                'halaman' => $detailLaporan->currentPage(),
+                'per_halaman' => $detailLaporan->perPage(),
+                'total' => $detailLaporan->total(),
+                'halaman_terakhir' => $detailLaporan->lastPage(),
+            ],
+        ]);
+    }
+
+    /**
+     * POST /laporan-konten/{jenis_konten}/{id_konten}/hapus
+     * Class Player: hapusKontenTerlapor(jenis_konten, id_konten) — R15.09, R16.04.
+     * Kategori pelanggaran = kategori laporan terbanyak (getKategoriTerbanyak).
+     */
+    public function hapusKontenTerlapor(Request $request, $jenisKonten, $idKonten)
+    {
+        return $this->tindaklanjutiLaporan($request, $jenisKonten, $idKonten, false);
+    }
+
+    /**
+     * POST /laporan-konten/{jenis_konten}/{id_konten}/hapus-keluarkan
+     * Class Player: hapusKontenDanKeluarkanPenulis(jenis_konten, id_konten) — R13.01, R15.09, R16.04.
+     * Penulis tidak dikeluarkan jika sudah tidak aktif atau penulisnya adalah admin yang meninjau.
+     */
+    public function hapusKontenDanKeluarkanPenulis(Request $request, $jenisKonten, $idKonten)
+    {
+        return $this->tindaklanjutiLaporan($request, $jenisKonten, $idKonten, true);
+    }
+
+    /**
+     * POST /laporan-konten/{jenis_konten}/{id_konten}/tolak
+     * Class Player: tolakLaporanKonten(jenis_konten, id_konten) — R15.07, R15.09.
+     * Tanpa notifikasi; konten tetap tersembunyi bagi pelapor (R15.06).
+     */
+    public function tolakLaporanKonten(Request $request, $jenisKonten, $idKonten)
+    {
+        $player = $request->user()->player;
+        if (!$player) {
+            return $this->bukanPlayer();
+        }
+
+        $hasil = DB::transaction(function () use ($jenisKonten, $idKonten, $player) {
+            $konten = $this->temukanKonten($jenisKonten, $idKonten, true);
+            if (!$konten) {
+                return [404, 'Konten tidak ditemukan.'];
+            }
+            $idKomunitas = $this->idKomunitas($jenisKonten, $konten);
+            if (!AnggotaKomunitas::isAdmin($idKomunitas, $player->id_player)) {
+                return [403, 'Hanya Admin Komunitas yang dapat meninjau laporan.'];
+            }
+            $jumlah = $this->jumlahLaporanMenunggu($jenisKonten, $konten->getKey());
+            if ($jumlah === 0) {
+                return [422, 'Laporan untuk konten ini sudah ditinjau.'];
+            }
+
+            // SD: tolak(jenis_konten, id_konten)
+            LaporanKonten::tolak($jenisKonten, $konten->getKey());
+
+            return ['konten' => $konten, 'jumlah' => $jumlah];
+        });
+
+        if (isset($hasil[0])) {
+            return response()->json(['success' => false, 'message' => $hasil[1]], $hasil[0]);
+        }
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Laporan ditolak. Konten tetap ditampilkan.',
+            'data' => [
+                'jenis_konten' => $jenisKonten,
+                'id_konten' => $hasil['konten']->getKey(),
+                'jumlah_laporan_ditolak' => $hasil['jumlah'],
+            ],
+        ]);
+    }
+
+    // ==========================================================
+    // Proses bersama
+    // ==========================================================
+
+    /** SD Melaporkan Posting/Komentar: validasiLaporan → sudahMelaporkan → create (R15.01–R15.06). */
+    private function laporkan(Request $request, string $jenisKonten, $idKonten)
+    {
+        $player = $request->user()->player;
+        if (!$player) {
+            return $this->bukanPlayer();
+        }
+
+        $label = $jenisKonten === LaporanKonten::JENIS_POSTING ? 'posting' : 'komentar';
+        $konten = $this->temukanKonten($jenisKonten, $idKonten);
+        if (!$konten) {
+            return $this->tidakDitemukan(ucfirst($label) . ' tidak ditemukan.');
+        }
+        $idKomunitas = $this->idKomunitas($jenisKonten, $konten);
+
+        // R15.01: hanya anggota aktif, bukan Admin Komunitas, bukan konten milik sendiri
+        $keanggotaan = AnggotaKomunitas::cekKeanggotaan($idKomunitas, $player->id_player);
+        if ($keanggotaan?->status_anggota !== AnggotaKomunitas::STATUS_AKTIF) {
+            return $this->dilarang('Hanya anggota komunitas yang dapat melaporkan konten.');
+        }
+        if ($keanggotaan->role_komunitas === AnggotaKomunitas::ROLE_ADMIN) {
+            return $this->dilarang('Admin Komunitas tidak dapat melaporkan konten.');
+        }
+        if ((int) $konten->id_player === (int) $player->id_player) {
+            return $this->gagal("Kamu tidak dapat melaporkan {$label} milikmu sendiri.");
+        }
+
+        // SD: validasiLaporan(kategori_laporan, keterangan) — R15.03, R15.04
+        $kategori = $request->input('kategori_laporan');
+        $lainnya = $kategori === LaporanKonten::KATEGORI_LAINNYA;
+        $keterangan = trim((string) $request->input('keterangan', ''));
+        $request->merge(['keterangan' => $keterangan]);
+
+        $validator = Validator::make($request->all(), [
+            'kategori_laporan' => ['required', 'string', Rule::in(LaporanKonten::KATEGORI_LAPORAN)],
+            'keterangan' => $lainnya
+                ? ['required', 'string', 'max:' . LaporanKonten::MAKS_KETERANGAN]
+                : ['nullable'],
+        ], [
+            'kategori_laporan.required' => 'Kategori laporan wajib dipilih.',
+            'kategori_laporan.in' => 'Kategori laporan tidak valid.',
+            'keterangan.required' => 'Keterangan wajib diisi untuk kategori Lainnya.',
+            'keterangan.max' => 'Keterangan maksimal 500 karakter.',
+        ]);
+        if ($validator->fails()) {
+            return response()->json([
+                'success' => false,
+                'message' => $validator->errors()->first(),
+                'errors' => $validator->errors(),
+            ], 422);
+        }
+
+        // SD: sudahMelaporkan(id_player, jenis_konten, id_konten) — R15.05
+        $pesanSudah = "Kamu sudah melaporkan {$label} ini.";
+        if (LaporanKonten::sudahMelaporkan($player->id_player, $jenisKonten, $konten->getKey())) {
+            return $this->gagal($pesanSudah);
+        }
+
+        try {
+            // SD: create(id_komunitas, id_player, jenis_konten, id_konten, kategori_laporan, keterangan)
+            $laporan = LaporanKonten::create([
+                'id_komunitas' => $idKomunitas,
+                'id_pelapor' => $player->id_player,
+                'jenis_konten' => $jenisKonten,
+                'id_konten' => $konten->getKey(),
+                'kategori_laporan' => $kategori,
+                // R15.04: keterangan hanya untuk kategori Lainnya
+                'keterangan' => $lainnya ? $keterangan : null,
+                'status_laporan' => LaporanKonten::STATUS_MENUNGGU,
+            ]);
+        } catch (UniqueConstraintViolationException) {
+            return $this->gagal($pesanSudah);
+        }
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Laporan berhasil dikirim dan akan ditinjau Admin Komunitas.',
+            'data' => [
+                'id_laporan_konten' => $laporan->id_laporan_konten,
+                'jenis_konten' => $jenisKonten,
+                'id_konten' => $konten->getKey(),
+                'kategori_laporan' => $laporan->kategori_laporan,
+                'keterangan' => $laporan->keterangan,
+                'status_laporan' => $laporan->status_laporan,
+                // SD: sembunyikanKontenDariPelapor (R15.06)
+                'dilaporkan_saya' => true,
+                'keterangan_laporan' => $jenisKonten === LaporanKonten::JENIS_POSTING
+                    ? PostingController::KETERANGAN_POSTING_DILAPORKAN
+                    : PostingController::KETERANGAN_KOMENTAR_DILAPORKAN,
+            ],
+        ], 201);
+    }
+
+    /** SD Tinjau Laporan: alt Hapus Konten / Hapus Konten dan Keluarkan Penulis. */
+    private function tindaklanjutiLaporan(Request $request, $jenisKonten, $idKonten, bool $keluarkanPenulis)
+    {
+        $player = $request->user()->player;
+        if (!$player) {
+            return $this->bukanPlayer();
+        }
+
+        $hasil = DB::transaction(function () use ($jenisKonten, $idKonten, $player, $keluarkanPenulis) {
+            $konten = $this->temukanKonten($jenisKonten, $idKonten, true);
+            if (!$konten) {
+                return [404, 'Konten tidak ditemukan.'];
+            }
+            $idKomunitas = $this->idKomunitas($jenisKonten, $konten);
+            if (!AnggotaKomunitas::isAdmin($idKomunitas, $player->id_player)) {
+                return [403, 'Hanya Admin Komunitas yang dapat meninjau laporan.'];
+            }
+
+            // SD: getKategoriTerbanyak(jenis_konten, id_konten) — R16.04
+            $kategori = LaporanKonten::getKategoriTerbanyak($jenisKonten, $konten->getKey());
+            if ($kategori === null) {
+                return [422, 'Laporan untuk konten ini sudah ditinjau.'];
+            }
+
+            // SD: hapusOlehAdmin(kategori_pelanggaran)
+            $konten->hapusOlehAdmin($kategori);
+
+            // SD: opt keluarkan() — dilewati jika penulis sudah tidak aktif / penulis = admin yang meninjau
+            $anggotaPenulis = null;
+            $alasanTidakDikeluarkan = null;
+            if ($keluarkanPenulis) {
+                if ((int) $konten->id_player === (int) $player->id_player) {
+                    $alasanTidakDikeluarkan = 'Penulis tidak dikeluarkan karena kamu adalah penulis konten ini.';
+                } else {
+                    $anggotaPenulis = AnggotaKomunitas::where('id_komunitas', $idKomunitas)
+                        ->where('id_player', $konten->id_player)
+                        ->where('status_anggota', AnggotaKomunitas::STATUS_AKTIF)
+                        ->lockForUpdate()
+                        ->first();
+                    if ($anggotaPenulis) {
+                        $anggotaPenulis->keluarkan();
+                    } else {
+                        $alasanTidakDikeluarkan = 'Penulis tidak dikeluarkan karena sudah tidak aktif di komunitas.';
+                    }
+                }
+            }
+
+            // SD: tindakLanjuti(jenis_konten, id_konten) → daftarPelapor
+            $daftarPelapor = LaporanKonten::tindakLanjuti($jenisKonten, $konten->getKey());
+
+            // SD: buatNotifikasiKontenDihapus(konten, kategori_pelanggaran) — tidak dikirim jika admin menghapus kontennya sendiri
+            if ((int) $konten->id_player !== (int) $player->id_player) {
+                Notification::buatNotifikasiKontenDihapus($konten, $kategori);
+            }
+            // SD: opt buatNotifikasiDikeluarkan(anggota)
+            if ($anggotaPenulis) {
+                Notification::buatNotifikasiDikeluarkan($anggotaPenulis);
+            }
+            // SD: buatNotifikasiLaporanDitindaklanjuti(daftarPelapor) — R15.07
+            Notification::buatNotifikasiLaporanDitindaklanjuti($daftarPelapor);
+
+            return [
+                'konten' => $konten,
+                'kategori' => $kategori,
+                'jumlah' => $daftarPelapor->count(),
+                'dikeluarkan' => (bool) $anggotaPenulis,
+                'alasan' => $alasanTidakDikeluarkan,
+            ];
+        });
+
+        if (isset($hasil[0])) {
+            return response()->json(['success' => false, 'message' => $hasil[1]], $hasil[0]);
+        }
+
+        $label = $jenisKonten === LaporanKonten::JENIS_POSTING ? 'Posting' : 'Komentar';
+        $pesan = "{$label} berhasil dihapus.";
+        if ($keluarkanPenulis) {
+            $pesan = $hasil['dikeluarkan']
+                ? "{$label} berhasil dihapus dan penulis dikeluarkan dari komunitas."
+                : "{$label} berhasil dihapus. " . $hasil['alasan'];
+        }
+
+        $data = [
+            'jenis_konten' => $jenisKonten,
+            'id_konten' => $hasil['konten']->getKey(),
+            'kategori_pelanggaran' => $hasil['kategori'],
+            'jumlah_laporan_ditindaklanjuti' => $hasil['jumlah'],
+        ];
+        if ($keluarkanPenulis) {
+            $data['penulis_dikeluarkan'] = $hasil['dikeluarkan'];
+        }
+
+        return response()->json(['success' => true, 'message' => $pesan, 'data' => $data]);
+    }
+
+    /**
+     * Konten Aktif di komunitas Aktif. Komentar juga harus berasal dari posting Aktif (R14.07).
+     * $kunci = true → baris konten dikunci selama transaksi tindakan.
+     */
+    private function temukanKonten(string $jenisKonten, $idKonten, bool $kunci = false): PostingKomunitas|KomentarPosting|null
+    {
+        $komunitasAktif = fn ($q) => $q->where('status_komunitas', Komunitas::STATUS_AKTIF);
+
+        $query = $jenisKonten === LaporanKonten::JENIS_POSTING
+            ? PostingKomunitas::whereKey($idKonten)
+                ->where('status_posting', PostingKomunitas::STATUS_AKTIF)
+                ->whereHas('komunitas', $komunitasAktif)
+            : KomentarPosting::whereKey($idKonten)
+                ->where('status_komentar', KomentarPosting::STATUS_AKTIF)
+                ->whereHas('posting', fn ($q) => $q->where('status_posting', PostingKomunitas::STATUS_AKTIF)
+                    ->whereHas('komunitas', $komunitasAktif))
+                ->with('posting:id_posting,id_komunitas,id_player,status_posting');
+
+        return ($kunci ? $query->lockForUpdate() : $query)->first();
+    }
+
+    private function idKomunitas(string $jenisKonten, $konten): int
+    {
+        return (int) ($jenisKonten === LaporanKonten::JENIS_POSTING
+            ? $konten->id_komunitas
+            : $konten->posting->id_komunitas);
+    }
+
+    private function jumlahLaporanMenunggu(string $jenisKonten, int $idKonten): int
+    {
+        return LaporanKonten::where('jenis_konten', $jenisKonten)
+            ->where('id_konten', $idKonten)
+            ->where('status_laporan', LaporanKonten::STATUS_MENUNGGU)
+            ->count();
+    }
+
+    /** Kategori terbanyak (R16.04) untuk banyak konten sekaligus — 1 query. */
+    private function kategoriTerbanyakPerKonten($item): array
+    {
+        if ($item->isEmpty()) {
+            return [];
+        }
+
+        return LaporanKonten::where('status_laporan', LaporanKonten::STATUS_MENUNGGU)
+            ->where(function ($q) use ($item) {
+                foreach ($item->groupBy('jenis_konten') as $jenis => $baris) {
+                    $q->orWhere(fn ($w) => $w->where('jenis_konten', $jenis)->whereIn('id_konten', $baris->pluck('id_konten')));
+                }
+            })
+            ->groupBy('jenis_konten', 'id_konten', 'kategori_laporan')
+            ->select('jenis_konten', 'id_konten', 'kategori_laporan',
+                DB::raw('COUNT(*) as jumlah'), DB::raw('MIN(created_at) as pertama'), DB::raw('MIN(id_laporan_konten) as id_pertama'))
+            ->get()
+            ->sortBy([['jumlah', 'desc'], ['pertama', 'asc'], ['id_pertama', 'asc']])
+            ->unique(fn ($k) => $k->jenis_konten . ':' . $k->id_konten)
+            ->mapWithKeys(fn ($k) => [$k->jenis_konten . ':' . $k->id_konten => $k->kategori_laporan])
+            ->all();
+    }
+
+    private function ringkasKonten(string $jenisKonten, $konten): array
+    {
+        $penulis = $konten->player ? [
+            'id_player' => $konten->player->id_player,
+            'username' => $konten->player->user?->username,
+            'avatar_url' => $konten->player->avatar ? asset('storage/' . $konten->player->avatar) : null,
+        ] : null;
+
+        return $jenisKonten === LaporanKonten::JENIS_POSTING
+            ? [
+                'id_posting' => $konten->id_posting,
+                'isi' => $konten->isi_posting,
+                'foto_url' => $konten->foto_url,
+                'penulis' => $penulis,
+                'created_at' => $konten->created_at?->toDateTimeString(),
+            ]
+            : [
+                'id_komentar' => $konten->id_komentar,
+                'id_posting' => $konten->id_posting,
+                'isi' => $konten->isi_komentar,
+                'foto_url' => null,
+                'penulis' => $penulis,
+                'created_at' => $konten->created_at?->toDateTimeString(),
+            ];
+    }
+
+    private function bukanPlayer()
+    {
+        return response()->json(['success' => false, 'message' => 'Profil player tidak ditemukan.'], 403);
+    }
+
+    private function dilarang(string $pesan)
+    {
+        return response()->json(['success' => false, 'message' => $pesan], 403);
+    }
+
+    private function tidakDitemukan(string $pesan)
+    {
+        return response()->json(['success' => false, 'message' => $pesan], 404);
+    }
+
+    private function gagal(string $pesan)
+    {
+        return response()->json(['success' => false, 'message' => $pesan], 422);
+    }
+}

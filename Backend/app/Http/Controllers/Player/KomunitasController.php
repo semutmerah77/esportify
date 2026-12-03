@@ -436,7 +436,11 @@ class KomunitasController extends Controller
                     'tanggal_bergabung' => $dataKeanggotaan->tanggal_bergabung?->toDateTimeString(),
                 ],
                 'posting' => collect($daftarPosting->items())
-                    ->map(fn ($p) => PostingController::formatPosting($p, $petaTag))
+                    ->map(fn ($p) => PostingController::formatPosting(
+                        $p,
+                        $petaTag,
+                        PostingController::penampil($player->id_player, $dataKeanggotaan->role_komunitas)
+                    ))
                     ->values(),
             ],
             'meta' => $this->metaHalaman($daftarPosting),
