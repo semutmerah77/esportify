@@ -2,13 +2,22 @@ import { useEffect, useState } from "react";
 import Icon from "../icon";
 import Avatar from "../user/Avatar";
 import PageNumbers from "./PageNumbers";
-import { getCommunityMembers, isAbort } from "../../services/komunitasApi";
+import CommunitySuccessDialog from "./CommunitySuccessDialog";
+import MemberActionDialog from "./MemberActionDialog";
+import { MoreVerticalIcon, ShieldIcon, UserMinusIcon } from "./PostIcons";
+import {
+  getCommunityMembers,
+  isAbort,
+  kickMember,
+  makeAdmin,
+} from "../../services/komunitasApi";
 import { longDateId } from "../../utils/shortDate";
 
 const number = (n) => Number(n || 0).toLocaleString("id-ID");
 
 // Baris milik sendiri diberi sorotan (tanpa label), sesuai desain.
-function MemberRow({ person, me }) {
+// Menu ⋮ hanya untuk Admin Komunitas dan tidak tampil di baris milik sendiri.
+function MemberRow({ person, me, canManage, onMenu }) {
   const isAdmin = person.role === "Admin";
   return (
     <li className={`cm-member ${me ? "me" : ""}`}>
@@ -20,20 +29,37 @@ function MemberRow({ person, me }) {
       <small className="cm-joined">
         Bergabung {longDateId(person.joinedAt)}
       </small>
+      {canManage && !me && person.memberId && (
+        <button
+          type="button"
+          className="cm-member-more"
+          aria-label={`Menu @${person.username}`}
+          onClick={(e) =>
+            onMenu(person, e.currentTarget.getBoundingClientRect())
+          }
+        >
+          <MoreVerticalIcon size={16} />
+        </button>
+      )}
     </li>
   );
 }
 
 // Tab "Anggota": dimuat saat tab dibuka. Pencarian username (debounce 450 ms).
-function CommunityMembers({ communityId, myUsername }) {
+function CommunityMembers({ communityId, myUsername, onChanged }) {
   const [input, setInput] = useState("");
   const [keyword, setKeyword] = useState("");
   const [page, setPage] = useState(1);
   const [data, setData] = useState(null);
   const [adminTotal, setAdminTotal] = useState(0);
+  const [adminAll, setAdminAll] = useState(0); // jumlah admin sebenarnya (untuk batas 5)
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [reload, setReload] = useState(0);
+  const [menu, setMenu] = useState(null); // {person, top, right}
+  const [action, setAction] = useState(null); // {type, person}
+  const [busy, setBusy] = useState(false);
+  const [result, setResult] = useState(null);
 
   useEffect(() => {
     const t = setTimeout(() => {
@@ -53,9 +79,12 @@ function CommunityMembers({ communityId, myUsername }) {
     getCommunityMembers(communityId, { keyword, page, signal: ctrl.signal })
       .then((res) => {
         setData(res);
-        if (!keyword) setAdminTotal(res.adminCount);
-        else if (page === 1)
+        if (!keyword) {
+          setAdminTotal(res.adminCount);
+          setAdminAll(res.adminCount);
+        } else if (page === 1) {
           setAdminTotal(res.items.filter((i) => i.role === "Admin").length);
+        }
         setLoading(false);
       })
       .catch((err) => {
@@ -66,11 +95,115 @@ function CommunityMembers({ communityId, myUsername }) {
     return () => ctrl.abort();
   }, [communityId, keyword, page, reload]);
 
+  // Menu ⋮ tertutup saat klik di luar, scroll, atau ukuran layar berubah
+  useEffect(() => {
+    if (!menu) return undefined;
+    const off = (e) => {
+      if (e.type === "mousedown" && e.target.closest?.(".cm-member-pop"))
+        return;
+      setMenu(null);
+    };
+    document.addEventListener("mousedown", off);
+    window.addEventListener("scroll", off, true);
+    window.addEventListener("resize", off);
+    return () => {
+      document.removeEventListener("mousedown", off);
+      window.removeEventListener("scroll", off, true);
+      window.removeEventListener("resize", off);
+    };
+  }, [menu]);
+
   const items = data?.items ?? [];
   const admins = items.filter((i) => i.role === "Admin");
   const members = items.filter((i) => i.role !== "Admin");
   const memberCount = Math.max(0, (data?.total ?? 0) - adminTotal);
   const searching = keyword !== "";
+  const canManage = data?.myRole === "Admin";
+  const adminMax = data?.adminMax ?? 5;
+
+  const openMenu = (person, rect) =>
+    setMenu({
+      person,
+      top: rect.bottom + 6,
+      right: Math.max(8, window.innerWidth - rect.right),
+    });
+
+  // Aksi sukses: ubah state dari respons, tanpa memuat ulang daftar
+  const run = async () => {
+    if (busy || !action) return;
+    const { type, person } = action;
+    setBusy(true);
+    try {
+      let res;
+      if (type === "promote") {
+        res = await makeAdmin(communityId, person.memberId);
+        setData((d) => ({
+          ...d,
+          items: d.items.map((i) =>
+            i.id === person.id ? { ...i, role: "Admin" } : i,
+          ),
+        }));
+        setAdminTotal(res.adminCount);
+        setAdminAll(res.adminCount);
+        onChanged?.({
+          type,
+          person: {
+            id: person.id,
+            username: person.username,
+            avatar: person.avatar,
+          },
+          adminCount: res.adminCount,
+        });
+      } else {
+        res = await kickMember(communityId, person.memberId);
+        setData((d) => ({
+          ...d,
+          items: d.items.filter((i) => i.id !== person.id),
+          total: Math.max(0, d.total - 1),
+        }));
+        setAdminTotal(res.adminCount);
+        setAdminAll(res.adminCount);
+        onChanged?.({
+          type,
+          person: { id: person.id },
+          members: res.members,
+          adminCount: res.adminCount,
+        });
+      }
+      setAction(null);
+      setResult({
+        title:
+          type === "promote"
+            ? "Berhasil dijadikan admin"
+            : "Anggota dikeluarkan",
+        message: res.message,
+      });
+    } catch (err) {
+      setAction(null);
+      setResult({
+        title:
+          type === "promote" ? "Gagal menjadikan admin" : "Gagal mengeluarkan",
+        message: err.message || "Terjadi kesalahan. Coba lagi.",
+        tone: "error",
+        reload: err.status === 404 || err.status === 422,
+      });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const row = (p) => (
+    <MemberRow
+      key={p.id}
+      person={p}
+      me={p.username === myUsername}
+      canManage={canManage}
+      onMenu={openMenu}
+    />
+  );
+
+  const canPromote =
+    menu && menu.person.role !== "Admin" && adminAll < adminMax;
 
   return (
     <section className="cm-panel cm-members-panel">
@@ -156,15 +289,7 @@ function CommunityMembers({ communityId, myUsername }) {
           {searching ? (
             <>
               <p className="cm-found">{number(data.total)} anggota ditemukan</p>
-              <ul className="cm-member-list">
-                {items.map((p) => (
-                  <MemberRow
-                    key={p.id}
-                    person={p}
-                    me={p.username === myUsername}
-                  />
-                ))}
-              </ul>
+              <ul className="cm-member-list">{items.map(row)}</ul>
             </>
           ) : (
             <>
@@ -173,15 +298,7 @@ function CommunityMembers({ communityId, myUsername }) {
                   <h4 className="cm-list-title">
                     ADMIN KOMUNITAS ({number(adminTotal)})
                   </h4>
-                  <ul className="cm-member-list">
-                    {admins.map((p) => (
-                      <MemberRow
-                        key={p.id}
-                        person={p}
-                        me={p.username === myUsername}
-                      />
-                    ))}
-                  </ul>
+                  <ul className="cm-member-list">{admins.map(row)}</ul>
                 </>
               )}
               {members.length > 0 && (
@@ -189,15 +306,7 @@ function CommunityMembers({ communityId, myUsername }) {
                   <h4 className="cm-list-title">
                     ANGGOTA ({number(memberCount)})
                   </h4>
-                  <ul className="cm-member-list">
-                    {members.map((p) => (
-                      <MemberRow
-                        key={p.id}
-                        person={p}
-                        me={p.username === myUsername}
-                      />
-                    ))}
-                  </ul>
+                  <ul className="cm-member-list">{members.map(row)}</ul>
                 </>
               )}
             </>
@@ -211,6 +320,63 @@ function CommunityMembers({ communityId, myUsername }) {
           lastPage={data.lastPage}
           disabled={loading}
           onChange={setPage}
+        />
+      )}
+
+      {menu && (
+        <div
+          className="cm-menu-pop cm-member-pop"
+          role="menu"
+          style={{ top: menu.top, right: menu.right }}
+        >
+          {canPromote && (
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setAction({ type: "promote", person: menu.person });
+                setMenu(null);
+              }}
+            >
+              <ShieldIcon /> Jadikan Admin
+            </button>
+          )}
+          <button
+            type="button"
+            role="menuitem"
+            className="danger"
+            onClick={() => {
+              setAction({ type: "kick", person: menu.person });
+              setMenu(null);
+            }}
+          >
+            <UserMinusIcon /> Keluarkan
+          </button>
+        </div>
+      )}
+
+      {action && (
+        <MemberActionDialog
+          type={action.type}
+          person={action.person}
+          adminCount={adminAll}
+          adminMax={adminMax}
+          busy={busy}
+          onConfirm={run}
+          onClose={() => setAction(null)}
+        />
+      )}
+
+      {result && (
+        <CommunitySuccessDialog
+          title={result.title}
+          message={result.message}
+          tone={result.tone}
+          onClose={() => {
+            const again = result.reload;
+            setResult(null);
+            if (again) setReload((n) => n + 1);
+          }}
         />
       )}
     </section>

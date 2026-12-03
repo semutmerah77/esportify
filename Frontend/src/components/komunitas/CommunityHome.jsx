@@ -3,16 +3,18 @@ import { useLocation, useNavigate } from "react-router-dom";
 import Icon from "../icon";
 import PostCard from "./PostCard";
 import PostComposer from "./PostComposer";
+import DeleteContentDialog from "./DeleteContentDialog";
 import CommunitySuccessDialog from "./CommunitySuccessDialog";
 import {
   createPost,
+  deletePost,
   getCommunityHome,
   isAbort,
 } from "../../services/komunitasApi";
 import { getFeed, setFeed } from "../../services/communityFeedCache";
 
 // Tab "Beranda" komunitas: kotak buat posting + daftar posting (10 per halaman).
-function CommunityHome({ communityId, avatar, username }) {
+function CommunityHome({ communityId, avatar, username, isAdmin = false }) {
   const navigate = useNavigate();
   const location = useLocation();
   const cached = getFeed(communityId);
@@ -25,6 +27,8 @@ function CommunityHome({ communityId, avatar, username }) {
   const [error, setError] = useState("");
   const [result, setResult] = useState(null);
   const [reload, setReload] = useState(0);
+  const [target, setTarget] = useState(null); // posting yang akan dihapus (admin)
+  const [deleting, setDeleting] = useState(false);
 
   // Satu request untuk halaman 1. Kalau cache masih segar, tidak ada request.
   useEffect(() => {
@@ -99,6 +103,36 @@ function CommunityHome({ communityId, avatar, username }) {
     }
   };
 
+  // Hapus posting (Admin Komunitas): item dibuang dari state, tanpa memuat ulang
+  const confirmDelete = async (category) => {
+    if (deleting || !target) return;
+    const post = target;
+    setDeleting(true);
+    try {
+      const res = await deletePost(post.id, category);
+      setPosts((list) => list.filter((p) => p.id !== post.id));
+      setTarget(null);
+      setResult({
+        title: "Posting dihapus",
+        message:
+          post.author?.username === username
+            ? res.message || "Posting berhasil dihapus."
+            : "Penulis telah menerima notifikasi.",
+      });
+    } catch (err) {
+      setTarget(null);
+      if (err.status === 404 || err.status === 422)
+        setPosts((list) => list.filter((p) => p.id !== post.id));
+      setResult({
+        title: "Gagal menghapus",
+        message: err.message || "Posting gagal dihapus. Coba lagi.",
+        tone: "error",
+      });
+    } finally {
+      setDeleting(false);
+    }
+  };
+
   const soon = () =>
     setResult({
       title: "Segera hadir",
@@ -108,12 +142,13 @@ function CommunityHome({ communityId, avatar, username }) {
 
   const open = (post) =>
     navigate(`/komunitas/${communityId}/posting/${post.id}`, {
-      state: location.state,
+      state: { ...location.state, role: isAdmin ? "Admin" : "Anggota" },
     });
 
   return (
     <>
       <PostComposer
+        communityId={communityId}
         avatar={avatar}
         username={username}
         busy={posting}
@@ -158,7 +193,14 @@ function CommunityHome({ communityId, avatar, username }) {
 
       {posts &&
         posts.map((p) => (
-          <PostCard key={p.id} post={p} onOpen={() => open(p)} onMore={soon} />
+          <PostCard
+            key={p.id}
+            post={p}
+            isAdmin={isAdmin}
+            onOpen={() => open(p)}
+            onDelete={() => setTarget(p)}
+            onMore={soon}
+          />
         ))}
 
       {posts && page < lastPage && (
@@ -172,6 +214,15 @@ function CommunityHome({ communityId, avatar, username }) {
             {more ? "Memuat..." : "Muat lebih banyak"}
           </button>
         </div>
+      )}
+
+      {target && (
+        <DeleteContentDialog
+          kind="posting"
+          busy={deleting}
+          onConfirm={confirmDelete}
+          onClose={() => setTarget(null)}
+        />
       )}
 
       {result && (

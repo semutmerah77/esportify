@@ -1,3 +1,5 @@
+import { Link } from "react-router-dom";
+
 const base = {
   width: 16,
   height: 16,
@@ -39,17 +41,77 @@ export const MoreVerticalIcon = ({ size = 16 }) => (
   </svg>
 );
 
-// "@username" di dalam teks ditampilkan sebagai chip (tautan profil = PB-07)
-export function renderTagged(text) {
-  return String(text ?? "")
-    .split(/(@[A-Za-z0-9_.]+)/g)
-    .map((part, i) =>
-      /^@[A-Za-z0-9_.]+$/.test(part) ? (
-        <span key={i} className="cm-mention">
-          {part}
-        </span>
-      ) : (
-        part
-      ),
+export const TrashIcon = ({ size = 15 }) => (
+  <svg {...base} width={size} height={size}>
+    <path d="M3 6h18" />
+    <path d="M8 6V4h8v2" />
+    <path d="M19 6l-1 14H6L5 6" />
+    <path d="M10 11v5M14 11v5" />
+  </svg>
+);
+
+export const ShieldIcon = ({ size = 15 }) => (
+  <svg {...base} width={size} height={size}>
+    <path d="M12 3 5 6v6c0 4.5 3 7.5 7 9 4-1.5 7-4.5 7-9V6Z" />
+  </svg>
+);
+
+export const UserMinusIcon = ({ size = 15 }) => (
+  <svg {...base} width={size} height={size}>
+    <circle cx="9" cy="8" r="4" />
+    <path d="M2 21a7 7 0 0 1 14 0" />
+    <path d="M17 11h5" />
+  </svg>
+);
+
+export const CameraIcon = ({ size = 12 }) => (
+  <svg {...base} width={size} height={size}>
+    <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2Z" />
+    <circle cx="12" cy="13" r="4" />
+  </svg>
+);
+
+export const FileXIcon = ({ size = 28 }) => (
+  <svg {...base} width={size} height={size}>
+    <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z" />
+    <path d="M14 3v5h5" />
+    <path d="m9.5 12.5 5 5m0-5-5 5" />
+  </svg>
+);
+
+// "@username" hanya menjadi tautan profil bila ada di tag_anggota (R14.08).
+// @username lain dan email (a@b.com) tampil sebagai teks biasa.
+const MENTION = /(^|[^A-Za-z0-9_.])@([A-Za-z0-9_]+(?:\.[A-Za-z0-9_]+)*)/g;
+
+export function renderTagged(text, tags = []) {
+  const src = String(text ?? "");
+  const byName = new Map(
+    (tags ?? []).map((t) => [String(t.username).toLowerCase(), t]),
+  );
+  if (byName.size === 0) return src;
+
+  const out = [];
+  let last = 0;
+  let key = 0;
+  let m;
+  MENTION.lastIndex = 0;
+  while ((m = MENTION.exec(src))) {
+    const tag = byName.get(m[2].toLowerCase());
+    if (!tag) continue;
+    const start = m.index + m[1].length;
+    if (start > last) out.push(src.slice(last, start));
+    out.push(
+      <Link
+        key={key++}
+        to={`/player/${tag.id}`}
+        state={{ area: "komunitas" }}
+        className="cm-mention"
+      >
+        @{m[2]}
+      </Link>,
     );
+    last = start + m[2].length + 1;
+  }
+  if (last < src.length) out.push(src.slice(last));
+  return out;
 }

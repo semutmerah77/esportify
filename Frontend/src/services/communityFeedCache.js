@@ -26,3 +26,10 @@ export function patchFeedPost(id, postId, patch) {
     p.id === postId ? { ...p, ...patch } : p,
   );
 }
+
+// Buang satu posting dari cache (mis. setelah dihapus admin)
+export function removeFeedPost(id, postId) {
+  const feed = store.get(String(id));
+  if (!feed) return;
+  feed.posts = feed.posts.filter((p) => p.id !== postId);
+}

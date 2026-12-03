@@ -1,9 +1,17 @@
 import Avatar from "../user/Avatar";
-import { CommentIcon, MoreVerticalIcon, renderTagged } from "./PostIcons";
+import ContentMenu from "./ContentMenu";
+import { CommentIcon, renderTagged } from "./PostIcons";
 import { timeAgo } from "../../utils/timeAgo";
 
 // Kartu posting. detail = true: dipakai di halaman detail (tanpa tautan "Lihat komentar").
-function PostCard({ post, detail = false, onOpen, onMore }) {
+function PostCard({
+  post,
+  detail = false,
+  isAdmin = false,
+  onOpen,
+  onDelete,
+  onMore,
+}) {
   return (
     <article className={`cm-post ${detail ? "is-detail" : ""}`}>
       <header className="cm-post-head">
@@ -17,48 +25,39 @@ function PostCard({ post, detail = false, onOpen, onMore }) {
           ·
         </i>
         <span className="cm-post-time">{timeAgo(post.createdAt)}</span>
-        <button
-          type="button"
-          className="cm-post-more"
-          aria-label="Menu posting"
-          onClick={onMore}
-        >
-          <MoreVerticalIcon />
-        </button>
+        <ContentMenu
+          canDelete={isAdmin}
+          deleteLabel="Hapus Posting"
+          label="Menu posting"
+          onDelete={onDelete}
+          onOther={onMore}
+        />
       </header>
 
-      {post.deleted ? (
-        <p className="cm-deleted">
-          {post.note || "Konten ini telah dihapus oleh admin komunitas"}
-        </p>
-      ) : (
-        <>
-          {post.text && (
-            <p className="cm-post-text">{renderTagged(post.text)}</p>
-          )}
-          {post.photo && (
-            <img
-              className="cm-post-photo"
-              src={post.photo}
-              alt="Foto posting"
-              loading="lazy"
-            />
-          )}
-          <footer className="cm-post-foot">
-            <span>
-              <CommentIcon /> {post.comments.toLocaleString("id-ID")} komentar
-            </span>
-            {!detail && (
-              <>
-                <i aria-hidden="true">·</i>
-                <button type="button" className="cm-link-btn" onClick={onOpen}>
-                  Lihat komentar
-                </button>
-              </>
-            )}
-          </footer>
-        </>
+      {post.text && (
+        <p className="cm-post-text">{renderTagged(post.text, post.tags)}</p>
       )}
+      {post.photo && (
+        <img
+          className="cm-post-photo"
+          src={post.photo}
+          alt="Foto posting"
+          loading="lazy"
+        />
+      )}
+      <footer className="cm-post-foot">
+        <span>
+          <CommentIcon /> {post.comments.toLocaleString("id-ID")} komentar
+        </span>
+        {!detail && (
+          <>
+            <i aria-hidden="true">·</i>
+            <button type="button" className="cm-link-btn" onClick={onOpen}>
+              Lihat komentar
+            </button>
+          </>
+        )}
+      </footer>
     </article>
   );
 }

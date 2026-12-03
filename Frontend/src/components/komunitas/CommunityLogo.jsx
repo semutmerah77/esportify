@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 const TONES = [
   { bg: "#16233f", fg: "#5b9bff", bd: "#2a3f6b" },
@@ -28,6 +28,7 @@ export const communityTone = (id) =>
 
 function CommunityLogo({ community, size = 44 }) {
   const [broken, setBroken] = useState(false);
+  useEffect(() => setBroken(false), [community.logo]);
   const tone = communityTone(community.id);
   const showImage = community.logo && !broken;
 
