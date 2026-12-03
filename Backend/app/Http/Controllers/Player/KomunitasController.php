@@ -14,7 +14,8 @@ use Illuminate\Support\Facades\Validator;
 /**
  * Fase 3 PB-03 — Jelajah Komunitas (US04–US07, R12.01–R12.04, R12.09).
  * Fase 3 PB-04 — Keanggotaan Komunitas (R12.05–R12.08, R13.04, R13.06).
- * Fase 3 PB-05 — Beranda Komunitas (R12.02, R14.01).
+ * Fase 3 PB-01 — Komunitas Saya: lihatKomunitasDiikuti (dipindah dari PengajuanKomunitasController sesuai SD revisi).
+ * Fase 3 PB-05 — Beranda Komunitas (R12.02, R14.01); PB-07 — tag anggota di beranda (R14.08).
  * SD Jelajahi Komunitas, SD Bergabung Komunitas, SD Keluar Komunitas, SD Posting Komunitas (KomunitasController).
  * Daftar, cari, dan profil bersifat publik (Guest & Player). Jika request membawa token Player,
  * status keanggotaannya ikut dikirim. Gabung, keluar, dan daftar anggota wajib login.
@@ -22,11 +23,11 @@ use Illuminate\Support\Facades\Validator;
 class KomunitasController extends Controller
 {
     private const PER_HALAMAN = 20;
-    
+
     /**
      * GET /komunitas-saya
      * Class Player: lihatKomunitasDiikuti() — tab "Komunitas diikuti" (komunitas Aktif yang diikuti).
-     * Dipindah dari PengajuanKomunitasController sesuai SD revisi PB-01.
+     * F3-US56: tiap komunitas membawa jumlah_posting_baru untuk badge (R12.10).
      */
     public function lihatKomunitasDiikuti(Request $request)
     {
@@ -36,6 +37,15 @@ class KomunitasController extends Controller
         }
 
         $daftarKomunitasDiikuti = Player::lihatKomunitasDiikuti($player->id_player, null);
+
+        // SD: hitungPostingBaru(daftar_id_komunitas, id_player) — F3-US56, R12.10 (1 query)
+        $daftarJumlahPostingBaru = PostingKomunitas::hitungPostingBaru(
+            $daftarKomunitasDiikuti['data']->pluck('id_komunitas')->all(),
+            $player->id_player
+        );
+        $daftarKomunitasDiikuti['data']->each(
+            fn ($k) => $k->setAttribute('jumlah_posting_baru', $daftarJumlahPostingBaru[$k->id_komunitas] ?? 0)
+        );
 
         return response()->json([
             'success' => true,
@@ -412,6 +422,15 @@ class KomunitasController extends Controller
             collect($daftarPosting->items())->pluck('isi_posting')
         );
 
+        // Data penampil (R15.01, R15.05); khusus Admin Komunitas + jumlah laporan Menunggu per posting (1 query)
+        $penampil = PostingController::penampil(
+            $player->id_player,
+            $dataKeanggotaan->role_komunitas,
+            $dataKeanggotaan->role_komunitas === AnggotaKomunitas::ROLE_ADMIN
+                ? PostingController::petaLaporanMenunggu(collect($daftarPosting->items())->pluck('id_posting')->all())
+                : []
+        );
+
         $halamanPertama = $daftarPosting->currentPage() === 1;
         $ringkasanKomunitas = $halamanPertama
             ? Komunitas::aktif()->denganRingkasan()->where('komunitas.id_komunitas', $komunitas->id_komunitas)->first()
@@ -436,11 +455,7 @@ class KomunitasController extends Controller
                     'tanggal_bergabung' => $dataKeanggotaan->tanggal_bergabung?->toDateTimeString(),
                 ],
                 'posting' => collect($daftarPosting->items())
-                    ->map(fn ($p) => PostingController::formatPosting(
-                        $p,
-                        $petaTag,
-                        PostingController::penampil($player->id_player, $dataKeanggotaan->role_komunitas)
-                    ))
+                    ->map(fn ($p) => PostingController::formatPosting($p, $petaTag, $penampil))
                     ->values(),
             ],
             'meta' => $this->metaHalaman($daftarPosting),

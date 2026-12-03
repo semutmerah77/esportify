@@ -23,6 +23,7 @@ use Illuminate\Validation\Rule;
  */
 class KelolaKomunitasController extends Controller
 {
+    private const KATEGORI_LAINNYA = 'Lainnya';
     /**
      * POST /komunitas/{id}/informasi   (multipart/form-data)
      * Class Player: ubahInformasiKomunitas(id_komunitas, deskripsi, logo_komunitas) — R11.04.
@@ -210,9 +211,9 @@ class KelolaKomunitasController extends Controller
         ]);
     }
 
-    /**
-     * DELETE /posting/{id}     body: { "kategori_pelanggaran": "Spam" }
-     * Class Player: hapusPosting(id_posting, kategori_pelanggaran) — R13.01, R14.07, R16.04.
+        /**
+     * DELETE /posting/{id}     body: { "kategori_pelanggaran": "Lainnya", "keterangan": "..." }
+     * Class Player: hapusPosting(id_posting, kategori_pelanggaran, keterangan_pelanggaran) — R13.01, R14.07, R16.04.
      * Wajib memilih alasan. Data tetap tersimpan (status Dihapus) dan posting beserta komentarnya tidak ditampilkan lagi.
      */
     public function hapusPosting(Request $request, $id)
@@ -242,14 +243,16 @@ class KelolaKomunitasController extends Controller
             return $this->gagalValidasi($validator);
         }
         $kategori = $request->input('kategori_pelanggaran');
+        $keterangan = $this->keteranganPelanggaran($request);
 
-        DB::transaction(function () use ($posting, $player, $kategori) {
-            // SD: hapusOlehAdmin(kategori_pelanggaran)
-            $posting->hapusOlehAdmin($kategori);
+        DB::transaction(function () use ($posting, $player, $kategori, $keterangan) {
+            // SD: hapusOlehAdmin(kategori_pelanggaran, keterangan_pelanggaran)
+            $posting->hapusOlehAdmin($kategori, $keterangan);
 
-            // SD: buatNotifikasiKontenDihapus(posting, kategori_pelanggaran) — tidak dikirim jika admin menghapus kontennya sendiri
+            // SD: buatNotifikasiKontenDihapus(posting, kategori_pelanggaran, keterangan_pelanggaran)
+            // — tidak dikirim jika admin menghapus kontennya sendiri
             if ($posting->id_player !== $player->id_player) {
-                Notification::buatNotifikasiKontenDihapus($posting, $kategori);
+                Notification::buatNotifikasiKontenDihapus($posting, $kategori, $keterangan);
             }
 
             // R15.09: laporan Menunggu untuk posting ini ikut selesai & pelapor diberi notifikasi (R15.07)
@@ -266,13 +269,14 @@ class KelolaKomunitasController extends Controller
                 'id_posting' => $posting->id_posting,
                 'id_komunitas' => $posting->id_komunitas,
                 'kategori_pelanggaran' => $kategori,
+                'keterangan_pelanggaran' => $keterangan,
             ],
         ]);
     }
 
     /**
-     * DELETE /komentar/{id}     body: { "kategori_pelanggaran": "Spam" }
-     * Class Player: hapusKomentar(id_komentar, kategori_pelanggaran) — R13.01, R14.07, R16.04.
+     * DELETE /komentar/{id}     body: { "kategori_pelanggaran": "Lainnya", "keterangan": "..." }
+     * Class Player: hapusKomentar(id_komentar, kategori_pelanggaran, keterangan_pelanggaran) — R13.01, R14.07, R16.04.
      */
     public function hapusKomentar(Request $request, $id)
     {
@@ -304,14 +308,15 @@ class KelolaKomunitasController extends Controller
             return $this->gagalValidasi($validator);
         }
         $kategori = $request->input('kategori_pelanggaran');
+        $keterangan = $this->keteranganPelanggaran($request);
 
-        DB::transaction(function () use ($komentar, $player, $kategori) {
-            // SD: hapusOlehAdmin(kategori_pelanggaran)
-            $komentar->hapusOlehAdmin($kategori);
+        DB::transaction(function () use ($komentar, $player, $kategori, $keterangan) {
+            // SD: hapusOlehAdmin(kategori_pelanggaran, keterangan_pelanggaran)
+            $komentar->hapusOlehAdmin($kategori, $keterangan);
 
-            // SD: buatNotifikasiKontenDihapus(komentar, kategori_pelanggaran)
+            // SD: buatNotifikasiKontenDihapus(komentar, kategori_pelanggaran, keterangan_pelanggaran)
             if ($komentar->id_player !== $player->id_player) {
-                Notification::buatNotifikasiKontenDihapus($komentar, $kategori);
+                Notification::buatNotifikasiKontenDihapus($komentar, $kategori, $keterangan);
             }
 
             // R15.09: laporan Menunggu untuk komentar ini ikut selesai & pelapor diberi notifikasi (R15.07)
@@ -328,20 +333,38 @@ class KelolaKomunitasController extends Controller
                 'id_komentar' => $komentar->id_komentar,
                 'id_posting' => $komentar->id_posting,
                 'kategori_pelanggaran' => $kategori,
+                'keterangan_pelanggaran' => $keterangan,
                 'jumlah_komentar' => $komentar->posting->komentarAktif()->count(),
             ],
         ]);
     }
 
-    /** Alasan penghapusan wajib dipilih dari daftar kategori (R16.04). */
+    /**
+     * Alasan penghapusan wajib dipilih dari daftar kategori (R16.04).
+     * Kategori Lainnya: keterangan wajib diisi, maks 500 karakter. Kategori lain: keterangan diabaikan.
+     */
     private function validasiKategori(Request $request)
     {
+        $lainnya = $request->input('kategori_pelanggaran') === self::KATEGORI_LAINNYA;
+        $request->merge(['keterangan' => trim((string) $request->input('keterangan', ''))]);
+
         return Validator::make($request->all(), [
             'kategori_pelanggaran' => ['required', 'string', Rule::in(PostingKomunitas::KATEGORI_PELANGGARAN)],
+            'keterangan' => $lainnya ? ['required', 'string', 'max:500'] : ['nullable'],
         ], [
             'kategori_pelanggaran.required' => 'Alasan penghapusan wajib dipilih.',
             'kategori_pelanggaran.in' => 'Alasan penghapusan tidak valid.',
+            'keterangan.required' => 'Keterangan wajib diisi untuk kategori Lainnya.',
+            'keterangan.max' => 'Keterangan maksimal 500 karakter.',
         ]);
+    }
+
+    /** keterangan_pelanggaran: hanya untuk kategori Lainnya; selain itu NULL. */
+    private function keteranganPelanggaran(Request $request): ?string
+    {
+        return $request->input('kategori_pelanggaran') === self::KATEGORI_LAINNYA
+            ? $request->input('keterangan')
+            : null;
     }
 
     /** Anggota aktif di komunitas ini berdasarkan id_anggota_komunitas (dikunci selama transaksi). */

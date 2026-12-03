@@ -455,7 +455,7 @@ class Notification extends DatabaseNotification
      * Dikirim ke penulis, selalu beserta kategori pelanggaran: alasan yang dipilih admin (hapus langsung)
      * atau kategori laporan terbanyak (tinjauan laporan, PB-08).
      */
-    public static function buatNotifikasiKontenDihapus(PostingKomunitas|KomentarPosting $konten, string $kategoriPelanggaran): void
+    public static function buatNotifikasiKontenDihapus(PostingKomunitas|KomentarPosting $konten, string $kategoriPelanggaran, ?string $keteranganPelanggaran = null): void
     {
         $diPosting = $konten instanceof PostingKomunitas;
         $posting = static::postingDari($konten);
@@ -471,6 +471,10 @@ class Notification extends DatabaseNotification
 
         $pesan = ucfirst($tipe) . " kamu di komunitas \"{$namaKomunitas}\" dihapus oleh Admin Komunitas."
             . " Kategori pelanggaran: {$kategoriPelanggaran}.";
+        // Keterangan kategori Lainnya (hapus langsung) ikut ditampilkan
+        if ($keteranganPelanggaran !== null && $keteranganPelanggaran !== '') {
+            $pesan .= " Keterangan: {$keteranganPelanggaran}";
+        }
 
         static::kirim([$idPenulis], self::JENIS_KONTEN_DIHAPUS, [
             'judul' => ucfirst($tipe) . ' kamu dihapus',
@@ -483,6 +487,7 @@ class Notification extends DatabaseNotification
                 'id_komunitas' => $posting->id_komunitas,
                 'nama' => $namaKomunitas,
                 'kategori_pelanggaran' => $kategoriPelanggaran,
+                'keterangan_pelanggaran' => $keteranganPelanggaran,
             ],
             // Posting dihapus tidak bisa dibuka lagi (R14.07) → beranda komunitas; komentar dihapus → detail postingnya
             'tautan' => $diPosting ? "/komunitas/{$posting->id_komunitas}" : static::tautanPosting($posting),

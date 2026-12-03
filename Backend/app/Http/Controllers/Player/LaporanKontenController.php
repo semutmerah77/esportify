@@ -74,7 +74,8 @@ class LaporanKontenController extends Controller
             ? PostingKomunitas::with('player.user:id_user,username')->whereIn('id_posting', $idPosting)->get()->keyBy('id_posting')
             : collect();
         $daftarKomentar = $idKomentar
-            ? KomentarPosting::with('player.user:id_user,username')->whereIn('id_komentar', $idKomentar)->get()->keyBy('id_komentar')
+            ? KomentarPosting::with(['player.user:id_user,username', 'posting.player.user:id_user,username'])
+                ->whereIn('id_komentar', $idKomentar)->get()->keyBy('id_komentar')
             : collect();
         $kategoriTerbanyak = $this->kategoriTerbanyakPerKonten($item);
 
@@ -92,7 +93,8 @@ class LaporanKontenController extends Controller
                     'jenis_konten' => $l->jenis_konten,
                     'id_konten' => (int) $l->id_konten,
                     'jumlah_pelapor' => (int) $l->jumlah_pelapor,
-                    'kategori_terbanyak' => $kategoriTerbanyak[$l->jenis_konten . ':' . $l->id_konten] ?? null,
+                    'kategori_terbanyak' => $kategoriTerbanyak[$l->jenis_konten . ':' . $l->id_konten]['kategori'] ?? null,
+                    'jumlah_kategori_terbanyak' => $kategoriTerbanyak[$l->jenis_konten . ':' . $l->id_konten]['jumlah'] ?? 0,
                     'laporan_pertama' => $l->laporan_pertama ? (string) $l->laporan_pertama : null,
                     'laporan_terakhir' => $l->laporan_terakhir ? (string) $l->laporan_terakhir : null,
                     'konten' => $konten ? $this->ringkasKonten($l->jenis_konten, $konten) : null,
@@ -151,7 +153,9 @@ class LaporanKontenController extends Controller
             ->orderBy('pertama')
             ->get();
 
-        $konten->loadMissing('player.user:id_user,username');
+        $konten->loadMissing($jenisKonten === LaporanKonten::JENIS_POSTING
+            ? ['player.user:id_user,username']
+            : ['player.user:id_user,username', 'posting.player.user:id_user,username']);
 
         return response()->json([
             'success' => true,
@@ -163,6 +167,7 @@ class LaporanKontenController extends Controller
                 'konten' => $this->ringkasKonten($jenisKonten, $konten),
                 'jumlah_pelapor' => $detailLaporan->total(),
                 'kategori_terbanyak' => $ringkasanKategori->first()?->kategori_laporan,
+                'jumlah_kategori_terbanyak' => (int) ($ringkasanKategori->first()?->jumlah ?? 0),
                 'ringkasan_kategori' => $ringkasanKategori->map(fn ($k) => [
                     'kategori_laporan' => $k->kategori_laporan,
                     'jumlah' => (int) $k->jumlah,
@@ -376,8 +381,8 @@ class LaporanKontenController extends Controller
                 return [422, 'Laporan untuk konten ini sudah ditinjau.'];
             }
 
-            // SD: hapusOlehAdmin(kategori_pelanggaran)
-            $konten->hapusOlehAdmin($kategori);
+            // SD: hapusOlehAdmin(kategori_pelanggaran, null) — lewat tinjauan laporan keterangan selalu NULL
+            $konten->hapusOlehAdmin($kategori, null);
 
             // SD: opt keluarkan() — dilewati jika penulis sudah tidak aktif / penulis = admin yang meninjau
             $anggotaPenulis = null;
@@ -402,9 +407,9 @@ class LaporanKontenController extends Controller
             // SD: tindakLanjuti(jenis_konten, id_konten) → daftarPelapor
             $daftarPelapor = LaporanKonten::tindakLanjuti($jenisKonten, $konten->getKey());
 
-            // SD: buatNotifikasiKontenDihapus(konten, kategori_pelanggaran) — tidak dikirim jika admin menghapus kontennya sendiri
+            // SD: buatNotifikasiKontenDihapus(konten, kategori_pelanggaran, null) — tidak dikirim jika admin menghapus kontennya sendiri
             if ((int) $konten->id_player !== (int) $player->id_player) {
-                Notification::buatNotifikasiKontenDihapus($konten, $kategori);
+                Notification::buatNotifikasiKontenDihapus($konten, $kategori, null);
             }
             // SD: opt buatNotifikasiDikeluarkan(anggota)
             if ($anggotaPenulis) {
@@ -502,7 +507,10 @@ class LaporanKontenController extends Controller
             ->get()
             ->sortBy([['jumlah', 'desc'], ['pertama', 'asc'], ['id_pertama', 'asc']])
             ->unique(fn ($k) => $k->jenis_konten . ':' . $k->id_konten)
-            ->mapWithKeys(fn ($k) => [$k->jenis_konten . ':' . $k->id_konten => $k->kategori_laporan])
+            ->mapWithKeys(fn ($k) => [$k->jenis_konten . ':' . $k->id_konten => [
+                'kategori' => $k->kategori_laporan,
+                'jumlah' => (int) $k->jumlah,
+            ]])
             ->all();
     }
 
@@ -528,6 +536,11 @@ class LaporanKontenController extends Controller
                 'isi' => $konten->isi_komentar,
                 'foto_url' => null,
                 'penulis' => $penulis,
+                // Untuk teks "pada posting @username"
+                'penulis_posting' => $konten->posting?->player ? [
+                    'id_player' => $konten->posting->player->id_player,
+                    'username' => $konten->posting->player->user?->username,
+                ] : null,
                 'created_at' => $konten->created_at?->toDateTimeString(),
             ];
     }
