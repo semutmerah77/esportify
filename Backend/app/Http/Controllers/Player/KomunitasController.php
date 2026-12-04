@@ -10,12 +10,13 @@ use App\Models\PostingKomunitas;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\Rule;
 
 /**
- * Fase 3 PB-03 — Jelajah Komunitas (US04–US07, R12.01–R12.04, R12.09).
- * Fase 3 PB-04 — Keanggotaan Komunitas (R12.05–R12.08, R13.04, R13.06).
+ * Fase 3 PB-03 — Jelajah Komunitas (US04–US07, R12.01–R12.04, R12.09, R12.11, R12.12).
+ * Fase 3 PB-04 — Keanggotaan Komunitas (R12.05–R12.08, R12.10, R13.04, R13.06).
  * Fase 3 PB-01 — Komunitas Saya: lihatKomunitasDiikuti (dipindah dari PengajuanKomunitasController sesuai SD revisi).
- * Fase 3 PB-05 — Beranda Komunitas (R12.02, R14.01); PB-07 — tag anggota di beranda (R14.08).
+ * Fase 3 PB-05 — Beranda Komunitas (R12.02, R14.01); PB-07 — tag anggota di beranda (R14.08); PB-08 — sorot.
  * SD Jelajahi Komunitas, SD Bergabung Komunitas, SD Keluar Komunitas, SD Posting Komunitas (KomunitasController).
  * Daftar, cari, dan profil bersifat publik (Guest & Player). Jika request membawa token Player,
  * status keanggotaannya ikut dikirim. Gabung, keluar, dan daftar anggota wajib login.
@@ -58,16 +59,32 @@ class KomunitasController extends Controller
     }
 
     /**
-     * GET /komunitas?page=
-     * Class Player: lihatDaftarKomunitas() — daftar komunitas Aktif + Komunitas Populer (halaman pertama).
+     * GET /komunitas?urutan=populer|terbaru|terlama|anggota_terbanyak&page=
+     * Class Player: lihatDaftarKomunitas(urutan) — daftar komunitas Aktif (R12.11, bawaan Populer)
+     * + Komunitas Populer (halaman pertama). Setiap kartu membawa flag baru (R12.12).
      */
     public function lihatDaftarKomunitas(Request $request)
     {
+        $validator = Validator::make($request->query(), [
+            'urutan' => ['nullable', 'string', Rule::in(Komunitas::DAFTAR_URUTAN)],
+        ], [
+            'urutan.in' => 'Urutan tidak valid.',
+        ]);
+        if ($validator->fails()) {
+            return response()->json([
+                'success' => false,
+                'message' => $validator->errors()->first(),
+                'errors' => $validator->errors(),
+            ], 422);
+        }
+        $urutan = $request->query('urutan') ?: Komunitas::URUTAN_POPULER;
+
+        // SD: where(status_komunitas = 'Aktif')->orderBy(urutan)
         $daftarKomunitas = Komunitas::aktif()
             ->denganRingkasan()
-            ->orderByDesc('komunitas.tanggal_publikasi')
-            ->orderByDesc('komunitas.id_komunitas')
-            ->paginate(self::PER_HALAMAN);
+            ->urutkan($urutan)
+            ->paginate(self::PER_HALAMAN)
+            ->withQueryString();
 
         // SD: komunitasPopuler() — cukup dikirim di halaman pertama
         $daftarKomunitasPopuler = $daftarKomunitas->currentPage() === 1
@@ -83,7 +100,7 @@ class KomunitasController extends Controller
                 'komunitas_populer' => $daftarKomunitasPopuler,
                 'komunitas' => $daftarKomunitas->items(),
             ],
-            'meta' => $this->metaHalaman($daftarKomunitas),
+            'meta' => $this->metaHalaman($daftarKomunitas) + ['urutan' => $urutan],
         ]);
     }
 
@@ -390,10 +407,12 @@ class KomunitasController extends Controller
     }
 
     /**
-     * GET /komunitas/{id}/beranda?page=
-     * Class Player: lihatBerandaKomunitas(id_komunitas) — SD Posting Komunitas (R12.02, R14.01).
+     * GET /komunitas/{id}/beranda?page=&sorot=
+     * Class Player: lihatBerandaKomunitas(id_komunitas, sorot) — SD Posting Komunitas (R12.02, R14.01).
      * Hanya anggota aktif. Posting terbaru di atas, 10 per halaman, tanpa pencarian.
      * Data ringkas komunitas (header beranda) hanya dikirim di halaman 1.
+     * Halaman 1: perbaruiTerakhirDilihat → badge posting baru di Komunitas Saya hilang (R12.10).
+     * sorot = id_posting dari Lihat Konten (Tinjau Laporan): hanya untuk Admin Komunitas, tidak disimpan.
      */
     public function lihatBerandaKomunitas(Request $request, $id)
     {
@@ -413,8 +432,22 @@ class KomunitasController extends Controller
             return $this->bukanAnggota();
         }
 
-        // SD: getBerandaKomunitas(id_komunitas, id_player)
-        $daftarPosting = PostingKomunitas::getBerandaKomunitas($komunitas->id_komunitas, $player->id_player);
+        $halaman = max(1, (int) $request->query('page', 1));
+
+        // SD: perbaruiTerakhirDilihat(id_komunitas, id_player) — hanya saat membuka beranda, bukan "Muat lebih banyak"
+        if ($halaman === 1) {
+            AnggotaKomunitas::perbaruiTerakhirDilihat($komunitas->id_komunitas, $player->id_player);
+        }
+
+        // sorot hanya diproses untuk Admin Komunitas (isAdmin); selain itu diabaikan
+        $sorot = $dataKeanggotaan->role_komunitas === AnggotaKomunitas::ROLE_ADMIN
+            ? (filter_var($request->query('sorot'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) ?: null)
+            : null;
+
+        // SD: getBerandaKomunitas(id_komunitas, id_player, sorot)
+        $daftarPosting = PostingKomunitas::getBerandaKomunitas($komunitas->id_komunitas, $player->id_player, $sorot);
+        $postingDisorot = $sorot && $halaman === 1
+            && collect($daftarPosting->items())->first()?->id_posting === $sorot;
 
         // R14.08: tag anggota untuk semua posting di halaman ini (1 query)
         $petaTag = PostingController::petaTagAnggota(
@@ -457,6 +490,8 @@ class KomunitasController extends Controller
                 'posting' => collect($daftarPosting->items())
                     ->map(fn ($p) => PostingController::formatPosting($p, $petaTag, $penampil))
                     ->values(),
+                // id_posting yang disematkan & disorot di urutan pertama (null bila tidak ada / sudah dihapus)
+                'id_posting_disorot' => $postingDisorot ? $sorot : null,
             ],
             'meta' => $this->metaHalaman($daftarPosting),
         ]);

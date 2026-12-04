@@ -19,10 +19,14 @@ use Illuminate\Validation\Rule;
  * Fase 3 PB-08 — Laporan Konten (US15, US23, US24, US32; R15.01–R15.09, R16.04).
  * SD Melaporkan Postingan Komunitas, SD Melaporkan Komentar, SD Tinjau Laporan Konten Komunitas.
  * Melapor: anggota aktif, bukan konten sendiri, bukan Admin Komunitas, satu kali per konten.
- * Meninjau: hanya Admin Komunitas di komunitas tersebut (isAdmin).
+ * Meninjau: hanya Admin Komunitas di komunitas tersebut (isAdmin). Laporan atas konten milik admin
+ * yang sedang login tetap ditampilkan (milik_sendiri) tetapi tindakannya ditolak (R15.09).
  */
 class LaporanKontenController extends Controller
 {
+    /** R15.09 */
+    private const PESAN_KONTEN_SENDIRI = 'Laporan atas kontenmu ditindaklanjuti oleh Admin Komunitas lain.';
+
     /**
      * POST /posting/{id}/laporkan     body: { kategori_laporan, keterangan? }
      * Class Player: laporkanPosting(id_posting, kategori_laporan, keterangan) — US23.
@@ -84,7 +88,7 @@ class LaporanKontenController extends Controller
             'message' => $daftarLaporan->total() > 0
                 ? 'Daftar laporan berhasil diambil.'
                 : 'Belum ada laporan yang perlu ditinjau.',
-            'data' => $item->map(function ($l) use ($daftarPosting, $daftarKomentar, $kategoriTerbanyak) {
+            'data' => $item->map(function ($l) use ($daftarPosting, $daftarKomentar, $kategoriTerbanyak, $player) {
                 $konten = $l->jenis_konten === LaporanKonten::JENIS_POSTING
                     ? $daftarPosting->get($l->id_konten)
                     : $daftarKomentar->get($l->id_konten);
@@ -98,6 +102,8 @@ class LaporanKontenController extends Controller
                     'laporan_pertama' => $l->laporan_pertama ? (string) $l->laporan_pertama : null,
                     'laporan_terakhir' => $l->laporan_terakhir ? (string) $l->laporan_terakhir : null,
                     'konten' => $konten ? $this->ringkasKonten($l->jenis_konten, $konten) : null,
+                    // R15.09: laporan atas konten milik admin yang sedang login → tombol tindakan nonaktif
+                    'milik_sendiri' => $konten && (int) $konten->id_player === (int) $player->id_player,
                 ];
             })->values(),
             'meta' => [
@@ -165,6 +171,11 @@ class LaporanKontenController extends Controller
                 'id_konten' => $konten->getKey(),
                 'id_komunitas' => $idKomunitas,
                 'konten' => $this->ringkasKonten($jenisKonten, $konten),
+                // R15.09: tombol tindakan nonaktif + keterangan
+                'milik_sendiri' => (int) $konten->id_player === (int) $player->id_player,
+                'keterangan_milik_sendiri' => (int) $konten->id_player === (int) $player->id_player
+                    ? self::PESAN_KONTEN_SENDIRI
+                    : null,
                 'jumlah_pelapor' => $detailLaporan->total(),
                 'kategori_terbanyak' => $ringkasanKategori->first()?->kategori_laporan,
                 'jumlah_kategori_terbanyak' => (int) ($ringkasanKategori->first()?->jumlah ?? 0),
@@ -206,7 +217,7 @@ class LaporanKontenController extends Controller
     /**
      * POST /laporan-konten/{jenis_konten}/{id_konten}/hapus-keluarkan
      * Class Player: hapusKontenDanKeluarkanPenulis(jenis_konten, id_konten) — R13.01, R15.09, R16.04.
-     * Penulis tidak dikeluarkan jika sudah tidak aktif atau penulisnya adalah admin yang meninjau.
+     * Penulis tidak dikeluarkan jika sudah tidak aktif. Laporan atas konten milik admin sendiri ditolak (R15.09).
      */
     public function hapusKontenDanKeluarkanPenulis(Request $request, $jenisKonten, $idKonten)
     {
@@ -233,6 +244,10 @@ class LaporanKontenController extends Controller
             $idKomunitas = $this->idKomunitas($jenisKonten, $konten);
             if (!AnggotaKomunitas::isAdmin($idKomunitas, $player->id_player)) {
                 return [403, 'Hanya Admin Komunitas yang dapat meninjau laporan.'];
+            }
+            // SD: validasiBukanKontenSendiri(kontenTerlapor) — R15.09
+            if ($gagal = $this->validasiBukanKontenSendiri($konten, $player->id_player)) {
+                return $gagal;
             }
             $jumlah = $this->jumlahLaporanMenunggu($jenisKonten, $konten->getKey());
             if ($jumlah === 0) {
@@ -375,44 +390,47 @@ class LaporanKontenController extends Controller
                 return [403, 'Hanya Admin Komunitas yang dapat meninjau laporan.'];
             }
 
+            // SD: validasiBukanKontenSendiri(kontenTerlapor) — R15.09
+            if ($gagal = $this->validasiBukanKontenSendiri($konten, $player->id_player)) {
+                return $gagal;
+            }
+
             // SD: getKategoriTerbanyak(jenis_konten, id_konten) — R16.04
             $kategori = LaporanKonten::getKategoriTerbanyak($jenisKonten, $konten->getKey());
             if ($kategori === null) {
                 return [422, 'Laporan untuk konten ini sudah ditinjau.'];
             }
 
+            // SD: cekKeanggotaan(id_komunitas, id_penulis) — dicek SEBELUM konten dihapus (R16.04)
+            $anggotaPenulis = AnggotaKomunitas::where('id_komunitas', $idKomunitas)
+                ->where('id_player', $konten->id_player)
+                ->where('status_anggota', AnggotaKomunitas::STATUS_AKTIF)
+                ->lockForUpdate()
+                ->first();
+            $penulisMasihAnggota = (bool) $anggotaPenulis;
+
             // SD: hapusOlehAdmin(kategori_pelanggaran, null) — lewat tinjauan laporan keterangan selalu NULL
             $konten->hapusOlehAdmin($kategori, null);
 
-            // SD: opt keluarkan() — dilewati jika penulis sudah tidak aktif / penulis = admin yang meninjau
-            $anggotaPenulis = null;
-            $alasanTidakDikeluarkan = null;
-            if ($keluarkanPenulis) {
-                if ((int) $konten->id_player === (int) $player->id_player) {
-                    $alasanTidakDikeluarkan = 'Penulis tidak dikeluarkan karena kamu adalah penulis konten ini.';
-                } else {
-                    $anggotaPenulis = AnggotaKomunitas::where('id_komunitas', $idKomunitas)
-                        ->where('id_player', $konten->id_player)
-                        ->where('status_anggota', AnggotaKomunitas::STATUS_AKTIF)
-                        ->lockForUpdate()
-                        ->first();
-                    if ($anggotaPenulis) {
-                        $anggotaPenulis->keluarkan();
-                    } else {
-                        $alasanTidakDikeluarkan = 'Penulis tidak dikeluarkan karena sudah tidak aktif di komunitas.';
-                    }
-                }
+            // SD: opt [penulis masih anggota aktif] keluarkan()
+            $dikeluarkan = false;
+            if ($keluarkanPenulis && $penulisMasihAnggota) {
+                $anggotaPenulis->keluarkan();
+                $dikeluarkan = true;
             }
+            $alasanTidakDikeluarkan = $keluarkanPenulis && !$dikeluarkan
+                ? 'Penulis tidak dikeluarkan karena sudah tidak aktif di komunitas.'
+                : null;
 
             // SD: tindakLanjuti(jenis_konten, id_konten) → daftarPelapor
             $daftarPelapor = LaporanKonten::tindakLanjuti($jenisKonten, $konten->getKey());
 
-            // SD: buatNotifikasiKontenDihapus(konten, kategori_pelanggaran, null) — tidak dikirim jika admin menghapus kontennya sendiri
-            if ((int) $konten->id_player !== (int) $player->id_player) {
+            // SD: opt [penulis masih menjadi anggota saat konten dihapus] buatNotifikasiKontenDihapus(konten, kategori, null)
+            if ($penulisMasihAnggota) {
                 Notification::buatNotifikasiKontenDihapus($konten, $kategori, null);
             }
-            // SD: opt buatNotifikasiDikeluarkan(anggota)
-            if ($anggotaPenulis) {
+            // SD: opt [penulis berhasil dikeluarkan] buatNotifikasiDikeluarkan(anggota)
+            if ($dikeluarkan) {
                 Notification::buatNotifikasiDikeluarkan($anggotaPenulis);
             }
             // SD: buatNotifikasiLaporanDitindaklanjuti(daftarPelapor) — R15.07
@@ -422,7 +440,7 @@ class LaporanKontenController extends Controller
                 'konten' => $konten,
                 'kategori' => $kategori,
                 'jumlah' => $daftarPelapor->count(),
-                'dikeluarkan' => (bool) $anggotaPenulis,
+                'dikeluarkan' => $dikeluarkan,
                 'alasan' => $alasanTidakDikeluarkan,
             ];
         });
@@ -471,6 +489,15 @@ class LaporanKontenController extends Controller
                 ->with('posting:id_posting,id_komunitas,id_player,status_posting');
 
         return ($kunci ? $query->lockForUpdate() : $query)->first();
+    }
+
+    /**
+     * SD Tinjau Laporan: validasiBukanKontenSendiri(kontenTerlapor) — R15.09.
+     * Laporan atas konten milik admin yang sedang login ditindaklanjuti oleh Admin Komunitas lain.
+     */
+    private function validasiBukanKontenSendiri($konten, int $idPlayer): ?array
+    {
+        return (int) $konten->id_player === $idPlayer ? [403, self::PESAN_KONTEN_SENDIRI] : null;
     }
 
     private function idKomunitas(string $jenisKonten, $konten): int

@@ -404,6 +404,7 @@ Route::middleware('auth:sanctum')->group(function () {
 
         Route::middleware('permission:ajukan_komunitas')->group(function () {
             Route::get('/pengajuan-komunitas', [PengajuanKomunitasController::class, 'lihatStatusPengajuanKomunitas']);
+            Route::get('/pengajuan-komunitas/form', [PengajuanKomunitasController::class, 'lihatFormPengajuanKomunitas']);
             Route::post('/pengajuan-komunitas', [PengajuanKomunitasController::class, 'ajukanKomunitas']);
         });
 
@@ -450,6 +451,8 @@ Route::middleware('auth:sanctum')->group(function () {
             Route::post('/komunitas/{id}/informasi', [KelolaKomunitasController::class, 'ubahInformasiKomunitas'])
                 ->whereNumber('id');
             Route::post('/komunitas/{id}/anggota/{id_anggota}/jadikan-admin', [KelolaKomunitasController::class, 'jadikanAdmin'])
+                ->whereNumber(['id', 'id_anggota']);
+            Route::post('/komunitas/{id}/anggota/{id_anggota}/turunkan-admin', [KelolaKomunitasController::class, 'turunkanAdmin'])
                 ->whereNumber(['id', 'id_anggota']);
             Route::post('/komunitas/{id}/anggota/{id_anggota}/keluarkan', [KelolaKomunitasController::class, 'keluarkanAnggotaKomunitas'])
                 ->whereNumber(['id', 'id_anggota']);

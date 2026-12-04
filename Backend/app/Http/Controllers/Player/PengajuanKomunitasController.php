@@ -8,14 +8,44 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
 
 /**
- * Fase 3 PB-01 — Pengajuan Komunitas (US01–US03, R11.01–R11.06).
+ * Fase 3 PB-01 — Pengajuan Komunitas (US01–US03, R11.01–R11.06, R11.08).
  * SD Pengajuan Komunitas (PengajuanKomunitasController).
  */
 class PengajuanKomunitasController extends Controller
 {
+    /** R11.08 */
+    private const PESAN_BATAS = 'Kamu sudah memiliki 3 pengajuan komunitas yang menunggu verifikasi.';
+
+    /**
+     * GET /pengajuan-komunitas/form
+     * Class Player: lihatFormPengajuanKomunitas() — R11.08.
+     * Dipanggil saat klik Buat Komunitas: form tidak dibuka jika sudah ada 3 pengajuan Menunggu.
+     */
+    public function lihatFormPengajuanKomunitas(Request $request)
+    {
+        $player = $request->user()->player;
+        if (!$player) {
+            return $this->bukanPlayer();
+        }
+
+        // SD: batasPengajuanTercapai(id_player)
+        $bisaMengajukan = !PengajuanKomunitas::batasPengajuanTercapai($player->id_player);
+        $jumlahMenunggu = PengajuanKomunitas::jumlahMenunggu($player->id_player);
+
+        return response()->json([
+            'success' => true,
+            'message' => $bisaMengajukan ? 'Form pengajuan komunitas dapat dibuka.' : self::PESAN_BATAS,
+            'data' => [
+                'bisa_mengajukan' => $bisaMengajukan,
+                'jumlah_menunggu' => $jumlahMenunggu,
+                'maks_menunggu' => PengajuanKomunitas::MAKS_MENUNGGU,
+            ],
+        ]);
+    }
+
     /**
      * POST /pengajuan-komunitas
-     * Class Player: ajukanKomunitas(nama_komunitas, tujuan_komunitas, setuju_ketentuan) — R11.01–R11.03.
+     * Class Player: ajukanKomunitas(nama_komunitas, tujuan_komunitas, setuju_ketentuan) — R11.01–R11.03, R11.08.
      */
     public function ajukanKomunitas(Request $request)
     {
@@ -44,6 +74,11 @@ class PengajuanKomunitasController extends Controller
                 'message' => $validator->errors()->first(),
                 'errors' => $validator->errors(),
             ], 422);
+        }
+
+        // SD: batasPengajuanTercapai(id_player) — cek ulang di server (R11.08)
+        if (PengajuanKomunitas::batasPengajuanTercapai($player->id_player)) {
+            return response()->json(['success' => false, 'message' => self::PESAN_BATAS], 422);
         }
 
         $nama = trim((string) $request->input('nama_komunitas'));

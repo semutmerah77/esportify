@@ -11,7 +11,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Facades\Storage;
 
 /**
- * Fase 3 — Komunitas (R12.01–R12.04, R12.09, R13.04).
+ * Fase 3 — Komunitas (R11.04, R12.01–R12.04, R12.09, R12.11, R12.12, R13.04).
  * Nama & tujuan berasal dari pengajuan_komunitas.
  */
 class Komunitas extends Model
@@ -30,6 +30,21 @@ class Komunitas extends Model
     /** Batas jumlah Komunitas Populer yang ditampilkan. */
     public const BATAS_POPULER = 10;
 
+    /** R12.12: badge "Baru" untuk komunitas yang dipublikasikan dalam 8 jam terakhir. */
+    public const JAM_BARU = 8;
+
+    /** R12.11: pilihan urutan daftar komunitas (bawaan Populer). */
+    public const URUTAN_POPULER = 'populer';
+    public const URUTAN_TERBARU = 'terbaru';
+    public const URUTAN_TERLAMA = 'terlama';
+    public const URUTAN_ANGGOTA_TERBANYAK = 'anggota_terbanyak';
+    public const DAFTAR_URUTAN = [
+        self::URUTAN_POPULER,
+        self::URUTAN_TERBARU,
+        self::URUTAN_TERLAMA,
+        self::URUTAN_ANGGOTA_TERBANYAK,
+    ];
+
     protected $fillable = [
         'id_pengajuan_komunitas',
         'logo_komunitas',
@@ -40,6 +55,7 @@ class Komunitas extends Model
 
     protected $casts = [
         'tanggal_publikasi' => 'datetime',
+        'baru' => 'boolean',
     ];
 
     protected $appends = ['logo_url'];
@@ -75,6 +91,7 @@ class Komunitas extends Model
     /**
      * Data kartu komunitas (nama, tujuan, logo, deskripsi, jumlah anggota) dalam 2 query:
      * join pengajuan untuk nama/tujuan + subquery hitung anggota aktif.
+     * baru = dipublikasikan dalam 8 jam terakhir (R12.12).
      */
     public function scopeDenganRingkasan(Builder $query): Builder
     {
@@ -91,26 +108,62 @@ class Komunitas extends Model
                 'pk.tujuan_komunitas',
                 'pk.id_player as id_player_pembuat',
             ])
+            ->selectRaw(
+                'CASE WHEN komunitas.tanggal_publikasi >= ? THEN 1 ELSE 0 END as baru',
+                [now()->subHours(self::JAM_BARU)]
+            )
             ->withCount(['anggotaAktif as jumlah_anggota']);
     }
 
     /**
+     * SD Jelajahi Komunitas: where(status_komunitas = 'Aktif')->orderBy(urutan) — R12.11.
+     * Populer (bawaan): jumlah posting 7 hari DESC, jumlah anggota DESC, tanggal_publikasi DESC
+     *   (komunitas tanpa posting 7 hari tetap tampil di bawah).
+     * Terbaru / Terlama: tanggal_publikasi. Anggota terbanyak: jumlah anggota aktif.
+     * Dipakai setelah denganRingkasan() (butuh alias jumlah_anggota).
+     */
+    public function scopeUrutkan(Builder $query, string $urutan): Builder
+    {
+        return match ($urutan) {
+            self::URUTAN_TERBARU => $query
+                ->orderByDesc('komunitas.tanggal_publikasi')
+                ->orderByDesc('komunitas.id_komunitas'),
+            self::URUTAN_TERLAMA => $query
+                ->orderBy('komunitas.tanggal_publikasi')
+                ->orderBy('komunitas.id_komunitas'),
+            self::URUTAN_ANGGOTA_TERBANYAK => $query
+                ->orderByDesc('jumlah_anggota')
+                ->orderByDesc('komunitas.tanggal_publikasi')
+                ->orderByDesc('komunitas.id_komunitas'),
+            default => $query
+                ->withCount(['posting as jumlah_posting_7_hari' => self::postingTujuhHari()])
+                ->orderByDesc('jumlah_posting_7_hari')
+                ->orderByDesc('jumlah_anggota')
+                ->orderByDesc('komunitas.tanggal_publikasi')
+                ->orderByDesc('komunitas.id_komunitas'),
+        };
+    }
+
+    /** Posting Aktif dalam 7 hari terakhir (R12.04). */
+    private static function postingTujuhHari(): \Closure
+    {
+        $sejak = now()->subDays(self::HARI_POPULER);
+
+        return fn ($q) => $q->where('status_posting', PostingKomunitas::STATUS_AKTIF)
+            ->where('created_at', '>=', $sejak);
+    }
+
+    /**
      * SD Jelajahi Komunitas: komunitasPopuler() — R12.04.
-     * Minimal 1 posting dalam 7 hari terakhir, urut jumlah posting 7 hari terbanyak lalu jumlah anggota terbanyak.
+     * Minimal 1 posting dalam 7 hari terakhir, urut jumlah posting 7 hari terbanyak, jumlah anggota terbanyak,
+     * lalu yang terbaru dipublikasikan.
      */
     public static function komunitasPopuler(int $batas = self::BATAS_POPULER): Collection
     {
-        $sejak = now()->subDays(self::HARI_POPULER);
-        $postingTerbaru = fn ($q) => $q->where('status_posting', PostingKomunitas::STATUS_AKTIF)
-            ->where('created_at', '>=', $sejak);
-
         return static::aktif()
             ->denganRingkasan()
-            ->whereHas('posting', $postingTerbaru)
-            ->withCount(['posting as jumlah_posting_7_hari' => $postingTerbaru])
-            ->orderByDesc('jumlah_posting_7_hari')
-            ->orderByDesc('jumlah_anggota')
-            ->orderBy('komunitas.id_komunitas')
+            ->whereHas('posting', self::postingTujuhHari())
+            ->urutkan(self::URUTAN_POPULER)
             ->limit($batas)
             ->get();
     }

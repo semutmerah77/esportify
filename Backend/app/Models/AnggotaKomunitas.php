@@ -12,7 +12,9 @@ use Illuminate\Support\Facades\DB;
 /**
  * Fase 3 — Anggota Komunitas (R11.07, R12.02, R12.05–R12.08, R13.02–R13.06).
  * PB-01–PB-03: cekKeanggotaan, getAdminKomunitas.
- * PB-04: pernahDikeluarkan, gabung, keluar, adminTerakhir, angkatAdminPengganti, jumlahAdmin, getDaftarAnggota.
+ * PB-04: pernahDikeluarkan, gabung, keluar, adminTerakhir, angkatAdminPengganti, jumlahAdmin, getDaftarAnggota,
+ *        perbaruiTerakhirDilihat (R12.10).
+ * PB-06: turunkanAdmin (R13.07).
  */
 class AnggotaKomunitas extends Model
 {
@@ -40,11 +42,13 @@ class AnggotaKomunitas extends Model
         'status_anggota',
         'tanggal_bergabung',
         'tanggal_keluar',
+        'terakhir_dilihat',
     ];
 
     protected $casts = [
         'tanggal_bergabung' => 'datetime',
         'tanggal_keluar' => 'datetime',
+        'terakhir_dilihat' => 'datetime',
     ];
 
     public function komunitas(): BelongsTo
@@ -109,6 +113,8 @@ class AnggotaKomunitas extends Model
             'status_anggota' => self::STATUS_AKTIF,
             'tanggal_bergabung' => now(),
             'tanggal_keluar' => null,
+            // R12.10: bergabung (lagi) → posting baru dihitung sejak tanggal_bergabung
+            'terakhir_dilihat' => null,
         ])->save();
 
         return $anggota;
@@ -199,7 +205,7 @@ class AnggotaKomunitas extends Model
             ->paginate(self::PER_HALAMAN);
     }
 
-        /** SD PB-06: isAdmin(id_komunitas, id_player) — Player adalah Admin Komunitas aktif (R13.01). */
+    /** SD PB-06: isAdmin(id_komunitas, id_player) — Player adalah Admin Komunitas aktif (R13.01). */
     public static function isAdmin(int $idKomunitas, int $idPlayer): bool
     {
         return static::where('id_komunitas', $idKomunitas)
@@ -213,6 +219,24 @@ class AnggotaKomunitas extends Model
     public function jadikanAdmin(): void
     {
         $this->update(['role_komunitas' => self::ROLE_ADMIN]);
+    }
+
+    /** SD Turunkan Admin: turunkanAdmin() — role_komunitas kembali 'Anggota', tanpa notifikasi (R13.07). */
+    public function turunkanAdmin(): void
+    {
+        $this->update(['role_komunitas' => self::ROLE_ANGGOTA]);
+    }
+
+    /**
+     * SD Beranda Komunitas: perbaruiTerakhirDilihat(id_komunitas, id_player) — R12.10.
+     * Dipanggil saat anggota membuka beranda (halaman 1); badge posting baru di Komunitas Saya hilang.
+     */
+    public static function perbaruiTerakhirDilihat(int $idKomunitas, int $idPlayer): void
+    {
+        static::where('id_komunitas', $idKomunitas)
+            ->where('id_player', $idPlayer)
+            ->where('status_anggota', self::STATUS_AKTIF)
+            ->update(['terakhir_dilihat' => now()]);
     }
 
     /** SD Mengeluarkan Anggota: keluarkan() — status Dikeluarkan, tanggal_keluar diisi (R13.01, R13.03, R13.06). */
