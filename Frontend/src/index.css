@@ -96,3 +96,37 @@ img {
   color: var(--muted);
   margin-bottom: 24px;
 }
+
+/* ===== Scrollbar custom (semua halaman & elemen yang bisa di-scroll) ===== */
+/* Firefox */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #2a3550 transparent;
+}
+
+/* Chrome, Edge, Safari */
+*::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+*::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  border: 2px solid transparent;
+  background: #2a3550;
+  background-clip: padding-box;
+}
+*::-webkit-scrollbar-thumb:hover {
+  background: #3a4866;
+  background-clip: padding-box;
+}
+*::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+/* Latar halaman tetap gelap di belakang scrollbar */
+html {
+  background: #0a0f1c;
+}

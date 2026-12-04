@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
+import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import Icon from "../icon";
 import PostCard from "./PostCard";
 import PostComposer from "./PostComposer";
@@ -19,7 +19,11 @@ import { getFeed, setFeed } from "../../services/communityFeedCache";
 function CommunityHome({ communityId, avatar, username, isAdmin = false }) {
   const navigate = useNavigate();
   const location = useLocation();
-  const cached = getFeed(communityId);
+  const [params] = useSearchParams();
+  // ?sorot={id_posting} dari "Lihat konten" di tab Laporan (khusus admin)
+  const sorot = isAdmin ? params.get("sorot") : null;
+  const cached = sorot ? null : getFeed(communityId);
+  const [highlightId, setHighlightId] = useState(null);
 
   const [posts, setPosts] = useState(cached?.posts ?? null);
   const [page, setPage] = useState(cached?.page ?? 1);
@@ -36,14 +40,33 @@ function CommunityHome({ communityId, avatar, username, isAdmin = false }) {
 
   // Satu request untuk halaman 1. Kalau cache masih segar, tidak ada request.
   useEffect(() => {
-    if (reload === 0 && getFeed(communityId)) return undefined;
+    const fresh = !sorot && reload === 0 ? getFeed(communityId) : null;
+    if (fresh) {
+      // Kembali dari tampilan sorot ke beranda biasa: pakai cache
+      setPosts(fresh.posts);
+      setPage(fresh.page);
+      setLastPage(fresh.lastPage);
+      setHighlightId(null);
+      return undefined;
+    }
     const ctrl = new AbortController();
     setError("");
-    getCommunityHome(communityId, { page: 1, signal: ctrl.signal })
+    if (sorot) setPosts(null);
+    getCommunityHome(communityId, { page: 1, sorot, signal: ctrl.signal })
       .then((res) => {
         setPosts(res.posts);
         setPage(1);
         setLastPage(res.lastPage);
+        if (sorot) {
+          setHighlightId(res.highlightId);
+          if (res.highlightId === null)
+            setResult({
+              title: "Posting tidak ditemukan",
+              message: "Posting tidak ditemukan atau sudah dihapus.",
+              tone: "error",
+            });
+          else window.scrollTo({ top: 0 });
+        } else setHighlightId(null);
       })
       .catch((err) => {
         if (isAbort(err)) return;
@@ -55,17 +78,21 @@ function CommunityHome({ communityId, avatar, username, isAdmin = false }) {
         );
       });
     return () => ctrl.abort();
-  }, [communityId, reload]);
+  }, [communityId, reload, sorot]);
 
+  // Beranda dengan sorotan tidak disimpan ke cache (urutannya berbeda)
   useEffect(() => {
-    if (posts) setFeed(communityId, { posts, page, lastPage });
-  }, [communityId, posts, page, lastPage]);
+    if (posts && !sorot) setFeed(communityId, { posts, page, lastPage });
+  }, [communityId, posts, page, lastPage, sorot]);
 
   const loadMore = async () => {
     if (more || page >= lastPage) return;
     setMore(true);
     try {
-      const res = await getCommunityHome(communityId, { page: page + 1 });
+      const res = await getCommunityHome(communityId, {
+        page: page + 1,
+        sorot,
+      });
       setPosts((list) => {
         const seen = new Set(list.map((p) => p.id));
         return [...list, ...res.posts.filter((p) => !seen.has(p.id))];
@@ -244,7 +271,8 @@ function CommunityHome({ communityId, avatar, username, isAdmin = false }) {
           <PostCard
             key={p.id}
             post={p}
-            isAdmin={isAdmin}
+            highlight={highlightId !== null && p.id === highlightId}
+            isAdmin={isAdmin && p.author?.username !== username}
             onOpen={() => open(p)}
             onDelete={() => setTarget(p)}
             onReport={() => setReportTarget(p)}

@@ -361,7 +361,7 @@ function CommunityProfile() {
       admins:
         ev.type === "promote"
           ? [...d.admins, ev.person]
-          : ev.type === "kick"
+          : ev.type === "kick" || ev.type === "demote"
             ? d.admins.filter((a) => a.id !== ev.person.id)
             : d.admins,
     }));
@@ -624,7 +624,11 @@ function CommunityProfile() {
         )}
 
         {tab === "laporan" && isAdmin && (
-          <CommunityReports communityId={id} onCount={setReportCount} />
+          <CommunityReports
+            communityId={id}
+            myUsername={ctx?.profile?.username ?? user?.username}
+            onCount={setReportCount}
+          />
         )}
 
         {leaving && (

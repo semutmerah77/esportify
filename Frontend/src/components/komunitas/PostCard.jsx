@@ -10,6 +10,7 @@ function PostCard({
   post,
   detail = false,
   isAdmin = false,
+  highlight = false,
   onOpen,
   onDelete,
   onReport,
@@ -24,7 +25,9 @@ function PostCard({
   }
 
   return (
-    <article className={`cm-post ${detail ? "is-detail" : ""}`}>
+    <article
+      className={`cm-post ${detail ? "is-detail" : ""} ${highlight ? "hl" : ""}`}
+    >
       <header className="cm-post-head">
         <Avatar
           src={post.author?.avatar}
@@ -36,6 +39,7 @@ function PostCard({
           ·
         </i>
         <span className="cm-post-time">{timeAgo(post.createdAt)}</span>
+        {highlight && <span className="cm-flag-tag">Dilaporkan</span>}
         <ContentMenu
           canDelete={isAdmin}
           canReport={post.canReport}

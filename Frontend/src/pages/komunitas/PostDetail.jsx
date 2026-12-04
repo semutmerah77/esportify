@@ -85,7 +85,7 @@ function CommentRow({
         </button>
       </div>
       <ContentMenu
-        canDelete={isAdmin}
+        canDelete={isAdmin && !mine}
         canReport={comment.canReport}
         deleteLabel="Hapus Komentar"
         reportLabel="Laporkan Komentar"
@@ -254,7 +254,7 @@ function PostDetail() {
           after: "home",
         });
       } else {
-        const res = await deleteComment(item.id, category);
+        const res = await deleteComment(item.id, category, note);
         setComments((list) => list.filter((c) => c.id !== item.id));
         setPost((p) => ({ ...p, comments: res.count }));
         patchFeedPost(id, Number(postId), { comments: res.count });
@@ -430,7 +430,7 @@ function PostDetail() {
       <PostCard
         post={post}
         detail
-        isAdmin={isAdmin}
+        isAdmin={isAdmin && post.author?.username !== me}
         onDelete={() => setTarget({ kind: "posting", item: post })}
         onReport={() => setReportTarget({ kind: "posting", item: post })}
       />

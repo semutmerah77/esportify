@@ -17,7 +17,7 @@ const keyOf = (it) => `${it.kind}-${it.contentId}`;
 
 // Tab "Laporan" (Admin Komunitas). Dimuat saat tab dibuka; rincian pelapor
 // dimuat saat "Detail laporan" dibuka. Setelah tindakan, item dibuang dari state.
-function CommunityReports({ communityId, onCount }) {
+function CommunityReports({ communityId, myUsername, onCount }) {
   const navigate = useNavigate();
   const [items, setItems] = useState(null);
   const [page, setPage] = useState(1);
@@ -182,11 +182,16 @@ function CommunityReports({ communityId, onCount }) {
       });
       return;
     }
+    // Posting: Beranda dengan posting disematkan & disorot (?sorot).
+    // Komentar: Detail Posting dengan komentar disorot (TSK-191).
+    if (item.kind === "posting") {
+      navigate(
+        `/komunitas/${communityId}?tab=beranda&sorot=${item.content.postId}`,
+      );
+      return;
+    }
     navigate(`/komunitas/${communityId}/posting/${item.content.postId}`, {
-      state: {
-        role: "Admin",
-        highlight: item.kind === "komentar" ? item.contentId : null,
-      },
+      state: { role: "Admin", highlight: item.contentId },
     });
   };
 
@@ -240,6 +245,9 @@ function CommunityReports({ communityId, onCount }) {
             {items.map((it) => {
               const key = keyOf(it);
               const d = details[key];
+              const own =
+                it.own ||
+                (!!myUsername && it.content.author?.username === myUsername);
               return (
                 <li key={key} className="cm-rp-card">
                   <div className="cm-rp-top">
@@ -345,10 +353,17 @@ function CommunityReports({ communityId, onCount }) {
                     </div>
                   )}
 
+                  {own && (
+                    <p className="cm-rp-own">
+                      <Icon name="info" size={14} /> Laporan atas kontenmu
+                      ditindaklanjuti oleh Admin Komunitas lain.
+                    </p>
+                  )}
                   <div className="cm-rp-foot">
                     <button
                       type="button"
                       className="cm-rp-reject"
+                      disabled={own}
                       onClick={() => setAction({ type: "tolak", item: it })}
                     >
                       Tolak Laporan
@@ -356,6 +371,7 @@ function CommunityReports({ communityId, onCount }) {
                     <button
                       type="button"
                       className="cm-rp-btn out"
+                      disabled={own}
                       onClick={() =>
                         setAction({ type: "hapus-keluarkan", item: it })
                       }
@@ -365,6 +381,7 @@ function CommunityReports({ communityId, onCount }) {
                     <button
                       type="button"
                       className="cm-rp-btn solid"
+                      disabled={own}
                       onClick={() => setAction({ type: "hapus", item: it })}
                     >
                       Hapus Konten

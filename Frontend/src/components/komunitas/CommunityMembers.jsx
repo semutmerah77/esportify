@@ -6,6 +6,7 @@ import CommunitySuccessDialog from "./CommunitySuccessDialog";
 import MemberActionDialog from "./MemberActionDialog";
 import { MoreVerticalIcon, ShieldIcon, UserMinusIcon } from "./PostIcons";
 import {
+  demoteAdmin,
   getCommunityMembers,
   isAbort,
   kickMember,
@@ -42,6 +43,42 @@ function MemberRow({ person, me, canManage, onMenu }) {
         </button>
       )}
     </li>
+  );
+}
+
+// Konfirmasi "Turunkan Admin" (R13.07). Tidak ada notifikasi ke yang diturunkan.
+function DemoteDialog({ person, busy, onConfirm, onClose }) {
+  return (
+    <div
+      className="cm-ov"
+      onMouseDown={(e) => e.target === e.currentTarget && !busy && onClose()}
+    >
+      <div className="cm-dialog cm-act" role="dialog" aria-modal="true">
+        <h3>Turunkan @{person.username} jadi anggota?</h3>
+        <p>
+          @{person.username} tidak lagi menjadi Admin Komunitas dan kembali
+          menjadi anggota biasa.
+        </p>
+        <div className="cm-form-actions">
+          <button
+            type="button"
+            className="cm-btn"
+            disabled={busy}
+            onClick={onClose}
+          >
+            Batal
+          </button>
+          <button
+            type="button"
+            className="cm-btn primary"
+            disabled={busy}
+            onClick={onConfirm}
+          >
+            {busy ? "Memproses..." : "Turunkan"}
+          </button>
+        </div>
+      </div>
+    </div>
   );
 }
 
@@ -135,7 +172,17 @@ function CommunityMembers({ communityId, myUsername, onChanged }) {
     setBusy(true);
     try {
       let res;
-      if (type === "promote") {
+      if (type === "demote") {
+        // Urutan & jumlah admin berubah: muat ulang daftar (sesuai kontrak)
+        res = await demoteAdmin(communityId, person.memberId);
+        setAdminAll(res.adminCount);
+        setReload((n) => n + 1);
+        onChanged?.({
+          type,
+          person: { id: person.id },
+          adminCount: res.adminCount,
+        });
+      } else if (type === "promote") {
         res = await makeAdmin(communityId, person.memberId);
         setData((d) => ({
           ...d,
@@ -173,16 +220,22 @@ function CommunityMembers({ communityId, myUsername, onChanged }) {
       setAction(null);
       setResult({
         title:
-          type === "promote"
-            ? "Berhasil dijadikan admin"
-            : "Anggota dikeluarkan",
+          type === "demote"
+            ? "Admin diturunkan"
+            : type === "promote"
+              ? "Berhasil dijadikan admin"
+              : "Anggota dikeluarkan",
         message: res.message,
       });
     } catch (err) {
       setAction(null);
       setResult({
         title:
-          type === "promote" ? "Gagal menjadikan admin" : "Gagal mengeluarkan",
+          type === "demote"
+            ? "Gagal menurunkan admin"
+            : type === "promote"
+              ? "Gagal menjadikan admin"
+              : "Gagal mengeluarkan",
         message: err.message || "Terjadi kesalahan. Coba lagi.",
         tone: "error",
         reload: err.status === 404 || err.status === 422,
@@ -204,6 +257,7 @@ function CommunityMembers({ communityId, myUsername, onChanged }) {
 
   const canPromote =
     menu && menu.person.role !== "Admin" && adminAll < adminMax;
+  const canDemote = menu && menu.person.role === "Admin";
 
   return (
     <section className="cm-panel cm-members-panel">
@@ -341,6 +395,18 @@ function CommunityMembers({ communityId, myUsername, onChanged }) {
               <ShieldIcon /> Jadikan Admin
             </button>
           )}
+          {canDemote && (
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setAction({ type: "demote", person: menu.person });
+                setMenu(null);
+              }}
+            >
+              <ShieldIcon /> Turunkan Admin
+            </button>
+          )}
           <button
             type="button"
             role="menuitem"
@@ -355,7 +421,16 @@ function CommunityMembers({ communityId, myUsername, onChanged }) {
         </div>
       )}
 
-      {action && (
+      {action?.type === "demote" && (
+        <DemoteDialog
+          person={action.person}
+          busy={busy}
+          onConfirm={run}
+          onClose={() => setAction(null)}
+        />
+      )}
+
+      {action && action.type !== "demote" && (
         <MemberActionDialog
           type={action.type}
           person={action.person}

@@ -1,38 +1,34 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import Icon from "../../components/icon";
 import CommunityCard from "../../components/komunitas/CommunityCard";
 import PopularCarousel from "../../components/komunitas/PopularCarousel";
 import PageNumbers from "../../components/komunitas/PageNumbers";
 import {
+  COMMUNITY_SORTS,
   getCommunities,
   searchCommunities,
   isAbort,
 } from "../../services/komunitasApi";
 import "../../styles/komunitas.css";
 
-const SORTS = [
-  { key: "populer", label: "Populer" },
-  { key: "terbaru", label: "Terbaru" },
-  { key: "terlama", label: "Terlama" },
-  { key: "anggota", label: "Anggota terbanyak" },
-];
-
-const NEW_DAYS = 14;
+// R12.11: urutan dikirim ke BE (?urutan=), bawaan "populer"
+const SORTS = COMMUNITY_SORTS.map(([key, label]) => ({ key, label }));
 
 const time = (v) => {
   const t = new Date(String(v).replace(" ", "T")).getTime();
   return Number.isNaN(t) ? 0 : t;
 };
 
-// Urutan di sisi klien (kontrak belum punya parameter urut). "Populer" = urutan server.
+// Hasil pencarian (/komunitas/cari) belum punya parameter urutan di kontrak:
+// diurutkan di klien per halaman. "Populer" = urutan server.
 function sortItems(items, key) {
   const list = [...items];
   if (key === "terbaru")
     list.sort((a, b) => time(b.publishedAt) - time(a.publishedAt));
   if (key === "terlama")
     list.sort((a, b) => time(a.publishedAt) - time(b.publishedAt));
-  if (key === "anggota") list.sort((a, b) => b.members - a.members);
+  if (key === "anggota_terbanyak") list.sort((a, b) => b.members - a.members);
   return list;
 }
 
@@ -56,7 +52,7 @@ function SearchCommunities() {
     setError("");
     const run = keyword
       ? searchCommunities(keyword, page, { signal: ctrl.signal })
-      : getCommunities(page, { signal: ctrl.signal });
+      : getCommunities(page, { signal: ctrl.signal, urutan: sort });
     run
       .then((res) => {
         setData(res);
@@ -70,7 +66,7 @@ function SearchCommunities() {
         setLoading(false);
       });
     return () => ctrl.abort();
-  }, [keyword, page, reload]);
+  }, [keyword, page, sort, reload]);
 
   useEffect(() => {
     if (!sortOpen) return undefined;
@@ -93,22 +89,19 @@ function SearchCommunities() {
     [popular],
   );
 
-  const items = useMemo(() => sortItems(data?.items ?? [], sort), [data, sort]);
-
-  const badgeOf = useCallback(
-    (c) => {
-      if (popularIds.has(c.id)) return "popular";
-      const t = time(c.publishedAt);
-      if (t && Date.now() - t < NEW_DAYS * 86400000) return "new";
-      return null;
-    },
-    [popularIds],
+  // Daftar biasa sudah diurutkan BE; hasil pencarian diurutkan di klien
+  const items = useMemo(
+    () => (keyword ? sortItems(data?.items ?? [], sort) : (data?.items ?? [])),
+    [data, sort, keyword],
   );
+
+  // Badge "Baru" dihitung di CommunityCard dari field "baru" BE (R12.12)
+  const badgeOf = (c) => (popularIds.has(c.id) ? "popular" : null);
 
   const open = (c) =>
     navigate(`/komunitas/${c.id}`, { state: { communityFrom: "search" } });
 
-  const current = SORTS.find((s) => s.key === sort);
+  const current = SORTS.find((s) => s.key === sort) ?? SORTS[0];
   const showPopular = !keyword && popular && popular.length > 0;
 
   return (
@@ -159,7 +152,10 @@ function SearchCommunities() {
                     role="option"
                     aria-selected={s.key === sort}
                     onClick={() => {
-                      setSort(s.key);
+                      if (s.key !== sort) {
+                        setSort(s.key);
+                        setPage(1);
+                      }
                       setSortOpen(false);
                     }}
                   >

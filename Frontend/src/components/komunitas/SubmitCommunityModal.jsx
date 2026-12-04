@@ -1,46 +1,60 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Icon from "../icon";
+import TermsModal from "../auth/TermsModal";
 import { submitCommunity } from "../../services/komunitasApi";
 
 const NAME_MAX = 100;
 const PURPOSE_MAX = 500;
+export const PENDING_LIMIT = 3;
+export const LIMIT_MESSAGE =
+  "Kamu sudah memiliki 3 pengajuan yang menunggu peninjauan. Tunggu hasilnya sebelum mengajukan lagi.";
 
 // Form "Buat komunitas" dan "Ajukan ulang" (R11.06: ajukan ulang = pengajuan BARU).
-// Form hanya nama + tujuan, tanpa pilihan game (R11.02).
-function SubmitCommunityModal({ resubmit = null, onClose, onSubmitted }) {
+// Nama + tujuan + persetujuan S&K wajib (R11.02). Maks 3 pengajuan Menunggu (R11.08).
+function SubmitCommunityModal({
+  resubmit = null,
+  limitReached = false,
+  onClose,
+  onSubmitted,
+}) {
   const [name, setName] = useState(resubmit?.name ?? "");
   const [purpose, setPurpose] = useState(resubmit?.purpose ?? "");
   const [agree, setAgree] = useState(false);
   const [busy, setBusy] = useState(false);
   const [errors, setErrors] = useState({});
+  const [showTerms, setShowTerms] = useState(false);
+  const closeTerms = useCallback(() => setShowTerms(false), []);
 
   useEffect(() => {
-    const onKey = (e) => e.key === "Escape" && !busy && onClose();
+    const onKey = (e) => e.key === "Escape" && !busy && !showTerms && onClose();
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [busy, onClose]);
+  }, [busy, showTerms, onClose]);
 
   const ready =
     name.trim() !== "" &&
     purpose.trim() !== "" &&
+    agree &&
+    !limitReached &&
     (!resubmit || resubmit.canResubmit);
 
   const submit = async (e) => {
     e.preventDefault();
     if (!ready || busy) return;
-    if (!agree) {
-      setErrors({ agree: "Kamu wajib menyetujui Aturan Esportify." });
-      return;
-    }
     setBusy(true);
     setErrors({});
     try {
       const res = await submitCommunity({ name, purpose, agree });
       onSubmitted(res);
     } catch (err) {
-      setErrors(
-        err.errors ?? { form: err.message || "Pengajuan gagal dikirim." },
-      );
+      const fe = err.errors ?? {};
+      setErrors({
+        ...fe,
+        agree: fe.agree ?? fe.setuju_ketentuan,
+        form:
+          fe.form ??
+          (err.errors ? "" : err.message || "Pengajuan gagal dikirim."),
+      });
       setBusy(false);
     }
   };
@@ -68,6 +82,15 @@ function SubmitCommunityModal({ resubmit = null, onClose, onSubmitted }) {
             ? "Perbaiki pengajuanmu sesuai alasan dari admin, lalu ajukan lagi."
             : "Komunitas akan ditinjau admin sebelum aktif."}
         </p>
+
+        {limitReached && (
+          <div className="cm-reason">
+            <b>
+              <Icon name="info" size={14} /> Batas pengajuan tercapai
+            </b>
+            <p>{LIMIT_MESSAGE}</p>
+          </div>
+        )}
 
         {isResubmit && resubmit.reason && (
           <div className="cm-reason">
@@ -135,7 +158,14 @@ function SubmitCommunityModal({ resubmit = null, onClose, onSubmitted }) {
             }}
           />
           <span>
-            Saya menyetujui <span className="cm-link">Aturan Esportify</span>{" "}
+            Saya menyetujui{" "}
+            <button
+              type="button"
+              className="cm-link cm-link-btn"
+              onClick={() => setShowTerms(true)}
+            >
+              Syarat dan Ketentuan
+            </button>{" "}
             dan memastikan komunitas ini tidak melanggarnya.
           </span>
         </label>
@@ -157,10 +187,16 @@ function SubmitCommunityModal({ resubmit = null, onClose, onSubmitted }) {
             className="cm-btn primary"
             disabled={!ready || busy}
           >
-            {isResubmit ? "Ajukan ulang" : "Ajukan Komunitas"}
+            {busy
+              ? "Mengirim..."
+              : isResubmit
+                ? "Ajukan ulang"
+                : "Ajukan Komunitas"}
           </button>
         </div>
       </form>
+
+      {showTerms && <TermsModal onClose={closeTerms} />}
     </div>
   );
 }
