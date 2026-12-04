@@ -16,14 +16,28 @@ use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 
 /**
- * Fase 3 PB-06 — Pengelolaan oleh Admin Komunitas (US11–US14, R11.04, R13.01–R13.03, R13.06, R14.07, R16.04).
- * SD Mengubah Informasi Komunitas, SD Jadikan Admin, SD Mengeluarkan Anggota,
+ * Fase 3 PB-06 — Pengelolaan oleh Admin Komunitas (US11–US14, US57, R11.04, R13.01–R13.03, R13.06, R13.07, R14.07, R16.04).
+ * Revisi: turunkanAdmin (R13.07), admin tidak dapat menghapus konten sendiri (R13.01),
+ * notifikasi Konten dihapus hanya untuk penulis yang masih anggota (R16.04).
+ * PB-08 — hapus langsung juga menyelesaikan laporan Menunggu & memberi notifikasi pelapor (R15.09).
+ * SD Mengubah Informasi Komunitas, SD Jadikan Admin, SD Turunkan Admin, SD Mengeluarkan Anggota,
  * SD Hapus Postingan, SD Hapus Komentar (KelolaKomunitasController).
  * Semua aksi hanya untuk Admin Komunitas aktif di komunitas tersebut (isAdmin).
  */
 class KelolaKomunitasController extends Controller
 {
     private const KATEGORI_LAINNYA = 'Lainnya';
+
+    /** R13.01 */
+    public const PESAN_KONTEN_SENDIRI = 'Admin Komunitas tidak dapat menghapus konten miliknya sendiri.';
+
+    /** R16.04: penulis masih anggota aktif saat konten dihapus (Keluar / Dikeluarkan = bukan anggota). */
+    public static function penulisMasihAnggota(int $idKomunitas, int $idPenulis): bool
+    {
+        return AnggotaKomunitas::cekKeanggotaan($idKomunitas, $idPenulis)?->status_anggota
+            === AnggotaKomunitas::STATUS_AKTIF;
+    }
+
     /**
      * POST /komunitas/{id}/informasi   (multipart/form-data)
      * Class Player: ubahInformasiKomunitas(id_komunitas, deskripsi, logo_komunitas) — R11.04.
@@ -154,6 +168,66 @@ class KelolaKomunitasController extends Controller
     }
 
     /**
+     * POST /komunitas/{id}/anggota/{id_anggota}/turunkan-admin
+     * Class Player: turunkanAdmin(id_komunitas, id_anggota_komunitas) — F3-US57, R13.01, R13.07.
+     * Admin Komunitas lain (termasuk pembuat) menjadi Anggota; tidak bisa diri sendiri; tanpa notifikasi.
+     */
+    public function turunkanAdmin(Request $request, $id, $idAnggota)
+    {
+        $player = $request->user()->player;
+        if (!$player) {
+            return $this->bukanPlayer();
+        }
+
+        $hasil = DB::transaction(function () use ($id, $idAnggota, $player) {
+            $komunitas = Komunitas::aktif()->lockForUpdate()->find($id);
+            if (!$komunitas) {
+                return [404, 'Komunitas tidak ditemukan.'];
+            }
+
+            // SD: isAdmin(id_komunitas, id_player)
+            if (!AnggotaKomunitas::isAdmin($komunitas->id_komunitas, $player->id_player)) {
+                return [403, 'Hanya Admin Komunitas yang dapat menurunkan Admin Komunitas.'];
+            }
+
+            // SD: find(id_anggota_komunitas)
+            $anggota = $this->temukanAnggotaAktif($komunitas->id_komunitas, $idAnggota);
+            if (!$anggota) {
+                return [404, 'Anggota tidak ditemukan.'];
+            }
+
+            // SD: alt [Target adalah dirinya sendiri atau bukan Admin Komunitas aktif]
+            if ((int) $anggota->id_player === (int) $player->id_player) {
+                return [422, 'Kamu tidak dapat menurunkan dirimu sendiri.'];
+            }
+            if ($anggota->role_komunitas !== AnggotaKomunitas::ROLE_ADMIN) {
+                return [422, 'Anggota ini bukan Admin Komunitas.'];
+            }
+
+            // SD: turunkanAdmin() — tanpa notifikasi (R13.07)
+            $anggota->turunkanAdmin();
+
+            return $anggota;
+        });
+
+        if (is_array($hasil)) {
+            return response()->json(['success' => false, 'message' => $hasil[1]], $hasil[0]);
+        }
+
+        return response()->json([
+            'success' => true,
+            'message' => ($hasil->player?->user?->username ?? 'Anggota') . ' berhasil diturunkan menjadi Anggota.',
+            'data' => [
+                'id_anggota_komunitas' => $hasil->id_anggota_komunitas,
+                'id_player' => $hasil->id_player,
+                'role_komunitas' => $hasil->role_komunitas,
+                'jumlah_admin' => AnggotaKomunitas::jumlahAdmin($hasil->id_komunitas),
+                'maks_admin' => AnggotaKomunitas::MAKS_ADMIN,
+            ],
+        ]);
+    }
+
+    /**
      * POST /komunitas/{id}/anggota/{id_anggota}/keluarkan
      * Class Player: keluarkanAnggotaKomunitas(id_komunitas, id_anggota_komunitas) — R13.01, R13.03, R13.06, R16.04.
      * Boleh mengeluarkan admin lain & pembuat komunitas (R13.01), tetapi tidak diri sendiri (pakai Keluar Komunitas).
@@ -211,7 +285,7 @@ class KelolaKomunitasController extends Controller
         ]);
     }
 
-        /**
+    /**
      * DELETE /posting/{id}     body: { "kategori_pelanggaran": "Lainnya", "keterangan": "..." }
      * Class Player: hapusPosting(id_posting, kategori_pelanggaran, keterangan_pelanggaran) — R13.01, R14.07, R16.04.
      * Wajib memilih alasan. Data tetap tersimpan (status Dihapus) dan posting beserta komentarnya tidak ditampilkan lagi.
@@ -234,6 +308,10 @@ class KelolaKomunitasController extends Controller
         if (!AnggotaKomunitas::isAdmin($posting->id_komunitas, $player->id_player)) {
             return $this->bukanAdmin('Hanya Admin Komunitas yang dapat menghapus konten.');
         }
+        // SD: alt [Posting milik Admin Komunitas sendiri] — R13.01
+        if ((int) $posting->id_player === (int) $player->id_player) {
+            return $this->bukanAdmin(self::PESAN_KONTEN_SENDIRI);
+        }
         if ($posting->status_posting === PostingKomunitas::STATUS_DIHAPUS) {
             return response()->json(['success' => false, 'message' => 'Konten ini sudah dihapus.'], 422);
         }
@@ -245,13 +323,12 @@ class KelolaKomunitasController extends Controller
         $kategori = $request->input('kategori_pelanggaran');
         $keterangan = $this->keteranganPelanggaran($request);
 
-        DB::transaction(function () use ($posting, $player, $kategori, $keterangan) {
+        DB::transaction(function () use ($posting, $kategori, $keterangan) {
             // SD: hapusOlehAdmin(kategori_pelanggaran, keterangan_pelanggaran)
             $posting->hapusOlehAdmin($kategori, $keterangan);
 
-            // SD: buatNotifikasiKontenDihapus(posting, kategori_pelanggaran, keterangan_pelanggaran)
-            // — tidak dikirim jika admin menghapus kontennya sendiri
-            if ($posting->id_player !== $player->id_player) {
+            // SD: cekKeanggotaan(id_komunitas, id_penulis) → opt [penulis masih anggota] buatNotifikasiKontenDihapus — R16.04
+            if (self::penulisMasihAnggota($posting->id_komunitas, $posting->id_player)) {
                 Notification::buatNotifikasiKontenDihapus($posting, $kategori, $keterangan);
             }
 
@@ -299,6 +376,10 @@ class KelolaKomunitasController extends Controller
         if (!AnggotaKomunitas::isAdmin($komentar->posting->id_komunitas, $player->id_player)) {
             return $this->bukanAdmin('Hanya Admin Komunitas yang dapat menghapus konten.');
         }
+        // SD: alt [Komentar milik Admin Komunitas sendiri] — R13.01
+        if ((int) $komentar->id_player === (int) $player->id_player) {
+            return $this->bukanAdmin(self::PESAN_KONTEN_SENDIRI);
+        }
         if ($komentar->status_komentar === KomentarPosting::STATUS_DIHAPUS) {
             return response()->json(['success' => false, 'message' => 'Konten ini sudah dihapus.'], 422);
         }
@@ -310,12 +391,12 @@ class KelolaKomunitasController extends Controller
         $kategori = $request->input('kategori_pelanggaran');
         $keterangan = $this->keteranganPelanggaran($request);
 
-        DB::transaction(function () use ($komentar, $player, $kategori, $keterangan) {
+        DB::transaction(function () use ($komentar, $kategori, $keterangan) {
             // SD: hapusOlehAdmin(kategori_pelanggaran, keterangan_pelanggaran)
             $komentar->hapusOlehAdmin($kategori, $keterangan);
 
-            // SD: buatNotifikasiKontenDihapus(komentar, kategori_pelanggaran, keterangan_pelanggaran)
-            if ($komentar->id_player !== $player->id_player) {
+            // SD: cekKeanggotaan(id_komunitas, id_penulis) → opt [penulis masih anggota] buatNotifikasiKontenDihapus — R16.04
+            if (self::penulisMasihAnggota($komentar->posting->id_komunitas, $komentar->id_player)) {
                 Notification::buatNotifikasiKontenDihapus($komentar, $kategori, $keterangan);
             }
 

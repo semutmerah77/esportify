@@ -7,11 +7,12 @@ use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Fase 3 — Posting Komunitas (R12.04, R14.01–R14.04, R14.07, R16.04).
  * PB-05: getBerandaKomunitas. PB-06: hapusOlehAdmin(kategori_pelanggaran, keterangan_pelanggaran).
- * PB-08: relasi laporan (R15.06). F3-US56: hitungPostingBaru (R12.10).
+ * PB-08: relasi laporan (R15.06), sorot di beranda. F3-US56: hitungPostingBaru sejak terakhir_dilihat (R12.10).
  */
 class PostingKomunitas extends Model
 {
@@ -28,9 +29,6 @@ class PostingKomunitas extends Model
 
     /** R14.01: beranda dimuat 10 posting per halaman. */
     public const PER_HALAMAN = 10;
-
-    /** R12.10: posting "baru" = dibuat dalam 24 jam terakhir. */
-    public const JAM_POSTING_BARU = 24;
 
     /** Alasan penghapusan oleh Admin Komunitas (sama dengan kategori laporan konten, R16.04). */
     public const KATEGORI_PELANGGARAN = [
@@ -85,18 +83,21 @@ class PostingKomunitas extends Model
     }
 
     /**
-     * SD Posting Komunitas: getBerandaKomunitas(id_komunitas, id_player) — R14.01.
+     * SD Posting Komunitas: getBerandaKomunitas(id_komunitas, id_player, sorot) — R14.01.
      * Hanya posting Aktif (R14.07: posting yang dihapus tidak ditampilkan). Terbaru di atas, 10 per halaman.
      * Penulis & jumlah komentar aktif diambil sekaligus (tanpa N+1).
      * dilaporkan_saya: posting yang pernah dilaporkan Player ini disembunyikan darinya (R15.06, PB-08).
+     * sorot (PB-08 Lihat Konten): posting itu ditaruh paling atas di halaman 1 dan tidak muncul lagi
+     * di urutan normal. Controller hanya meneruskan sorot untuk Admin Komunitas.
      */
-    public static function getBerandaKomunitas(int $idKomunitas, int $idPlayer): LengthAwarePaginator
+    public static function getBerandaKomunitas(int $idKomunitas, int $idPlayer, ?int $sorot = null): LengthAwarePaginator
     {
         return static::with('player.user:id_user,username')
             ->withCount('komentarAktif as jumlah_komentar')
             ->withExists(['laporan as dilaporkan_saya' => fn ($q) => $q->where('id_pelapor', $idPlayer)])
             ->where('id_komunitas', $idKomunitas)
             ->where('status_posting', self::STATUS_AKTIF)
+            ->when($sorot, fn ($q) => $q->orderByRaw('CASE WHEN id_posting = ? THEN 0 ELSE 1 END', [$sorot]))
             ->orderByDesc('created_at')
             ->orderByDesc('id_posting')
             ->paginate(self::PER_HALAMAN);
@@ -104,8 +105,9 @@ class PostingKomunitas extends Model
 
     /**
      * SD Komunitas Saya: hitungPostingBaru(daftar_id_komunitas, id_player) — F3-US56, R12.10.
-     * Jumlah posting Aktif dalam 24 jam terakhir per komunitas, tanpa posting milik sendiri
-     * dan tanpa posting yang pernah dilaporkan Player ini. 1 query (GROUP BY id_komunitas).
+     * Jumlah posting Aktif yang dibuat setelah anggota terakhir membuka beranda (terakhir_dilihat;
+     * jika NULL sejak tanggal_bergabung), tanpa posting milik sendiri dan tanpa posting yang pernah
+     * dilaporkan Player ini. 1 query (GROUP BY id_komunitas).
      * Hasil: [id_komunitas => jumlah]; komunitas tanpa posting baru tidak ada di array (berarti 0).
      */
     public static function hitungPostingBaru(array $daftarIdKomunitas, int $idPlayer): array
@@ -114,13 +116,19 @@ class PostingKomunitas extends Model
             return [];
         }
 
-        return static::whereIn('id_komunitas', $daftarIdKomunitas)
-            ->where('status_posting', self::STATUS_AKTIF)
-            ->where('created_at', '>=', now()->subHours(self::JAM_POSTING_BARU))
-            ->where('id_player', '!=', $idPlayer)
+        return static::query()
+            ->join('anggota_komunitas as ak', function ($j) use ($idPlayer) {
+                $j->on('ak.id_komunitas', '=', 'posting_komunitas.id_komunitas')
+                    ->where('ak.id_player', $idPlayer)
+                    ->where('ak.status_anggota', AnggotaKomunitas::STATUS_AKTIF);
+            })
+            ->whereIn('posting_komunitas.id_komunitas', $daftarIdKomunitas)
+            ->where('posting_komunitas.status_posting', self::STATUS_AKTIF)
+            ->whereColumn('posting_komunitas.created_at', '>', DB::raw('COALESCE(ak.terakhir_dilihat, ak.tanggal_bergabung)'))
+            ->where('posting_komunitas.id_player', '!=', $idPlayer)
             ->whereDoesntHave('laporan', fn ($q) => $q->where('id_pelapor', $idPlayer))
-            ->groupBy('id_komunitas')
-            ->selectRaw('id_komunitas, COUNT(*) as jumlah')
+            ->groupBy('posting_komunitas.id_komunitas')
+            ->selectRaw('posting_komunitas.id_komunitas, COUNT(*) as jumlah')
             ->pluck('jumlah', 'id_komunitas')
             ->map(fn ($n) => (int) $n)
             ->all();

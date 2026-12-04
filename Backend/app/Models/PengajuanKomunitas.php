@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 
 /**
- * Fase 3 PB-01 & PB-02 — Pengajuan Komunitas (R11.01–R11.07).
+ * Fase 3 PB-01 & PB-02 — Pengajuan Komunitas (R11.01–R11.08).
  */
 class PengajuanKomunitas extends Model
 {
@@ -19,6 +19,9 @@ class PengajuanKomunitas extends Model
     public const STATUS_MENUNGGU = 'Menunggu';
     public const STATUS_DISETUJUI = 'Disetujui';
     public const STATUS_DITOLAK = 'Ditolak';
+
+    /** R11.08: maksimal pengajuan berstatus Menunggu per Player. */
+    public const MAKS_MENUNGGU = 3;
 
     protected $fillable = [
         'id_player',
@@ -54,6 +57,23 @@ class PengajuanKomunitas extends Model
     public function scopeMenunggu(Builder $query): Builder
     {
         return $query->where('status_pengajuan_komunitas', self::STATUS_MENUNGGU);
+    }
+
+    /** Jumlah pengajuan berstatus Menunggu milik Player (R11.08). */
+    public static function jumlahMenunggu(int $idPlayer): int
+    {
+        return static::where('id_player', $idPlayer)
+            ->where('status_pengajuan_komunitas', self::STATUS_MENUNGGU)
+            ->count();
+    }
+
+    /**
+     * SD Pengajuan Komunitas: batasPengajuanTercapai(id_player) — R11.08.
+     * true jika Player sudah memiliki 3 pengajuan berstatus Menunggu.
+     */
+    public static function batasPengajuanTercapai(int $idPlayer): bool
+    {
+        return static::jumlahMenunggu($idPlayer) >= self::MAKS_MENUNGGU;
     }
 
     /**
