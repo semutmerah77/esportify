@@ -46,6 +46,7 @@ export function mapCommunity(c) {
     joinedAt: c.tanggal_bergabung ?? "",
     postsLast7Days: Number(c.jumlah_posting_7_hari ?? 0),
     newPosts: Number(c.jumlah_posting_baru ?? 0), // badge "N baru" di Komunitas diikuti
+    isNew: c.baru === true, // R12.12: dipublikasikan <= 8 jam (dari BE)
   };
 }
 
@@ -119,8 +120,20 @@ const mapPage = (res, page) => {
   };
 };
 
-export async function getCommunities(page = 1, { signal } = {}) {
-  const res = await apiRequest(`/komunitas?page=${page}`, { signal });
+// R12.11: urutan = populer (bawaan) | terbaru | terlama | anggota_terbanyak
+export const COMMUNITY_SORTS = [
+  ["populer", "Populer"],
+  ["terbaru", "Terbaru"],
+  ["terlama", "Terlama"],
+  ["anggota_terbanyak", "Anggota terbanyak"],
+];
+
+export async function getCommunities(
+  page = 1,
+  { signal, urutan = "populer" } = {},
+) {
+  const query = new URLSearchParams({ urutan, page: String(page) });
+  const res = await apiRequest(`/komunitas?${query}`, { signal });
   const d = res?.data ?? {};
   return {
     popular: Array.isArray(d.komunitas_populer)
@@ -323,16 +336,24 @@ export function mapComment(c) {
   };
 }
 
-// GET /komunitas/{id}/beranda?page= (10 posting per halaman, terbaru di atas)
-export async function getCommunityHome(id, { page = 1, signal } = {}) {
+// GET /komunitas/{id}/beranda?page=&sorot= (10 posting per halaman, terbaru di atas).
+// sorot (khusus Admin Komunitas): posting itu ditaruh paling atas di page 1.
+// Saat "Muat lebih banyak", sorot yang sama tetap dikirim agar tidak dobel.
+export async function getCommunityHome(
+  id,
+  { page = 1, sorot = null, signal } = {},
+) {
+  const query = new URLSearchParams({ page: String(page) });
+  if (sorot) query.set("sorot", String(sorot));
   const res = await apiRequest(
-    `/komunitas/${encodeURIComponent(id)}/beranda?page=${page}`,
+    `/komunitas/${encodeURIComponent(id)}/beranda?${query}`,
     { signal },
   );
   const d = res?.data ?? {};
   return {
     posts: (d.posting ?? []).map(mapPost).filter((p) => !p.deleted),
     role: d.keanggotaan?.role_komunitas ?? null,
+    highlightId: d.id_posting_disorot ?? null,
     ...mapPage(res, page),
   };
 }
@@ -428,6 +449,20 @@ export async function makeAdmin(id, memberId) {
   };
 }
 
+// POST /komunitas/{id}/anggota/{id_anggota_komunitas}/turunkan-admin (R13.07)
+export async function demoteAdmin(id, memberId) {
+  const res = await apiRequest(
+    `/komunitas/${encodeURIComponent(id)}/anggota/${encodeURIComponent(memberId)}/turunkan-admin`,
+    { method: "POST" },
+  );
+  const d = res?.data ?? {};
+  return {
+    message: res?.message || "",
+    adminCount: Number(d.jumlah_admin ?? 0),
+    adminMax: Number(d.maks_admin ?? 5),
+  };
+}
+
 // POST /komunitas/{id}/anggota/{id_anggota_komunitas}/keluarkan
 export async function kickMember(id, memberId) {
   const res = await apiRequest(
@@ -513,6 +548,7 @@ const mapReportGroup = (g) => {
     count: Number(g.jumlah_pelapor ?? 0),
     topCategory: g.kategori_terbanyak ?? "",
     topCount: Number(g.jumlah_kategori_terbanyak ?? 0),
+    own: g.milik_sendiri === true,
     firstAt: g.laporan_pertama ?? "",
     lastAt: g.laporan_terakhir ?? "",
     content: {
@@ -583,5 +619,17 @@ export async function resolveReport(kind, contentId, action) {
     message: res?.message || "",
     kickedAuthor: res?.data?.penulis_dikeluarkan === true,
     category: res?.data?.kategori_pelanggaran ?? "",
+  };
+}
+
+// GET /pengajuan-komunitas/form — dipanggil sebelum form pengajuan dibuka (R11.08)
+export async function checkSubmitForm({ signal } = {}) {
+  const res = await apiRequest("/pengajuan-komunitas/form", { signal });
+  const d = res?.data ?? {};
+  return {
+    canSubmit: d.bisa_mengajukan !== false,
+    message: res?.message || "",
+    pending: Number(d.jumlah_menunggu ?? 0),
+    max: Number(d.maks_menunggu ?? 3),
   };
 }

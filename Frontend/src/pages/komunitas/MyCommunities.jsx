@@ -6,6 +6,7 @@ import PageNumbers from "../../components/komunitas/PageNumbers";
 import SubmitCommunityModal from "../../components/komunitas/SubmitCommunityModal";
 import CommunitySuccessDialog from "../../components/komunitas/CommunitySuccessDialog";
 import {
+  checkSubmitForm,
   getMyCommunities,
   getMySubmissions,
   isAbort,
@@ -33,6 +34,35 @@ function MyCommunities() {
   const [formOpen, setFormOpen] = useState(false);
   const [resubmit, setResubmit] = useState(null);
   const [success, setSuccess] = useState(null);
+  const [notice, setNotice] = useState(null); // pesan batas pengajuan / error cek form
+  const [checking, setChecking] = useState(false);
+
+  // R11.08: cek ke BE sebelum form dibuka (buat baru maupun ajukan ulang)
+  const openForm = async (resubmitData = null) => {
+    if (checking) return;
+    setChecking(true);
+    try {
+      const res = await checkSubmitForm();
+      if (!res.canSubmit) {
+        setNotice({
+          title: "Batas pengajuan tercapai",
+          message:
+            res.message ||
+            "Kamu sudah memiliki 3 pengajuan komunitas yang menunggu verifikasi.",
+        });
+        return;
+      }
+      if (resubmitData) setResubmit(resubmitData);
+      else setFormOpen(true);
+    } catch (err) {
+      setNotice({
+        title: "Gagal membuka form",
+        message: err.message || "Coba lagi beberapa saat.",
+      });
+    } finally {
+      setChecking(false);
+    }
+  };
 
   const load = useCallback(async (signal) => {
     setError("");
@@ -161,7 +191,8 @@ function MyCommunities() {
             <button
               type="button"
               className="cm-btn outline"
-              onClick={() => setFormOpen(true)}
+              disabled={checking}
+              onClick={() => openForm()}
             >
               <Icon name="plus" size={16} /> Buat komunitas
             </button>
@@ -260,8 +291,9 @@ function MyCommunities() {
                     <button
                       type="button"
                       className="cm-btn"
+                      disabled={checking}
                       onClick={() =>
-                        setResubmit({
+                        openForm({
                           name: s.name,
                           purpose: s.purpose,
                           reason: s.reason,
@@ -290,6 +322,15 @@ function MyCommunities() {
           resubmit={resubmit}
           onClose={closeForm}
           onSubmitted={onSubmitted}
+        />
+      )}
+
+      {notice && (
+        <CommunitySuccessDialog
+          title={notice.title}
+          message={notice.message}
+          tone="error"
+          onClose={() => setNotice(null)}
         />
       )}
 
