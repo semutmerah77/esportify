@@ -21,11 +21,16 @@ use Illuminate\Validation\Rule;
  * Melapor: anggota aktif, bukan konten sendiri, bukan Admin Komunitas, satu kali per konten.
  * Meninjau: hanya Admin Komunitas di komunitas tersebut (isAdmin). Laporan atas konten milik admin
  * yang sedang login tetap ditampilkan (milik_sendiri) tetapi tindakannya ditolak (R15.09).
+ * Revisi: kategori terbanyak Lainnya → Admin Komunitas wajib mengisi keterangan pelanggaran sendiri
+ * saat Hapus Konten / Hapus Konten dan Keluarkan Penulis (keterangan pelapor tidak dipakai).
  */
 class LaporanKontenController extends Controller
 {
     /** R15.09 */
     private const PESAN_KONTEN_SENDIRI = 'Laporan atas kontenmu ditindaklanjuti oleh Admin Komunitas lain.';
+
+    /** R16.04 (revisi) */
+    private const PESAN_KETERANGAN_WAJIB = 'Keterangan wajib diisi karena kategori pelanggaran terbanyak adalah Lainnya.';
 
     /**
      * POST /posting/{id}/laporkan     body: { kategori_laporan, keterangan? }
@@ -92,13 +97,16 @@ class LaporanKontenController extends Controller
                 $konten = $l->jenis_konten === LaporanKonten::JENIS_POSTING
                     ? $daftarPosting->get($l->id_konten)
                     : $daftarKomentar->get($l->id_konten);
+                $kategori = $kategoriTerbanyak[$l->jenis_konten . ':' . $l->id_konten]['kategori'] ?? null;
 
                 return [
                     'jenis_konten' => $l->jenis_konten,
                     'id_konten' => (int) $l->id_konten,
                     'jumlah_pelapor' => (int) $l->jumlah_pelapor,
-                    'kategori_terbanyak' => $kategoriTerbanyak[$l->jenis_konten . ':' . $l->id_konten]['kategori'] ?? null,
+                    'kategori_terbanyak' => $kategori,
                     'jumlah_kategori_terbanyak' => $kategoriTerbanyak[$l->jenis_konten . ':' . $l->id_konten]['jumlah'] ?? 0,
+                    // Revisi R16.04: kategori terbanyak Lainnya → admin wajib isi keterangan saat menghapus
+                    'wajib_keterangan' => $kategori === LaporanKonten::KATEGORI_LAINNYA,
                     'laporan_pertama' => $l->laporan_pertama ? (string) $l->laporan_pertama : null,
                     'laporan_terakhir' => $l->laporan_terakhir ? (string) $l->laporan_terakhir : null,
                     'konten' => $konten ? $this->ringkasKonten($l->jenis_konten, $konten) : null,
@@ -163,6 +171,8 @@ class LaporanKontenController extends Controller
             ? ['player.user:id_user,username']
             : ['player.user:id_user,username', 'posting.player.user:id_user,username']);
 
+        $kategoriTerbanyak = $ringkasanKategori->first()?->kategori_laporan;
+
         return response()->json([
             'success' => true,
             'message' => 'Detail laporan berhasil diambil.',
@@ -177,8 +187,11 @@ class LaporanKontenController extends Controller
                     ? self::PESAN_KONTEN_SENDIRI
                     : null,
                 'jumlah_pelapor' => $detailLaporan->total(),
-                'kategori_terbanyak' => $ringkasanKategori->first()?->kategori_laporan,
+                'kategori_terbanyak' => $kategoriTerbanyak,
                 'jumlah_kategori_terbanyak' => (int) ($ringkasanKategori->first()?->jumlah ?? 0),
+                // Revisi R16.04: tampilkan input keterangan wajib di popup Hapus / Hapus dan Keluarkan
+                'wajib_keterangan' => $kategoriTerbanyak === LaporanKonten::KATEGORI_LAINNYA,
+                'maks_keterangan' => LaporanKonten::MAKS_KETERANGAN,
                 'ringkasan_kategori' => $ringkasanKategori->map(fn ($k) => [
                     'kategori_laporan' => $k->kategori_laporan,
                     'jumlah' => (int) $k->jumlah,
@@ -205,9 +218,10 @@ class LaporanKontenController extends Controller
     }
 
     /**
-     * POST /laporan-konten/{jenis_konten}/{id_konten}/hapus
-     * Class Player: hapusKontenTerlapor(jenis_konten, id_konten) — R15.09, R16.04.
+     * POST /laporan-konten/{jenis_konten}/{id_konten}/hapus     body: { keterangan? }
+     * Class Player: hapusKontenTerlapor(jenis_konten, id_konten, keterangan_pelanggaran) — R15.09, R16.04.
      * Kategori pelanggaran = kategori laporan terbanyak (getKategoriTerbanyak).
+     * Kategori Lainnya → keterangan wajib diisi Admin Komunitas.
      */
     public function hapusKontenTerlapor(Request $request, $jenisKonten, $idKonten)
     {
@@ -215,8 +229,8 @@ class LaporanKontenController extends Controller
     }
 
     /**
-     * POST /laporan-konten/{jenis_konten}/{id_konten}/hapus-keluarkan
-     * Class Player: hapusKontenDanKeluarkanPenulis(jenis_konten, id_konten) — R13.01, R15.09, R16.04.
+     * POST /laporan-konten/{jenis_konten}/{id_konten}/hapus-keluarkan     body: { keterangan? }
+     * Class Player: hapusKontenDanKeluarkanPenulis(jenis_konten, id_konten, keterangan_pelanggaran) — R13.01, R15.09, R16.04.
      * Penulis tidak dikeluarkan jika sudah tidak aktif. Laporan atas konten milik admin sendiri ditolak (R15.09).
      */
     public function hapusKontenDanKeluarkanPenulis(Request $request, $jenisKonten, $idKonten)
@@ -261,7 +275,7 @@ class LaporanKontenController extends Controller
         });
 
         if (isset($hasil[0])) {
-            return response()->json(['success' => false, 'message' => $hasil[1]], $hasil[0]);
+            return $this->gagalTindakan($hasil);
         }
 
         return response()->json([
@@ -380,7 +394,9 @@ class LaporanKontenController extends Controller
             return $this->bukanPlayer();
         }
 
-        $hasil = DB::transaction(function () use ($jenisKonten, $idKonten, $player, $keluarkanPenulis) {
+        $keterangan = trim((string) $request->input('keterangan', ''));
+
+        $hasil = DB::transaction(function () use ($jenisKonten, $idKonten, $player, $keluarkanPenulis, $keterangan) {
             $konten = $this->temukanKonten($jenisKonten, $idKonten, true);
             if (!$konten) {
                 return [404, 'Konten tidak ditemukan.'];
@@ -401,6 +417,18 @@ class LaporanKontenController extends Controller
                 return [422, 'Laporan untuk konten ini sudah ditinjau.'];
             }
 
+            // Revisi R16.04: kategori Lainnya → keterangan pelanggaran diisi Admin Komunitas (wajib, maks 500)
+            $keteranganPelanggaran = null;
+            if ($kategori === LaporanKonten::KATEGORI_LAINNYA) {
+                if ($keterangan === '') {
+                    return [422, self::PESAN_KETERANGAN_WAJIB, 'keterangan'];
+                }
+                if (mb_strlen($keterangan) > LaporanKonten::MAKS_KETERANGAN) {
+                    return [422, 'Keterangan maksimal 500 karakter.', 'keterangan'];
+                }
+                $keteranganPelanggaran = $keterangan;
+            }
+
             // SD: cekKeanggotaan(id_komunitas, id_penulis) — dicek SEBELUM konten dihapus (R16.04)
             $anggotaPenulis = AnggotaKomunitas::where('id_komunitas', $idKomunitas)
                 ->where('id_player', $konten->id_player)
@@ -409,8 +437,8 @@ class LaporanKontenController extends Controller
                 ->first();
             $penulisMasihAnggota = (bool) $anggotaPenulis;
 
-            // SD: hapusOlehAdmin(kategori_pelanggaran, null) — lewat tinjauan laporan keterangan selalu NULL
-            $konten->hapusOlehAdmin($kategori, null);
+            // SD: hapusOlehAdmin(kategori_pelanggaran, keterangan_pelanggaran)
+            $konten->hapusOlehAdmin($kategori, $keteranganPelanggaran);
 
             // SD: opt [penulis masih anggota aktif] keluarkan()
             $dikeluarkan = false;
@@ -425,9 +453,9 @@ class LaporanKontenController extends Controller
             // SD: tindakLanjuti(jenis_konten, id_konten) → daftarPelapor
             $daftarPelapor = LaporanKonten::tindakLanjuti($jenisKonten, $konten->getKey());
 
-            // SD: opt [penulis masih menjadi anggota saat konten dihapus] buatNotifikasiKontenDihapus(konten, kategori, null)
+            // SD: opt [penulis masih menjadi anggota saat konten dihapus] buatNotifikasiKontenDihapus(konten, kategori, keterangan)
             if ($penulisMasihAnggota) {
-                Notification::buatNotifikasiKontenDihapus($konten, $kategori, null);
+                Notification::buatNotifikasiKontenDihapus($konten, $kategori, $keteranganPelanggaran);
             }
             // SD: opt [penulis berhasil dikeluarkan] buatNotifikasiDikeluarkan(anggota)
             if ($dikeluarkan) {
@@ -439,6 +467,7 @@ class LaporanKontenController extends Controller
             return [
                 'konten' => $konten,
                 'kategori' => $kategori,
+                'keterangan' => $keteranganPelanggaran,
                 'jumlah' => $daftarPelapor->count(),
                 'dikeluarkan' => $dikeluarkan,
                 'alasan' => $alasanTidakDikeluarkan,
@@ -446,7 +475,7 @@ class LaporanKontenController extends Controller
         });
 
         if (isset($hasil[0])) {
-            return response()->json(['success' => false, 'message' => $hasil[1]], $hasil[0]);
+            return $this->gagalTindakan($hasil);
         }
 
         $label = $jenisKonten === LaporanKonten::JENIS_POSTING ? 'Posting' : 'Komentar';
@@ -461,6 +490,7 @@ class LaporanKontenController extends Controller
             'jenis_konten' => $jenisKonten,
             'id_konten' => $hasil['konten']->getKey(),
             'kategori_pelanggaran' => $hasil['kategori'],
+            'keterangan_pelanggaran' => $hasil['keterangan'],
             'jumlah_laporan_ditindaklanjuti' => $hasil['jumlah'],
         ];
         if ($keluarkanPenulis) {
@@ -570,6 +600,17 @@ class LaporanKontenController extends Controller
                 ] : null,
                 'created_at' => $konten->created_at?->toDateTimeString(),
             ];
+    }
+
+    /** [status, pesan, field?] dari transaksi tindakan → respons gagal (errors untuk field yang salah). */
+    private function gagalTindakan(array $hasil)
+    {
+        $respons = ['success' => false, 'message' => $hasil[1]];
+        if (isset($hasil[2])) {
+            $respons['errors'] = [$hasil[2] => [$hasil[1]]];
+        }
+
+        return response()->json($respons, $hasil[0]);
     }
 
     private function bukanPlayer()
