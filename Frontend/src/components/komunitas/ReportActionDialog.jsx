@@ -1,22 +1,30 @@
+import { useState } from "react";
 import Icon from "../icon";
 
 // Konfirmasi tindakan Admin Komunitas atas laporan:
 // type = "hapus" | "hapus-keluarkan" | "tolak".
 // Kategori pelanggaran otomatis = kategori terbanyak dilaporkan (admin tidak memilih).
+// Bila kategori terbanyak "Lainnya" (wajib_keterangan), admin wajib menulis keterangan.
 function ReportActionDialog({
   type,
   item,
   topCount,
+  needNote = false,
+  maxNote = 500,
+  error = "",
   busy,
   onConfirm,
   onClose,
 }) {
+  const [note, setNote] = useState("");
   const word = item.kind === "posting" ? "Posting" : "Komentar";
   const author = item.content?.author?.username;
   const close = (e) => e.target === e.currentTarget && !busy && onClose();
 
   const reject = type === "tolak";
   const both = type === "hapus-keluarkan";
+  const askNote = !reject && needNote;
+  const canSend = !busy && (!askNote || note.trim() !== "");
 
   const title = reject
     ? "Tolak laporan ini?"
@@ -55,6 +63,27 @@ function ReportActionDialog({
           </div>
         )}
 
+        {askNote && (
+          <>
+            <span className="cm-del-label cm-act-label">
+              Keterangan pelanggaran *
+            </span>
+            <textarea
+              className="cm-report-note"
+              value={note}
+              maxLength={maxNote}
+              placeholder="Jelaskan pelanggaran yang dilakukan penulis..."
+              onChange={(e) => setNote(e.target.value)}
+              aria-invalid={Boolean(error)}
+            />
+            <small className="cm-report-count">
+              {note.length}/{maxNote}
+            </small>
+          </>
+        )}
+
+        {error && <p className="cm-err block">{error}</p>}
+
         <div className="cm-form-actions">
           <button
             type="button"
@@ -67,8 +96,8 @@ function ReportActionDialog({
           <button
             type="button"
             className={`cm-btn ${reject ? "primary" : "cm-del-btn"}`}
-            disabled={busy}
-            onClick={onConfirm}
+            disabled={!canSend}
+            onClick={() => onConfirm(askNote ? note.trim() : "")}
           >
             {busy ? "Memproses..." : confirmLabel}
           </button>

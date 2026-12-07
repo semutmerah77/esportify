@@ -28,6 +28,7 @@ function CommunityReports({ communityId, myUsername, onCount }) {
   const [reload, setReload] = useState(0);
   const [action, setAction] = useState(null); // {type, item}
   const [busy, setBusy] = useState(false);
+  const [actionError, setActionError] = useState(""); // error keterangan di dalam dialog
   const [result, setResult] = useState(null);
   const [details, setDetails] = useState({}); // key -> {open, loading, data, error, more}
 
@@ -137,12 +138,18 @@ function CommunityReports({ communityId, myUsername, onCount }) {
     });
   };
 
-  const confirm = async () => {
+  // wajib_keterangan dari daftar, atau dari detail kalau sudah dibuka (lebih baru)
+  const needNoteOf = (item) =>
+    details[keyOf(item)]?.data?.needNote ?? item.needNote ?? false;
+  const maxNoteOf = (item) => details[keyOf(item)]?.data?.maxNote ?? 500;
+
+  const confirm = async (note = "") => {
     if (busy || !action) return;
     const { type, item } = action;
     setBusy(true);
+    setActionError("");
     try {
-      const res = await resolveReport(item.kind, item.contentId, type);
+      const res = await resolveReport(item.kind, item.contentId, type, note);
       removeItem(item);
       setAction(null);
       setResult(
@@ -161,6 +168,26 @@ function CommunityReports({ communityId, myUsername, onCount }) {
             },
       );
     } catch (err) {
+      const raw = err.fields?.keterangan;
+      const noteMsg = Array.isArray(raw) ? raw[0] : raw;
+      if (err.status === 422 && noteMsg) {
+        // Kolom keterangan sudah tampil: tampilkan error di dialog (mis. maks 500)
+        if (needNoteOf(item)) {
+          setActionError(noteMsg);
+          return;
+        }
+        // Kategori terbanyak berubah jadi "Lainnya" (ada laporan baru): muat ulang
+        setAction(null);
+        setDetails({});
+        setReload((n) => n + 1);
+        setResult({
+          title: "Laporan diperbarui",
+          message:
+            "Ada laporan baru sehingga kategori terbanyak menjadi Lainnya. Data laporan sudah dimuat ulang, isi keterangan pelanggaran lalu coba lagi.",
+          tone: "info",
+        });
+        return;
+      }
       setAction(null);
       if (err.status === 404 || err.status === 422) removeItem(item);
       setResult({
@@ -412,9 +439,15 @@ function CommunityReports({ communityId, myUsername, onCount }) {
           type={action.type}
           item={action.item}
           topCount={topCountOf(action.item)}
+          needNote={needNoteOf(action.item)}
+          maxNote={maxNoteOf(action.item)}
+          error={actionError}
           busy={busy}
           onConfirm={confirm}
-          onClose={() => setAction(null)}
+          onClose={() => {
+            setAction(null);
+            setActionError("");
+          }}
         />
       )}
 
