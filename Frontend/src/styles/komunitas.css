@@ -2892,6 +2892,17 @@ a.cm-mention:hover {
   color: #d3dae8;
 }
 
+/* Keterangan pelanggaran di dialog tindakan laporan */
+.cm-act .cm-act-label {
+  display: block;
+  margin: 16px 0 0;
+  font-size: 13px;
+  color: #c3ccdf;
+}
+.cm-act .cm-report-note[aria-invalid="true"] {
+  border-color: #f87171;
+}
+
 @media (max-width: 640px) {
   .cm-composer {
     flex-wrap: wrap;

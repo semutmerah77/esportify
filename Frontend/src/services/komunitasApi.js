@@ -549,6 +549,8 @@ const mapReportGroup = (g) => {
     topCategory: g.kategori_terbanyak ?? "",
     topCount: Number(g.jumlah_kategori_terbanyak ?? 0),
     own: g.milik_sendiri === true,
+    // Kategori terbanyak "Lainnya" → admin wajib isi keterangan saat hapus
+    needNote: g.wajib_keterangan === true,
     firstAt: g.laporan_pertama ?? "",
     lastAt: g.laporan_terakhir ?? "",
     content: {
@@ -594,6 +596,8 @@ export async function getReportDetail(
     count: Number(d.jumlah_pelapor ?? 0),
     topCategory: d.kategori_terbanyak ?? "",
     topCount: Number(d.jumlah_kategori_terbanyak ?? 0),
+    needNote: d.wajib_keterangan === true,
+    maxNote: Number(d.maks_keterangan ?? 500),
     summary: (d.ringkasan_kategori ?? []).map((s) => ({
       category: s.kategori_laporan,
       count: Number(s.jumlah ?? 0),
@@ -609,16 +613,19 @@ export async function getReportDetail(
   };
 }
 
-// action: "hapus" | "hapus-keluarkan" | "tolak" (tanpa body; semua laporan konten ikut selesai)
-export async function resolveReport(kind, contentId, action) {
+// action: "hapus" | "hapus-keluarkan" | "tolak". Semua laporan konten ikut selesai.
+// note: keterangan pelanggaran, hanya dikirim bila wajib_keterangan (kategori Lainnya).
+export async function resolveReport(kind, contentId, action, note = "") {
+  const text = action === "tolak" ? "" : String(note).trim();
   const res = await apiRequest(
     `/laporan-konten/${kind}/${encodeURIComponent(contentId)}/${action}`,
-    { method: "POST" },
+    text ? { method: "POST", body: { keterangan: text } } : { method: "POST" },
   );
   return {
     message: res?.message || "",
     kickedAuthor: res?.data?.penulis_dikeluarkan === true,
     category: res?.data?.kategori_pelanggaran ?? "",
+    note: res?.data?.keterangan_pelanggaran ?? null,
   };
 }
 
