@@ -178,6 +178,15 @@ class Komunitas extends Model
     }
 
     /**
+     * SD Tinjau Laporan Komunitas: hentikan() — R17.03, R17.04.
+     * Final dan tidak dapat dipulihkan; komunitas tidak dapat diakses lagi (scope aktif()).
+     */
+    public function hentikan(): void
+    {
+        $this->update(['status_komunitas' => self::STATUS_DIHENTIKAN]);
+    }
+
+    /**
      * SD Mengubah Informasi Komunitas: ubahInformasi(deskripsi, logo_komunitas) — R11.04.
      * Deskripsi kosong disimpan NULL. Logo hanya diganti jika ada file baru; file logo lama dihapus.
      * Nama & tujuan komunitas tidak dapat diubah.

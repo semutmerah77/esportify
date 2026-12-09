@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Player;
 
 use App\Http\Controllers\Controller;
+use App\Models\LaporanObjek;
 use App\Models\PendaftaranTurnamen;
 use App\Models\Player;
 use App\Models\Squad;
@@ -51,6 +52,14 @@ class LihatBadgeProfilPlayerController extends Controller
                 'piala' => $dataPrestasi,
                 // true → FE menyembunyikan tombol Kirim Pesan
                 'profil_sendiri' => (int) $request->user()->player?->id_player === (int) $dataPlayer->id_player,
+                // Fase 3 PB-10: menu ⋯ Laporkan (tidak tampil di profil sendiri) + keterangan R15.06
+                'id_user' => $dataPlayer->id_user,
+                'laporan' => LaporanObjekController::infoLaporan(
+                    LaporanObjek::JENIS_AKUN,
+                    $dataPlayer->id_user,
+                    $request->user()->player?->id_player,
+                    (int) $request->user()->id_user !== (int) $dataPlayer->id_user
+                ),
             ],
         ]);
     }

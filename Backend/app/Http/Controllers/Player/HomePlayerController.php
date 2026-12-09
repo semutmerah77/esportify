@@ -120,7 +120,7 @@ class HomePlayerController extends Controller
     /** Sama dengan status di daftar & detail turnamen. */
     private function statusTurnamen(?string $status): string
     {
-        return in_array($status, ['berlangsung', 'selesai', 'dibatalkan'], true) ? $status : 'pendaftaran';
+        return in_array($status, ['berlangsung', 'selesai', 'dibatalkan', 'dihentikan'], true) ? $status : 'pendaftaran';
     }
 
     private function fileUrl(?string $path): ?string

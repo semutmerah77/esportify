@@ -114,6 +114,10 @@ class PermissionSeeder extends Seeder
             'kelola_komunitas',
             // Fase 3 PB-08: Laporan Konten
             'laporkan_konten',
+            // Fase 3 PB-10: Pelaporan Komunitas, Turnamen, dan Akun
+            'laporkan_objek',
+            // Fase 3 PB-11 & PB-12: Tinjau Laporan & Sanksi (Admin Platform)
+            'tinjau_laporan_objek',
         ];
 
         foreach ($permissions as $permission) {

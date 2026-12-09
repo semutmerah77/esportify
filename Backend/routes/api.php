@@ -70,6 +70,8 @@ use App\Http\Controllers\Player\PostingController;
 use App\Http\Controllers\Player\KelolaKomunitasController;
 use App\Http\Controllers\Player\LaporanKontenController;
 use App\Http\Controllers\Admin\VerifikasiKomunitasController;
+use App\Http\Controllers\Player\LaporanObjekController;
+use App\Http\Controllers\Admin\TinjauLaporanController;
 
 // ==========================================
 // AUTHENTICATION
@@ -498,6 +500,21 @@ Route::middleware('auth:sanctum')->group(function () {
                     Route::post('/tolak', [LaporanKontenController::class, 'tolakLaporanKonten']);
                 });
         });
+
+        // ==========================================
+        // FASE 3 PB-10: PELAPORAN KOMUNITAS, TURNAMEN, DAN AKUN
+        // (hak melapor & satu laporan per objek dicek di controller; multipart/form-data)
+        // ==========================================
+
+        Route::middleware('permission:laporkan_objek')->group(function () {
+            Route::post('/komunitas/{id}/laporkan', [LaporanObjekController::class, 'laporkanKomunitas'])
+                ->whereNumber('id');
+            Route::post('/turnamen/{id}/laporkan', [LaporanObjekController::class, 'laporkanTurnamen'])
+                ->whereNumber('id');
+            Route::post('/akun/{id_user}/laporkan', [LaporanObjekController::class, 'laporkanAkun'])
+                ->whereNumber('id_user');
+        });
+
         // ==========================================
         // PB-27 & PB-28: CHAT PLAYER, STATUS TERBACA, BLOKIR
         // (pesan baru diambil FE lewat polling pesan-terbaru)
@@ -1096,6 +1113,37 @@ Route::middleware(['auth:sanctum', 'role:admin'])
         ])->whereNumber('id');
 
     });
+
+    // ==========================================
+    // FASE 3 PB-11 & PB-12: TINJAU LAPORAN KOMUNITAS, TURNAMEN, DAN AKUN
+    // Sanksi hanya dijatuhkan dari laporan. TETAP BISA DIAKSES MESKIPUN TENGGAT HABIS.
+    // ==========================================
+
+    Route::middleware('permission:tinjau_laporan_objek')->prefix('laporan-objek')->group(function () {
+
+        Route::post('/komunitas/{id}/hentikan', [TinjauLaporanController::class, 'hentikanKomunitas'])
+            ->whereNumber('id');
+        Route::post('/turnamen/{id}/hentikan', [TinjauLaporanController::class, 'hentikanTurnamen'])
+            ->whereNumber('id');
+        Route::get('/akun/{id_user}/form-sanksi', [TinjauLaporanController::class, 'lihatFormSanksi'])
+            ->whereNumber('id_user');
+        Route::post('/akun/{id_user}/sanksi', [TinjauLaporanController::class, 'jatuhkanSanksiLaporan'])
+            ->whereNumber('id_user');
+
+        Route::prefix('{jenis_objek}')
+            ->whereIn('jenis_objek', ['komunitas', 'turnamen', 'akun'])
+            ->group(function () {
+                Route::get('/', [TinjauLaporanController::class, 'lihatDaftarLaporanObjek']);
+                Route::get('/{id_objek}', [TinjauLaporanController::class, 'lihatDetailLaporanObjek'])
+                    ->whereNumber('id_objek');
+                Route::get('/{id_objek}/objek', [TinjauLaporanController::class, 'lihatObjekTerlapor'])
+                    ->whereNumber('id_objek');
+                Route::post('/{id_objek}/tolak', [TinjauLaporanController::class, 'tolakLaporanObjek'])
+                    ->whereNumber('id_objek');
+            });
+    });
+
+
 
 
         // ==========================================

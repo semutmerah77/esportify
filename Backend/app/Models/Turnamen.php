@@ -83,17 +83,54 @@ class Turnamen extends Model
 
     public const STATUS_DIBATALKAN = 'dibatalkan';
 
-    /** Turnamen sudah berakhir (selesai atau dibatalkan): tidak ada aksi operasional lagi. */
+    /** Fase 3 PB-11/PB-12: dihentikan Admin Platform (R17.05, R17.11). */
+    public const STATUS_DIHENTIKAN = 'dihentikan';
+
+    /** Turnamen aktif (dapat dihentikan saat penyelenggara di-suspend, R17.11). */
+    public const STATUS_AKTIF = ['pendaftaran', 'berlangsung'];
+
+    /** Turnamen sudah berakhir (selesai, dibatalkan, atau dihentikan): tidak ada aksi operasional lagi. */
     public function sudahBerakhir(): bool
     {
-        return in_array($this->status, ['selesai', self::STATUS_DIBATALKAN], true);
+        return in_array($this->status, ['selesai', self::STATUS_DIBATALKAN, self::STATUS_DIHENTIKAN], true);
     }
 
     public function pesanBerakhir(): string
     {
-        return $this->status === self::STATUS_DIBATALKAN
-            ? 'Turnamen sudah dibatalkan.'
-            : 'Turnamen sudah selesai.';
+        return match ($this->status) {
+            self::STATUS_DIBATALKAN => 'Turnamen sudah dibatalkan.',
+            self::STATUS_DIHENTIKAN => 'Turnamen sudah dihentikan oleh Admin Platform.',
+            default => 'Turnamen sudah selesai.',
+        };
+    }
+
+    /**
+     * SD Tinjau Laporan Turnamen: hentikan() — R17.03, R17.05.
+     * Seluruh aktivitas turnamen dihentikan, final, tanpa pengembalian dana melalui sistem.
+     */
+    public function hentikan(): void
+    {
+        $this->update(['status' => self::STATUS_DIHENTIKAN]);
+    }
+
+    /**
+     * SD Tinjau Laporan Akun: hentikanTurnamenAktif(id_user) : array — R17.11.
+     * Menghentikan semua turnamen aktif (pendaftaran/berlangsung) yang diselenggarakan user tersebut.
+     * Mengembalikan daftar turnamen yang dihentikan (untuk notifikasi peserta).
+     */
+    public static function hentikanTurnamenAktif(int $idUser): array
+    {
+        $daftarTurnamen = static::with('pengajuan:id_pengajuan,nama_turnamen,nama_penyelenggara,nomor_telepon_penyelenggara')
+            ->whereIn('status', self::STATUS_AKTIF)
+            ->whereHas('penyelenggara.player', fn ($q) => $q->where('id_user', $idUser))
+            ->lockForUpdate()
+            ->get();
+
+        foreach ($daftarTurnamen as $turnamen) {
+            $turnamen->hentikan();
+        }
+
+        return $daftarTurnamen->all();
     }
 
     // ==========================================
@@ -121,7 +158,7 @@ class Turnamen extends Model
         $query = static::query()
             ->join('pengajuan_turnamen as pj', 'pj.id_pengajuan', '=', 'turnamen.id_pengajuan')
             ->where(fn ($q) => $q->whereNull('turnamen.status')
-                ->orWhereNotIn('turnamen.status', [self::STATUS_SELESAI, self::STATUS_DIBATALKAN]))
+                ->orWhereNotIn('turnamen.status', [self::STATUS_SELESAI, self::STATUS_DIBATALKAN, self::STATUS_DIHENTIKAN]))
             ->whereRaw(
                 'COALESCE(turnamen.jadwal_main_baru, turnamen.jadwal_main, pj.jadwal_main) >= ?',
                 [now()->startOfDay()->toDateTimeString()]

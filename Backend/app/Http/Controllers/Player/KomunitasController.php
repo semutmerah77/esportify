@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Player;
 use App\Http\Controllers\Controller;
 use App\Models\AnggotaKomunitas;
 use App\Models\Komunitas;
+use App\Models\LaporanObjek;
 use App\Models\Player;
 use App\Models\PostingKomunitas;
 use Illuminate\Http\Request;
@@ -204,6 +205,13 @@ class KomunitasController extends Controller
                         default => null,
                     },
                 ],
+                // Fase 3 PB-10: menu ⋯ Laporkan Komunitas (anggota bukan Admin Komunitas) + keterangan R15.06
+                'laporan' => LaporanObjekController::infoLaporan(
+                    LaporanObjek::JENIS_KOMUNITAS,
+                    $komunitas->id_komunitas,
+                    $player?->id_player,
+                    $statusKeanggotaan === 'anggota' && $dataKeanggotaan->role_komunitas !== AnggotaKomunitas::ROLE_ADMIN
+                ),
             ],
         ]);
     }
@@ -487,6 +495,13 @@ class KomunitasController extends Controller
                     'role_komunitas' => $dataKeanggotaan->role_komunitas,
                     'tanggal_bergabung' => $dataKeanggotaan->tanggal_bergabung?->toDateTimeString(),
                 ],
+                 // Fase 3 PB-10: menu ⋯ Laporkan Komunitas di header beranda + keterangan R15.06 (halaman 1)
+                    'laporan' => $halamanPertama ? LaporanObjekController::infoLaporan(
+                        LaporanObjek::JENIS_KOMUNITAS,
+                        $komunitas->id_komunitas,
+                        $player->id_player,
+                        $dataKeanggotaan->role_komunitas !== AnggotaKomunitas::ROLE_ADMIN
+                    ) : null,
                 'posting' => collect($daftarPosting->items())
                     ->map(fn ($p) => PostingController::formatPosting($p, $petaTag, $penampil))
                     ->values(),

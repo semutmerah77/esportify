@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Player;
 
 use App\Http\Controllers\Controller;
 use App\Models\AnggotaPendaftaranTurnamen;
+use App\Models\LaporanObjek;
 use App\Models\PendaftaranTurnamen;
 use App\Models\Squad;
 use App\Models\Turnamen;
@@ -502,6 +503,13 @@ class PendaftaranTurnamenController extends Controller
                 'id_turnamen' => $turnamen->id_turnamen,
                 'nama_turnamen' => $turnamen->pengajuan->nama_turnamen,
                 'jumlah_peserta' => $data->count(),
+                // Fase 3 PB-10: menu ⋯ Laporkan Turnamen di header Ruang Turnamen (R15.01, R15.06)
+                'laporan' => LaporanObjekController::infoLaporan(
+                    LaporanObjek::JENIS_TURNAMEN,
+                    $turnamen->id_turnamen,
+                    $player->id_player,
+                    app(LaporanObjekController::class)->bisaMelaporkanTurnamen($turnamen, $player->id_player)
+                ),
             ],
         ]);
     }
@@ -635,7 +643,9 @@ class PendaftaranTurnamenController extends Controller
         // "berlangsung" diset BracketService::mulaiJikaSiap,
         // "selesai" saat hasil akhir ditetapkan.
         // R4.12: turnamen dibatalkan tetap tampil di Turnamen Saya dengan status Dibatalkan
-        return in_array($statusTersimpan, ['berlangsung', 'selesai', 'dibatalkan'], true)
+        
+        // Fase 3 PB-11/PB-12: turnamen dihentikan Admin Platform tampil dengan status Dihentikan
+        return in_array($statusTersimpan, ['berlangsung', 'selesai', 'dibatalkan', 'dihentikan'], true)
             ? $statusTersimpan
             : 'pendaftaran';
     }
