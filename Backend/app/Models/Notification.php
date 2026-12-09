@@ -565,20 +565,32 @@ class Notification extends DatabaseNotification
         $jenis = $pertama->jenis_objek;
         $idObjek = (int) $pertama->id_objek;
 
-        $nama = match ($jenis) {
-            LaporanObjek::JENIS_KOMUNITAS => '"' . Komunitas::with('pengajuan:id_pengajuan_komunitas,nama_komunitas')
-                ->find($idObjek)?->pengajuan?->nama_komunitas . '"',
-            LaporanObjek::JENIS_TURNAMEN => '"' . Turnamen::with('pengajuan:id_pengajuan,nama_turnamen')
-                ->find($idObjek)?->pengajuan?->nama_turnamen . '"',
-            default => '@' . User::whereKey($idObjek)->value('username'),
+                // Tautan (tabel notifikasi SA): komunitas → halaman Notifikasi saja (sudah tidak bisa diakses),
+        // turnamen → detail turnamen, akun → profil akun tersebut.
+        $idPlayer = null;
+        [$nama, $tautan] = match ($jenis) {
+            LaporanObjek::JENIS_KOMUNITAS => [
+                '"' . Komunitas::with('pengajuan:id_pengajuan_komunitas,nama_komunitas')
+                    ->find($idObjek)?->pengajuan?->nama_komunitas . '"',
+                null,
+            ],
+            LaporanObjek::JENIS_TURNAMEN => [
+                '"' . Turnamen::with('pengajuan:id_pengajuan,nama_turnamen')
+                    ->find($idObjek)?->pengajuan?->nama_turnamen . '"',
+                "/turnamen/ikut/{$idObjek}",
+            ],
+            default => [
+                '@' . User::whereKey($idObjek)->value('username'),
+                ($idPlayer = Player::where('id_user', $idObjek)->value('id_player')) ? "/players/{$idPlayer}" : null,
+            ],
         };
 
         static::kirim($daftarPelapor->pluck('id_user'), self::JENIS_LAPORAN_DITINDAKLANJUTI, [
             'judul' => 'Laporan kamu ditindaklanjuti',
-            'pesan' => "Laporan kamu terhadap {$jenis} {$nama} telah ditindaklanjuti oleh Admin Platform.",
+            'pesan' => "Laporan kamu terhadap {$jenis} {$nama} telah ditindaklanjuti.",
             'pengirim' => ['peran' => self::PENGIRIM_ADMIN, 'nama' => 'Admin ESPORTIFY'],
-            'terkait' => ['tipe' => $jenis, 'id' => $idObjek, 'nama' => trim($nama, '"@')],
-            'tautan' => null,
+            'terkait' => ['tipe' => $jenis, 'id' => $idObjek, 'nama' => trim($nama, '"@'), 'id_player' => $idPlayer],
+            'tautan' => $tautan,
         ], "laporan_objek_ditindaklanjuti:{$jenis}:{$idObjek}");
     }
 
@@ -596,16 +608,16 @@ class Notification extends DatabaseNotification
         $id = $turnamen->id_turnamen;
 
         $kontak = $pengajuan?->nama_penyelenggara
-            . ($pengajuan?->nomor_telepon_penyelenggara ? " ({$pengajuan->nomor_telepon_penyelenggara})" : '');
+            . ($pengajuan?->nomor_telepon_penyelenggara ? " di {$pengajuan->nomor_telepon_penyelenggara}" : '');
 
         static::kirim(
             $daftarPeserta ?? static::penerimaRosterPeserta($id),
             self::JENIS_TURNAMEN_DIHENTIKAN,
             [
                 'judul' => 'Turnamen dihentikan',
-                'pesan' => "Turnamen \"{$pengajuan?->nama_turnamen}\" dihentikan oleh Admin Platform. "
-                    . 'Tidak ada pengembalian dana melalui sistem. '
-                    . "Untuk informasi lebih lanjut, hubungi penanggung jawab: {$kontak}.",
+                // R16.06: tanpa pengembalian dana melalui sistem → peserta menghubungi penanggung jawab
+                'pesan' => "Turnamen \"{$pengajuan?->nama_turnamen}\" dihentikan. "
+                    . "Hubungi penanggung jawab {$kontak} terkait biaya pendaftaran.",
                 'pengirim' => ['peran' => self::PENGIRIM_ADMIN, 'nama' => 'Admin ESPORTIFY'],
                 'terkait' => static::terkaitTurnamen($turnamen) + [
                     'penanggung_jawab' => $pengajuan?->nama_penyelenggara,
@@ -619,13 +631,13 @@ class Notification extends DatabaseNotification
 
     /**
      * Fase 3 PB-12 — SD Tinjau Laporan Akun: buatNotifikasiPeringatan(id_user, alasan) — R16.05.
-     * Sanksi Peringatan: hanya notifikasi berisi alasan, tanpa tombol Ajukan Banding.
+     * Sanksi Peringatan: notifikasi berisi alasan. Tombol Ajukan Banding menyusul di PB-14 (menunggu keputusan SA).
      */
     public static function buatNotifikasiPeringatan(int $idUser, string $alasan): void
     {
         static::kirim([$idUser], self::JENIS_PERINGATAN_AKUN, [
             'judul' => 'Peringatan dari Admin Platform',
-            'pesan' => "Akun kamu mendapat peringatan dari Admin Platform. Alasan: {$alasan}",
+            'pesan' => "Kamu mendapat Peringatan karena {$alasan}.",
             'pengirim' => ['peran' => self::PENGIRIM_ADMIN, 'nama' => 'Admin ESPORTIFY'],
             'terkait' => ['tipe' => 'akun', 'id' => $idUser, 'nama' => null],
             'tautan' => null,

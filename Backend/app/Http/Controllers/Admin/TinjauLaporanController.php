@@ -18,8 +18,6 @@ use App\Models\Turnamen;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Validator;
-use Illuminate\Validation\Rule;
 
 /**
  * Fase 3 PB-11 — Tinjauan Laporan oleh Admin Platform (US37–US40, US42; R15.07, R17.01–R17.05).
@@ -27,10 +25,14 @@ use Illuminate\Validation\Rule;
  * SD Tinjau Laporan Komunitas, SD Tinjau Laporan Turnamen, SD Tinjau Laporan Akun (TinjauLaporanController).
  * Tanpa batas minimum laporan; daftar diurutkan dari jumlah pelapor terbanyak.
  * Sanksi hanya dijatuhkan dari laporan (sanksi manual lewat Kelola User dihapus).
+ * Revisi (US v6 R17.03, R17.07): alasan penghentian & sanksi = kategori laporan terbanyak;
+ * jika kategori terbanyak Lainnya, Admin Platform wajib mengisi keterangan_pelanggaran (maks 500).
  */
 class TinjauLaporanController extends Controller
 {
     private const STATUS_TURNAMEN_DAPAT_DIHENTIKAN = ['pendaftaran', 'berlangsung', 'selesai'];
+
+    private const PESAN_KETERANGAN_WAJIB = 'Keterangan pelanggaran wajib diisi';
 
     /**
      * GET /admin/laporan-objek/{jenis_objek}?page=
@@ -85,10 +87,17 @@ class TinjauLaporanController extends Controller
         // SD: find(id_objek)
         $objek = $this->kartuObjek($jenisObjek, $idObjek);
 
+        // SD: getKategoriTerbanyak(jenis_objek, id_objek) — alasan tindakan (R17.03, R17.07)
+        $kategoriTerbanyak = LaporanObjek::getKategoriTerbanyak($jenisObjek, $idObjek);
+
         $data = [
             'jenis_objek' => $jenisObjek,
             'id_objek' => $idObjek,
             'objek' => $objek,
+            'kategori_terbanyak' => $kategoriTerbanyak,
+            // true → tampilkan kolom keterangan pelanggaran (wajib, maks 500) di pop up Hentikan / form sanksi
+            'wajib_keterangan' => $kategoriTerbanyak === LaporanObjek::KATEGORI_LAINNYA,
+            'maks_keterangan' => LaporanObjek::MAKS_KETERANGAN,
             'jumlah_pelapor' => LaporanObjek::where('jenis_objek', $jenisObjek)
                 ->where('id_objek', $idObjek)
                 ->where('status_laporan', LaporanObjek::STATUS_MENUNGGU)
@@ -141,19 +150,17 @@ class TinjauLaporanController extends Controller
     }
 
     /**
-     * POST /admin/laporan-objek/komunitas/{id_komunitas}/hentikan     body: { alasan? }
-     * Class Admin: hentikanKomunitas(id_komunitas) — R17.03, R17.04.
+     * POST /admin/laporan-objek/komunitas/{id_komunitas}/hentikan     body: { keterangan_pelanggaran? }
+     * Class Admin: hentikanKomunitas(id_komunitas, keterangan_pelanggaran) — R17.03, R17.04.
+     * Alasan = kategori terbanyak; jika Lainnya, keterangan_pelanggaran wajib (maks 500).
      * Final: komunitas Dihentikan, seluruh Admin Komunitas aktif mendapat Suspend Selamanya,
      * laporan ditindaklanjuti dan pelapor diberi notifikasi.
      */
     public function hentikanKomunitas(Request $request, $idKomunitas)
     {
-        $alasanAdmin = $this->alasanOpsional($request);
-        if (is_array($alasanAdmin)) {
-            return $this->gagal($alasanAdmin[0]);
-        }
+        $keteranganPelanggaran = $this->keteranganPelanggaran($request);
 
-        $hasil = DB::transaction(function () use ($idKomunitas, $alasanAdmin) {
+        $hasil = DB::transaction(function () use ($idKomunitas, $keteranganPelanggaran) {
             $komunitas = Komunitas::with('pengajuan:id_pengajuan_komunitas,nama_komunitas')
                 ->lockForUpdate()
                 ->find($idKomunitas);
@@ -163,15 +170,18 @@ class TinjauLaporanController extends Controller
             if ($komunitas->status_komunitas !== Komunitas::STATUS_AKTIF) {
                 return [422, 'Komunitas sudah tidak aktif dan tidak dapat dihentikan.'];
             }
-            if (LaporanObjek::jumlahMenunggu(LaporanObjek::JENIS_KOMUNITAS, $komunitas->id_komunitas) === 0) {
+
+            // SD: getKategoriTerbanyak('komunitas', id_komunitas) — dihitung ulang di server
+            $kategoriTerbanyak = LaporanObjek::getKategoriTerbanyak(LaporanObjek::JENIS_KOMUNITAS, $komunitas->id_komunitas);
+            if ($kategoriTerbanyak === null) {
                 return [422, 'Laporan untuk komunitas ini sudah ditinjau.'];
             }
 
-            $alasan = $alasanAdmin ?? $this->alasanBawaan(
-                LaporanObjek::JENIS_KOMUNITAS,
-                $komunitas->id_komunitas,
-                "Komunitas \"{$komunitas->pengajuan?->nama_komunitas}\" yang kamu kelola dihentikan oleh Admin Platform"
-            );
+            // SD: validasiKeteranganPelanggaran(kategoriTerbanyak, keterangan_pelanggaran)
+            if (!$this->validasiKeteranganPelanggaran($kategoriTerbanyak, $keteranganPelanggaran)) {
+                return [422, self::PESAN_KETERANGAN_WAJIB, ['keterangan_pelanggaran' => [self::PESAN_KETERANGAN_WAJIB]]];
+            }
+            $alasan = $this->alasanSanksi($kategoriTerbanyak, $keteranganPelanggaran);
 
             // SD: hentikan()
             $komunitas->hentikan();
@@ -195,13 +205,14 @@ class TinjauLaporanController extends Controller
             return [
                 'id_komunitas' => $komunitas->id_komunitas,
                 'status_komunitas' => $komunitas->status_komunitas,
+                'alasan' => $alasan,
                 'admin_disuspend' => $adminDisuspend,
                 'jumlah_laporan_ditindaklanjuti' => $daftarPelapor->count(),
             ];
         });
 
         if (isset($hasil[0])) {
-            return response()->json(['success' => false, 'message' => $hasil[1]], $hasil[0]);
+            return $this->gagalTindakan($hasil);
         }
 
         return response()->json([
@@ -212,19 +223,17 @@ class TinjauLaporanController extends Controller
     }
 
     /**
-     * POST /admin/laporan-objek/turnamen/{id_turnamen}/hentikan     body: { alasan? }
-     * Class Admin: hentikanTurnamen(id_turnamen) — R17.03, R17.05.
+     * POST /admin/laporan-objek/turnamen/{id_turnamen}/hentikan     body: { keterangan_pelanggaran? }
+     * Class Admin: hentikanTurnamen(id_turnamen, keterangan_pelanggaran) — R17.03, R17.05.
+     * Alasan = kategori terbanyak; jika Lainnya, keterangan_pelanggaran wajib (maks 500).
      * Final: turnamen dihentikan tanpa pengembalian dana melalui sistem, penyelenggara Suspend Selamanya,
      * pelapor diberi notifikasi, seluruh peserta mendapat notifikasi berisi kontak penanggung jawab.
      */
     public function hentikanTurnamen(Request $request, $idTurnamen)
     {
-        $alasanAdmin = $this->alasanOpsional($request);
-        if (is_array($alasanAdmin)) {
-            return $this->gagal($alasanAdmin[0]);
-        }
+        $keteranganPelanggaran = $this->keteranganPelanggaran($request);
 
-        $hasil = DB::transaction(function () use ($idTurnamen, $alasanAdmin) {
+        $hasil = DB::transaction(function () use ($idTurnamen, $keteranganPelanggaran) {
             $turnamen = Turnamen::with([
                     'pengajuan:id_pengajuan,nama_turnamen,nama_penyelenggara,nomor_telepon_penyelenggara',
                     'penyelenggara.player.user:id_user,username',
@@ -237,15 +246,18 @@ class TinjauLaporanController extends Controller
             if (!in_array($turnamen->status, self::STATUS_TURNAMEN_DAPAT_DIHENTIKAN, true)) {
                 return [422, 'Turnamen sudah dibatalkan atau dihentikan.'];
             }
-            if (LaporanObjek::jumlahMenunggu(LaporanObjek::JENIS_TURNAMEN, $turnamen->id_turnamen) === 0) {
+
+            // SD: getKategoriTerbanyak('turnamen', id_turnamen) — dihitung ulang di server
+            $kategoriTerbanyak = LaporanObjek::getKategoriTerbanyak(LaporanObjek::JENIS_TURNAMEN, $turnamen->id_turnamen);
+            if ($kategoriTerbanyak === null) {
                 return [422, 'Laporan untuk turnamen ini sudah ditinjau.'];
             }
 
-            $alasan = $alasanAdmin ?? $this->alasanBawaan(
-                LaporanObjek::JENIS_TURNAMEN,
-                $turnamen->id_turnamen,
-                "Turnamen \"{$turnamen->pengajuan?->nama_turnamen}\" yang kamu selenggarakan dihentikan oleh Admin Platform"
-            );
+            // SD: validasiKeteranganPelanggaran(kategoriTerbanyak, keterangan_pelanggaran)
+            if (!$this->validasiKeteranganPelanggaran($kategoriTerbanyak, $keteranganPelanggaran)) {
+                return [422, self::PESAN_KETERANGAN_WAJIB, ['keterangan_pelanggaran' => [self::PESAN_KETERANGAN_WAJIB]]];
+            }
+            $alasan = $this->alasanSanksi($kategoriTerbanyak, $keteranganPelanggaran);
 
             // SD: hentikan()
             $turnamen->hentikan();
@@ -268,6 +280,7 @@ class TinjauLaporanController extends Controller
             return [
                 'id_turnamen' => $turnamen->id_turnamen,
                 'status' => $turnamen->status,
+                'alasan' => $alasan,
                 'penyelenggara_disuspend' => $penyelenggara ? [
                     'id_user' => (int) $penyelenggara->id_user,
                     'username' => $penyelenggara->username,
@@ -278,7 +291,7 @@ class TinjauLaporanController extends Controller
         });
 
         if (isset($hasil[0])) {
-            return response()->json(['success' => false, 'message' => $hasil[1]], $hasil[0]);
+            return $this->gagalTindakan($hasil);
         }
 
         return response()->json([
@@ -330,6 +343,9 @@ class TinjauLaporanController extends Controller
             ->with('pengajuan:id_pengajuan,nama_turnamen')
             ->get();
 
+        // Alasan sanksi = kategori terbanyak (R17.07)
+        $kategoriTerbanyak = LaporanObjek::getKategoriTerbanyak(LaporanObjek::JENIS_AKUN, $akun->id_user);
+
         return response()->json([
             'success' => true,
             'message' => 'Form sanksi berhasil diambil.',
@@ -339,6 +355,9 @@ class TinjauLaporanController extends Controller
                 'status_akun' => $akun->status_akun,
                 'suspend_berakhir' => $akun->suspend_berakhir?->toDateTimeString(),
                 'tingkat_sanksi' => RiwayatSanksi::TINGKAT_SANKSI,
+                'kategori_terbanyak' => $kategoriTerbanyak,
+                'wajib_keterangan' => $kategoriTerbanyak === LaporanObjek::KATEGORI_LAINNYA,
+                'maks_keterangan' => LaporanObjek::MAKS_KETERANGAN,
                 'jumlah_turnamen_aktif' => $daftarTurnamenAktif->count(),
                 'turnamen_aktif' => $daftarTurnamenAktif->map(fn (Turnamen $t) => [
                     'id_turnamen' => $t->id_turnamen,
@@ -354,42 +373,42 @@ class TinjauLaporanController extends Controller
 
     /**
      * POST /admin/laporan-objek/akun/{id_user}/sanksi
-     * body: { tingkat_sanksi, alasan, konfirmasi_hentikan_turnamen? }
-     * Class Admin: jatuhkanSanksiLaporan(id_user, tingkat_sanksi, alasan) — R16.05, R17.06–R17.11.
+     * body: { tingkat_sanksi, keterangan_pelanggaran?, konfirmasi_hentikan_turnamen? }
+     * Class Admin: jatuhkanSanksiLaporan(id_user, tingkat_sanksi, keterangan_pelanggaran) — R16.05, R17.06–R17.11.
+     * Alasan = kategori terbanyak; jika Lainnya, keterangan_pelanggaran wajib (maks 500).
      * Peringatan: notifikasi alasan saja. Suspend: akun tidak dapat login selama masa suspend,
      * turnamen aktif yang diselenggarakan dihentikan + notifikasi peserta. Jabatan Admin Komunitas tidak dicabut.
      */
     public function jatuhkanSanksiLaporan(Request $request, $idUser)
     {
-        // SD: validasiSanksi(tingkat_sanksi, alasan)
-        $validator = $this->validasiSanksi($request);
-        if ($validator->fails()) {
-            return response()->json([
-                'success' => false,
-                'message' => $validator->errors()->first(),
-                'errors' => $validator->errors(),
-            ], 422);
-        }
-
         $tingkatSanksi = $request->input('tingkat_sanksi');
-        $alasan = trim((string) $request->input('alasan'));
-        $suspend = RiwayatSanksi::isSuspend($tingkatSanksi);
+        $keteranganPelanggaran = $this->keteranganPelanggaran($request);
         $konfirmasiTurnamen = $request->boolean('konfirmasi_hentikan_turnamen');
 
-        $hasil = DB::transaction(function () use ($idUser, $tingkatSanksi, $alasan, $suspend, $konfirmasiTurnamen) {
+        $hasil = DB::transaction(function () use ($idUser, $tingkatSanksi, $keteranganPelanggaran, $konfirmasiTurnamen) {
             $akun = User::whereKey($idUser)->whereHas('player')->lockForUpdate()->first();
             if (!$akun) {
                 return [404, 'Akun tidak ditemukan.'];
             }
-            if (LaporanObjek::jumlahMenunggu(LaporanObjek::JENIS_AKUN, $akun->id_user) === 0) {
+
+            // SD: getKategoriTerbanyak('akun', id_user) — dihitung ulang di server
+            $kategoriTerbanyak = LaporanObjek::getKategoriTerbanyak(LaporanObjek::JENIS_AKUN, $akun->id_user);
+            if ($kategoriTerbanyak === null) {
                 return [422, 'Laporan untuk akun ini sudah ditinjau.'];
             }
+
+            // SD: validasiSanksi(tingkat_sanksi, kategoriTerbanyak, keterangan_pelanggaran)
+            if ($gagal = $this->validasiSanksi($tingkatSanksi, $kategoriTerbanyak, $keteranganPelanggaran)) {
+                return $gagal;
+            }
+            $alasan = $this->alasanSanksi($kategoriTerbanyak, $keteranganPelanggaran);
+            $suspend = RiwayatSanksi::isSuspend($tingkatSanksi);
 
             $jumlahTurnamenAktif = $suspend ? $this->queryTurnamenAktif($akun->id_user)->count() : 0;
             // Konfirmasi tambahan "Turnamen yang diselenggarakan akan ikut Dihentikan" wajib dikirim FE
             if ($jumlahTurnamenAktif > 0 && !$konfirmasiTurnamen) {
                 return [409, 'Turnamen yang diselenggarakan akan ikut Dihentikan. Konfirmasi terlebih dahulu.',
-                    ['jumlah_turnamen_aktif' => $jumlahTurnamenAktif]];
+                    null, ['jumlah_turnamen_aktif' => $jumlahTurnamenAktif]];
             }
 
             $turnamenDihentikan = [];
@@ -417,7 +436,7 @@ class TinjauLaporanController extends Controller
             Notification::buatNotifikasiLaporanDitindaklanjuti($daftarPelapor);
 
             // SD: create(id_user, tingkat_sanksi, alasan) → riwayat_sanksi
-            $sanksi = $this->catatSanksi($akun->id_user, $tingkatSanksi, $alasan, $akun->suspend_berakhir);
+            $sanksi = $this->catatSanksi($akun->id_user, $tingkatSanksi, $alasan, $suspend ? $akun->suspend_berakhir : null);
 
             return [
                 'id_user' => $akun->id_user,
@@ -431,11 +450,7 @@ class TinjauLaporanController extends Controller
         });
 
         if (isset($hasil[0])) {
-            return response()->json(array_filter([
-                'success' => false,
-                'message' => $hasil[1],
-                'data' => $hasil[2] ?? null,
-            ], fn ($v) => $v !== null), $hasil[0]);
+            return $this->gagalTindakan($hasil);
         }
 
         return response()->json([
@@ -684,42 +699,64 @@ class TinjauLaporanController extends Controller
         ]);
     }
 
-    /** Alasan sanksi otomatis untuk Hentikan & Suspend Akun bila Admin tidak mengisi alasan. */
-    private function alasanBawaan(string $jenisObjek, int $idObjek, string $kalimat): string
+    /** keterangan_pelanggaran dari body (dirapikan); kosong → null. */
+    private function keteranganPelanggaran(Request $request): ?string
     {
-        $kategori = LaporanObjek::getRingkasanKategori($jenisObjek, $idObjek)->first()['kategori_laporan'] ?? null;
+        $keterangan = trim((string) $request->input('keterangan_pelanggaran', ''));
 
-        return $kalimat . ' berdasarkan laporan pengguna' . ($kategori ? " (kategori terbanyak: {$kategori})." : '.');
+        return $keterangan === '' ? null : $keterangan;
     }
 
-    /** body.alasan opsional (maks 1000). Mengembalikan string|null, atau [pesan] jika tidak valid. */
-    private function alasanOpsional(Request $request): string|array|null
+    /**
+     * SD Tinjau Laporan Komunitas/Turnamen: validasiKeteranganPelanggaran(kategoriTerbanyak, keterangan_pelanggaran).
+     * Kategori Lainnya → keterangan wajib, maks 500 karakter. Kategori lain → selalu valid (keterangan diabaikan).
+     */
+    private function validasiKeteranganPelanggaran(string $kategoriTerbanyak, ?string $keteranganPelanggaran): bool
     {
-        $alasan = trim((string) $request->input('alasan', ''));
-        if ($alasan === '') {
-            return null;
+        if ($kategoriTerbanyak !== LaporanObjek::KATEGORI_LAINNYA) {
+            return true;
         }
 
-        return mb_strlen($alasan) > 1000 ? ['Alasan maksimal 1000 karakter.'] : $alasan;
+        return $keteranganPelanggaran !== null && mb_strlen($keteranganPelanggaran) <= LaporanObjek::MAKS_KETERANGAN;
     }
 
-    /** SD: validasiSanksi(tingkat_sanksi, alasan) — tingkat wajib dipilih, alasan wajib diisi. */
-    private function validasiSanksi(Request $request)
+    /**
+     * SD Tinjau Laporan Akun: validasiSanksi(tingkat_sanksi, kategoriTerbanyak, keterangan_pelanggaran).
+     * Mengembalikan [status, pesan, errors] jika tidak valid, atau null.
+     */
+    private function validasiSanksi($tingkatSanksi, string $kategoriTerbanyak, ?string $keteranganPelanggaran): ?array
     {
-        if (is_string($request->input('alasan'))) {
-            $request->merge(['alasan' => trim($request->input('alasan'))]);
+        if ($tingkatSanksi === null || $tingkatSanksi === '') {
+            return [422, 'Tingkat sanksi wajib dipilih.', ['tingkat_sanksi' => ['Tingkat sanksi wajib dipilih.']]];
+        }
+        if (!in_array($tingkatSanksi, RiwayatSanksi::TINGKAT_SANKSI, true)) {
+            return [422, 'Tingkat sanksi tidak valid.', ['tingkat_sanksi' => ['Tingkat sanksi tidak valid.']]];
+        }
+        if (!$this->validasiKeteranganPelanggaran($kategoriTerbanyak, $keteranganPelanggaran)) {
+            return [422, self::PESAN_KETERANGAN_WAJIB, ['keterangan_pelanggaran' => [self::PESAN_KETERANGAN_WAJIB]]];
         }
 
-        return Validator::make($request->all(), [
-            'tingkat_sanksi' => ['required', 'string', Rule::in(RiwayatSanksi::TINGKAT_SANKSI)],
-            'alasan' => ['required', 'string', 'max:1000'],
-            'konfirmasi_hentikan_turnamen' => ['nullable', 'boolean'],
-        ], [
-            'tingkat_sanksi.required' => 'Tingkat sanksi wajib dipilih.',
-            'tingkat_sanksi.in' => 'Tingkat sanksi tidak valid.',
-            'alasan.required' => 'Alasan sanksi wajib diisi.',
-            'alasan.max' => 'Alasan sanksi maksimal 1000 karakter.',
-        ]);
+        return null;
+    }
+
+    /** alasan = kategori terbanyak, atau keterangan_pelanggaran jika kategori terbanyak Lainnya (R17.03, R17.07). */
+    private function alasanSanksi(string $kategoriTerbanyak, ?string $keteranganPelanggaran): string
+    {
+        return $kategoriTerbanyak === LaporanObjek::KATEGORI_LAINNYA ? (string) $keteranganPelanggaran : $kategoriTerbanyak;
+    }
+
+    /** [status, pesan, errors?, data?] dari transaksi tindakan → respons gagal. */
+    private function gagalTindakan(array $hasil)
+    {
+        $respons = ['success' => false, 'message' => $hasil[1]];
+        if (!empty($hasil[2])) {
+            $respons['errors'] = $hasil[2];
+        }
+        if (!empty($hasil[3])) {
+            $respons['data'] = $hasil[3];
+        }
+
+        return response()->json($respons, $hasil[0]);
     }
 
     private function tidakDitemukan(string $pesan)
