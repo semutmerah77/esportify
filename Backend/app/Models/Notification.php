@@ -565,8 +565,8 @@ class Notification extends DatabaseNotification
         $jenis = $pertama->jenis_objek;
         $idObjek = (int) $pertama->id_objek;
 
-                // Tautan (tabel notifikasi SA): komunitas → halaman Notifikasi saja (sudah tidak bisa diakses),
-        // turnamen → detail turnamen, akun → profil akun tersebut.
+        // Tautan (tabel notifikasi SA): komunitas & turnamen → tanpa tautan (objek sudah dihentikan),
+        // akun → profil player tersebut.
         $idPlayer = null;
         [$nama, $tautan] = match ($jenis) {
             LaporanObjek::JENIS_KOMUNITAS => [
@@ -576,8 +576,8 @@ class Notification extends DatabaseNotification
             ],
             LaporanObjek::JENIS_TURNAMEN => [
                 '"' . Turnamen::with('pengajuan:id_pengajuan,nama_turnamen')
-                    ->find($idObjek)?->pengajuan?->nama_turnamen . '"',
-                "/turnamen/ikut/{$idObjek}",
+                   ->find($idObjek)?->pengajuan?->nama_turnamen . '"',
+                null,
             ],
             default => [
                 '@' . User::whereKey($idObjek)->value('username'),
