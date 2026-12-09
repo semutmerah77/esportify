@@ -56,6 +56,18 @@ class LoginController extends Controller
             ], 403);
         }
 
+        // Fase 3 PB-12: cek sanksi suspend (R17.11, R17.12).
+        // Suspend 7/30 hari yang sudah lewat otomatis Aktif kembali; selain itu login ditolak
+        // dan FE menampilkan halaman informasi suspend.
+        if ($user->cekMasaSuspend()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Akun kamu sedang disuspend.',
+                'kode' => 'akun_disuspend',
+                'data' => $user->infoSuspend(),
+            ], 403);
+        }
+
         // Simpan waktu login terakhir
         $user->terakhir_login = now();
         $user->save();

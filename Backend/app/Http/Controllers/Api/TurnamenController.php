@@ -32,7 +32,7 @@ class TurnamenController extends Controller
         // Status disimpan di turnamen.status (keputusan SA Sprint 2):
         // "berlangsung" diset BracketService::terapkanBerlangsung,
         // "selesai" saat hasil akhir ditetapkan.
-        return in_array($statusTersimpan, ['berlangsung', 'selesai', 'dibatalkan'], true)
+            return in_array($statusTersimpan, ['berlangsung', 'selesai', 'dibatalkan', 'dihentikan'], true)
             ? $statusTersimpan
             : 'pendaftaran';
     }
@@ -130,7 +130,7 @@ class TurnamenController extends Controller
             // Modul 2). Status di detail tetap "berlangsung" sampai
             // bracket menemukan pemenang (Sprint 3).
             ->filter(function ($t) {
-                if (in_array($t['status'], ['selesai', 'dibatalkan'], true)) {
+                if (in_array($t['status'], ['selesai', 'dibatalkan', 'dihentikan'], true)) {
                     return false;
                 }
 

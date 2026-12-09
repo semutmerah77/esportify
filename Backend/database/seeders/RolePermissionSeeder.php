@@ -53,6 +53,9 @@ class RolePermissionSeeder extends Seeder
             
             // Fase 3 PB-02: Moderasi Pengajuan Komunitas
             'verifikasi_pengajuan_komunitas',
+            
+            // Fase 3 PB-11 & PB-12: Tinjau Laporan & Sanksi
+            'tinjau_laporan_objek',
         ];
 
         // Permission untuk Player
@@ -122,6 +125,8 @@ class RolePermissionSeeder extends Seeder
             'kelola_komunitas',
             // Fase 3 PB-08: Laporan Konten
             'laporkan_konten',
+            // Fase 3 PB-10: Pelaporan Komunitas, Turnamen, dan Akun
+            'laporkan_objek',
         ];
 
         $admin = Role::findByName('admin', 'web');

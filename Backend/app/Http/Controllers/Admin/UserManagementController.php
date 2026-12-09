@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\RiwayatSanksi;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -19,6 +20,8 @@ class UserManagementController extends Controller
             'username',
             'email',
             'status',
+            'status_akun',
+            'suspend_berakhir',
             'terakhir_login',
             'created_at',
             'updated_at'
@@ -101,6 +104,8 @@ class UserManagementController extends Controller
             'username',
             'email',
             'status',
+            'status_akun',
+            'suspend_berakhir',
             'terakhir_login',
             'created_at',
             'updated_at'
@@ -112,6 +117,12 @@ class UserManagementController extends Controller
                 'message' => 'User tidak ditemukan.',
             ], 404);
         }
+
+        // Fase 3 PB-12 (TSK-127): riwayat sanksi akun di Kelola User (R17.09)
+        $user->setAttribute(
+            'riwayat_sanksi',
+            RiwayatSanksi::getRiwayatSanksi($user->id_user)->map(fn (RiwayatSanksi $r) => $r->format())->values()
+        );
 
         return response()->json([
             'success' => true,

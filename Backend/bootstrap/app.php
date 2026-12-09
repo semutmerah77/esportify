@@ -11,6 +11,7 @@ use Spatie\Permission\Middleware\RoleOrPermissionMiddleware;
 
 use App\Http\Middleware\CheckAdminPengajuanDeadline;
 use App\Http\Middleware\CheckAdminPembatalanDeadline;
+use App\Http\Middleware\CekStatusAkun;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -25,6 +26,9 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->redirectGuestsTo(
             fn (Request $request) => $request->is('api/*') ? null : '/login'
         );
+
+        // Fase 3 PB-12: akun yang sedang disuspend tidak dapat memakai sesi yang masih aktif.
+        $middleware->appendToGroup('api', CekStatusAkun::class);
 
         // Alias middleware.
         $middleware->alias([

@@ -89,8 +89,9 @@ class PostingKomunitas extends Model
      * dilaporkan_saya: posting yang pernah dilaporkan Player ini disembunyikan darinya (R15.06, PB-08).
      * sorot (PB-08 Lihat Konten): posting itu ditaruh paling atas di halaman 1 dan tidak muncul lagi
      * di urutan normal. Controller hanya meneruskan sorot untuk Admin Komunitas.
+     * id_player null: Admin Platform melihat beranda dalam mode lihat saja (PB-11, R17.02).
      */
-    public static function getBerandaKomunitas(int $idKomunitas, int $idPlayer, ?int $sorot = null): LengthAwarePaginator
+    public static function getBerandaKomunitas(int $idKomunitas, ?int $idPlayer, ?int $sorot = null): LengthAwarePaginator
     {
         return static::with('player.user:id_user,username')
             ->withCount('komentarAktif as jumlah_komentar')
