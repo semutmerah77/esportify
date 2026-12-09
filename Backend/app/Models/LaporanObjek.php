@@ -173,6 +173,24 @@ class LaporanObjek extends Model
             ->get();
     }
 
+    /**
+     * SD Tinjau Laporan Komunitas/Turnamen/Akun: getKategoriTerbanyak(jenis_objek, id_objek) : string — R17.03, R17.07.
+     * Kategori laporan Menunggu yang paling banyak dilaporkan; jika jumlahnya sama, yang paling awal dilaporkan.
+     * Null jika tidak ada laporan Menunggu.
+     */
+    public static function getKategoriTerbanyak(string $jenisObjek, int $idObjek): ?string
+    {
+        return DB::table('laporan_objek')
+            ->where('jenis_objek', $jenisObjek)
+            ->where('id_objek', $idObjek)
+            ->where('status_laporan', self::STATUS_MENUNGGU)
+            ->groupBy('kategori_laporan')
+            ->select('kategori_laporan', DB::raw('COUNT(*) as jumlah'), DB::raw('MIN(created_at) as laporan_pertama'))
+            ->orderByDesc('jumlah')
+            ->orderBy('laporan_pertama')
+            ->first()?->kategori_laporan;
+    }
+
     /** Ringkasan kategori laporan Menunggu untuk satu objek (terbanyak di atas). */
     public static function getRingkasanKategori(string $jenisObjek, int $idObjek): Collection
     {
