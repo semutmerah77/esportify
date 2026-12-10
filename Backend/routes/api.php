@@ -72,6 +72,9 @@ use App\Http\Controllers\Player\LaporanKontenController;
 use App\Http\Controllers\Admin\VerifikasiKomunitasController;
 use App\Http\Controllers\Player\LaporanObjekController;
 use App\Http\Controllers\Admin\TinjauLaporanController;
+use App\Http\Controllers\Player\BandingController;
+use App\Http\Controllers\Admin\BandingController as AdminBandingController;
+use App\Http\Controllers\Admin\DashboardAdminController;
 
 // ==========================================
 // AUTHENTICATION
@@ -80,6 +83,13 @@ use App\Http\Controllers\Admin\TinjauLaporanController;
 Route::post('/register', [RegisterController::class, 'register']);
 
 Route::post('/login', [LoginController::class, 'login']);
+
+// Fase 3 PB-14: Ajukan Banding — hanya dengan token khusus banding dari respons login akun yang disuspend
+// (dibatasi di middleware CekStatusAkun & controller; multipart/form-data)
+Route::post('/banding/{id_riwayat_sanksi}', [BandingController::class, 'ajukanBanding'])
+    ->whereNumber('id_riwayat_sanksi')
+    ->middleware('auth:sanctum')
+    ->name('banding.ajukan');
 
 Route::post('/logout', [LoginController::class, 'logout'])
     ->middleware('auth:sanctum');
@@ -1142,6 +1152,27 @@ Route::middleware(['auth:sanctum', 'role:admin'])
                     ->whereNumber('id_objek');
             });
     });
+
+    // ==========================================
+    // FASE 3 PB-14: TINJAU BANDING (Inbox di halaman Laporan)
+    // TETAP BISA DIAKSES MESKIPUN TENGGAT HABIS
+    // ==========================================
+
+    Route::middleware('permission:tinjau_banding')->prefix('banding')->group(function () {
+        Route::get('/jumlah-menunggu', [AdminBandingController::class, 'lihatJumlahBandingMenunggu']);
+        Route::get('/', [AdminBandingController::class, 'lihatDaftarBanding']);
+        Route::get('/{id_banding}', [AdminBandingController::class, 'lihatDetailBanding'])->whereNumber('id_banding');
+        Route::post('/{id_banding}/terima', [AdminBandingController::class, 'terimaBanding'])->whereNumber('id_banding');
+        Route::post('/{id_banding}/tolak', [AdminBandingController::class, 'tolakBanding'])->whereNumber('id_banding');
+    });
+
+    // ==========================================
+    // FASE 3 PB-15: DASHBOARD ADMIN (5 kartu ringkasan)
+    // TETAP BISA DIAKSES MESKIPUN TENGGAT HABIS
+    // ==========================================
+
+    Route::get('/dashboard/ringkasan', [DashboardAdminController::class, 'lihatDashboardAdmin'])
+        ->middleware('permission:lihat_dashboard_admin');
 
 
 

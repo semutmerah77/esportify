@@ -38,6 +38,7 @@ class TinjauLaporanController extends Controller
     /**
      * GET /admin/laporan-objek/{jenis_objek}?page=
      * Class Admin: lihatDaftarLaporanObjek(jenis_objek) — tab Turnamen, Komunitas, Akun (R17.01).
+     * Urut jumlah pelapor terbanyak, lalu laporan terakhir terbaru; tiap baris membawa kategori_terbanyak.
      */
     public function lihatDaftarLaporanObjek(Request $request, $jenisObjek)
     {
@@ -55,6 +56,8 @@ class TinjauLaporanController extends Controller
                 'jenis_objek' => $jenisObjek,
                 'id_objek' => (int) $l->id_objek,
                 'jumlah_pelapor' => (int) $l->jumlah_pelapor,
+                // Kolom "Kategori Terbanyak" pada daftar laporan
+                'kategori_terbanyak' => $l->kategori_terbanyak,
                 'laporan_pertama' => $l->laporan_pertama ? (string) $l->laporan_pertama : null,
                 'laporan_terakhir' => $l->laporan_terakhir ? (string) $l->laporan_terakhir : null,
                 'objek' => $ringkasan[(int) $l->id_objek] ?? null,

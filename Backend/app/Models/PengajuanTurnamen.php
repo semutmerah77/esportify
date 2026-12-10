@@ -157,5 +157,11 @@ class PengajuanTurnamen extends Model
             'id_sumber'
         )->using(PengajuanSumberPendanaan::class);
     }
+
+    /** Fase 3 PB-15 — SD Melihat Dashboard Admin: hitungPengajuanMenunggu() (R19.02). */
+    public static function hitungPengajuanMenunggu(): int
+    {
+        return static::whereIn('status', ['Menunggu Verifikasi', 'Sedang ditinjau'])->count();
+    }
 }
 ?>

@@ -122,12 +122,12 @@ class LaporanObjek extends Model
 
     /**
      * SD Tinjau Laporan: getDaftarObjekTerlapor(jenis_objek) — R17.01.
-     * Laporan Menunggu per objek: COUNT(DISTINCT id_pelapor), urut jumlah pelapor terbanyak,
-     * lalu yang paling awal dilaporkan. Tanpa batas minimum (tanpa HAVING).
+     * Laporan Menunggu per objek: COUNT(DISTINCT id_pelapor), kategori_terbanyak, laporan_terakhir;
+     * urut jumlah_pelapor DESC, laporan_terakhir DESC (SD 25–27 terbaru). Tanpa batas minimum (tanpa HAVING).
      */
     public static function getDaftarObjekTerlapor(string $jenisObjek): LengthAwarePaginator
     {
-        return DB::table('laporan_objek')
+        $daftar = DB::table('laporan_objek')
             ->where('jenis_objek', $jenisObjek)
             ->where('status_laporan', self::STATUS_MENUNGGU)
             ->groupBy('id_objek')
@@ -138,9 +138,29 @@ class LaporanObjek extends Model
                 DB::raw('MAX(created_at) as laporan_terakhir'),
             ])
             ->orderByDesc('jumlah_pelapor')
-            ->orderBy('laporan_pertama')
+            ->orderByDesc('laporan_terakhir')
             ->orderBy('id_objek')
             ->paginate(self::PER_HALAMAN);
+
+        // kategori_terbanyak per objek dalam satu query (aturan sama dengan getKategoriTerbanyak)
+        $daftarId = collect($daftar->items())->pluck('id_objek')->all();
+        $kategoriTerbanyak = $daftarId ? DB::table('laporan_objek')
+            ->where('jenis_objek', $jenisObjek)
+            ->whereIn('id_objek', $daftarId)
+            ->where('status_laporan', self::STATUS_MENUNGGU)
+            ->groupBy('id_objek', 'kategori_laporan')
+            ->select('id_objek', 'kategori_laporan', DB::raw('COUNT(*) as jumlah'), DB::raw('MIN(created_at) as laporan_pertama'))
+            ->orderByDesc('jumlah')
+            ->orderBy('laporan_pertama')
+            ->get()
+            ->groupBy('id_objek')
+            ->map(fn ($k) => $k->first()->kategori_laporan) : collect();
+
+        $daftar->getCollection()->each(function ($objek) use ($kategoriTerbanyak) {
+            $objek->kategori_terbanyak = $kategoriTerbanyak[$objek->id_objek] ?? null;
+        });
+
+        return $daftar;
     }
 
     /**
@@ -247,13 +267,18 @@ class LaporanObjek extends Model
             ]);
     }
 
-    /** Jumlah laporan Menunggu untuk satu objek. */
-    public static function jumlahMenunggu(string $jenisObjek, int $idObjek): int
+    /**
+     * SD Melihat Dashboard Admin: hitungLaporanMenunggu() — COUNT(DISTINCT jenis_objek, id_objek)
+     * untuk laporan Menunggu (jumlah objek yang menunggu tinjauan, R19.02).
+     */
+    public static function hitungLaporanMenunggu(): int
     {
-        return static::where('jenis_objek', $jenisObjek)
-            ->where('id_objek', $idObjek)
+        $objekMenunggu = DB::table('laporan_objek')
             ->where('status_laporan', self::STATUS_MENUNGGU)
-            ->count();
+            ->select('jenis_objek', 'id_objek')
+            ->distinct();
+
+        return DB::query()->fromSub($objekMenunggu, 'objek_menunggu')->count();
     }
 
     public function format(): array

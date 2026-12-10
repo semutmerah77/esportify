@@ -111,21 +111,20 @@ class User extends Authenticatable
     }
 
     /**
-     * Cek masa suspend saat login dan di middleware auth (TSK-129, tanpa scheduler).
-     * Suspend 7/30 hari yang sudah lewat → akun otomatis Aktif kembali.
+     * SD Ajukan Banding / Lanjutan: cekSuspend(id_user) — dipakai saat login dan di middleware auth (R17.12).
+     * Suspend 7/30 hari yang sudah lewat → akun otomatis Aktif kembali (tanpa scheduler).
      * Mengembalikan true jika akun masih dalam masa suspend.
+     * (Menggantikan cekMasaSuspend() dari PB-12 agar tidak ada method dobel.)
      */
-    public function cekMasaSuspend(): bool
+    public static function cekSuspend(int $idUser): bool
     {
-        if ($this->status_akun !== self::STATUS_AKUN_SUSPEND) {
+        $user = static::find($idUser, ['id_user', 'status_akun', 'suspend_berakhir']);
+        if (!$user || $user->status_akun !== self::STATUS_AKUN_SUSPEND) {
             return false;
         }
 
-        if ($this->suspend_berakhir !== null && now()->gte($this->suspend_berakhir)) {
-            $this->forceFill([
-                'status_akun' => self::STATUS_AKUN_AKTIF,
-                'suspend_berakhir' => null,
-            ])->save();
+        if ($user->suspend_berakhir !== null && now()->gte($user->suspend_berakhir)) {
+            static::unsuspend($idUser);
 
             return false;
         }
@@ -133,16 +132,24 @@ class User extends Authenticatable
         return true;
     }
 
+    /** SD Tinjau Banding: unsuspend(id_user) — status_akun = 'Aktif', suspend_berakhir = NULL. */
+    public static function unsuspend(int $idUser): bool
+    {
+        return static::whereKey($idUser)->update([
+            'status_akun' => self::STATUS_AKUN_AKTIF,
+            'suspend_berakhir' => null,
+        ]) > 0;
+    }
+
     /**
-     * Informasi untuk halaman informasi suspend (TSK-133): sanksi suspend terakhir.
+     * Informasi untuk halaman informasi suspend (R17.13): sanksi Suspend aktif (getSanksiAktif)
+     * beserta status banding (getBandingBySanksi). boleh_banding = belum pernah mengajukan untuk sanksi ini.
      */
     public function infoSuspend(): array
     {
-        $sanksi = $this->riwayatSanksi()
-            ->whereIn('tingkat_sanksi', array_keys(RiwayatSanksi::LAMA_SUSPEND_HARI))
-            ->orderByDesc('tanggal_mulai')
-            ->orderByDesc('id_riwayat_sanksi')
-            ->first();
+        // SD: getSanksiAktif(id_user) → getBandingBySanksi(id_riwayat_sanksi)
+        $sanksi = RiwayatSanksi::getSanksiAktif($this->id_user);
+        $banding = $sanksi ? Banding::getBandingBySanksi($sanksi->id_riwayat_sanksi) : null;
 
         return [
             'id_riwayat_sanksi' => $sanksi?->id_riwayat_sanksi,
@@ -151,6 +158,25 @@ class User extends Authenticatable
             'tanggal_mulai' => $sanksi?->tanggal_mulai?->toDateTimeString(),
             'tanggal_berakhir' => $this->suspend_berakhir?->toDateTimeString(),
             'selamanya' => $this->suspend_berakhir === null,
+            // null → tampilkan tombol Ajukan Banding; Menunggu / Ditolak → tanpa tombol
+            'banding' => $banding?->formatStatus(),
+            'boleh_banding' => $sanksi !== null && $banding === null,
+        ];
+    }
+
+    /** Token khusus banding: hanya untuk POST /banding/{id_riwayat_sanksi}, kedaluwarsa otomatis. */
+    public const NAMA_TOKEN_BANDING = 'token-banding';
+    public const MENIT_TOKEN_BANDING = 30;
+
+    /** Buat token khusus banding (token banding lama milik akun ini dicabut). */
+    public function buatTokenBanding(): array
+    {
+        $this->tokens()->where('name', self::NAMA_TOKEN_BANDING)->delete();
+        $berakhir = now()->addMinutes(self::MENIT_TOKEN_BANDING);
+
+        return [
+            'token_banding' => $this->createToken(self::NAMA_TOKEN_BANDING, ['banding'], $berakhir)->plainTextToken,
+            'token_banding_berakhir' => $berakhir->toDateTimeString(),
         ];
     }
 

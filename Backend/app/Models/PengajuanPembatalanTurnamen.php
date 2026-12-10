@@ -63,4 +63,10 @@ class PengajuanPembatalanTurnamen extends Model
     {
         return $query->where('status_pengajuan', self::STATUS_MENUNGGU);
     }
+
+    /** Fase 3 PB-15 — SD Melihat Dashboard Admin: hitungPembatalanMenunggu() (R19.02). */
+    public static function hitungPembatalanMenunggu(): int
+    {
+        return static::where('status_pengajuan', self::STATUS_MENUNGGU)->count();
+    }
 }
