@@ -44,6 +44,9 @@ import PostDetail from "./pages/komunitas/PostDetail";
 import AdminCommunitySubmissions from "./pages/admin/AdminCommunitySubmissions";
 import Terms from "./pages/Terms";
 import SuspendInfo from "./pages/SuspendInfo";
+import AppealForm from "./pages/AppealForm";
+import AdminAppeals from "./pages/admin/AdminAppeals";
+import AdminAppealDetail from "./pages/admin/AdminAppealDetail";
 import AdminReports from "./pages/admin/AdminReports";
 import AdminReportDetail from "./pages/admin/AdminReportDetail";
 import AdminReportObjectView from "./pages/admin/AdminReportObjectView";
@@ -57,6 +60,7 @@ function App() {
         <Route path="/login" element={<Login />} />
         <Route path="/syarat-dan-ketentuan" element={<Terms />} />
         <Route path="/akun-disuspend" element={<SuspendInfo />} />
+        <Route path="/akun-disuspend/banding" element={<AppealForm />} />
 
         {/* Publik: guest boleh melihat daftar turnamen.
             Klik "Lihat Detail" akan diarahkan ke login oleh ProtectedRoute. */}
@@ -142,6 +146,8 @@ function App() {
               element={<AdminCommunitySubmissions />}
             />
             <Route path="laporan" element={<AdminReports />} />
+            <Route path="laporan/banding" element={<AdminAppeals />} />
+            <Route path="laporan/banding/:id" element={<AdminAppealDetail />} />
             <Route path="laporan/:jenis/:id" element={<AdminReportDetail />} />
             <Route
               path="laporan/:jenis/:id/objek"

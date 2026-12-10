@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import Icon from "../icon";
 import { REPORT_CATEGORIES, reportObject } from "../../services/reportApi";
+import { ProofPreview } from "./ReportBits";
 import "../../styles/report.css";
 
 const MAX_NOTE = 500;
@@ -20,6 +21,7 @@ function ReportObjectDialog({ kind, id, name, onDone, onFail, onClose }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(""); // error bukti / umum
   const [noteError, setNoteError] = useState("");
+  const [preview, setPreview] = useState(""); // URL foto yang sedang dilihat
   const inputRef = useRef(null);
   const other = category === "Lainnya";
   const noteMissing = other && note.trim() === "";
@@ -190,7 +192,13 @@ function ReportObjectDialog({ kind, id, name, onDone, onFail, onClose }) {
             )}
             {files.map((f, i) => (
               <span key={f.url} className="ro-thumb">
-                <img src={f.url} alt={`Bukti ${i + 1}`} />
+                <img
+                  src={f.url}
+                  alt={`Bukti ${i + 1}`}
+                  className="ro-thumb-img"
+                  title="Lihat foto"
+                  onClick={() => setPreview(f.url)}
+                />
                 <button
                   type="button"
                   aria-label="Hapus bukti"
@@ -236,6 +244,7 @@ function ReportObjectDialog({ kind, id, name, onDone, onFail, onClose }) {
           </button>
         </div>
       </div>
+      {preview && <ProofPreview url={preview} onClose={() => setPreview("")} />}
     </div>
   );
 }

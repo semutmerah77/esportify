@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Navigate, useLocation, useNavigate } from "react-router-dom";
 import AuthShell from "../components/auth/AuthShell";
 import Icon from "../components/icon";
@@ -5,12 +6,14 @@ import { clearSuspendInfo, readSuspendInfo } from "../services/suspendStore";
 import { shortDate } from "../utils/shortDate";
 import "../styles/report.css";
 
-// PB-12 (TSK-133, R17.13): halaman informasi suspend saat akun yang disuspend mencoba login.
-// Status banding: belum mengajukan / Menunggu / Ditolak. Tombol Ajukan Banding menyusul di PB-14.
+// PB-12 (TSK-133, R17.13) + PB-14: halaman informasi suspend saat akun yang disuspend mencoba login.
+// Status banding: belum mengajukan (tombol Ajukan Banding) / Menunggu / Ditolak.
 function SuspendInfo() {
   const navigate = useNavigate();
   const location = useLocation();
   const info = location.state?.suspend ?? readSuspendInfo();
+  // Popup "Banding terkirim" setelah kembali dari form banding
+  const [sent, setSent] = useState(location.state?.sent === true);
 
   // Dibuka langsung tanpa data suspend: kembali ke login
   if (!info) return <Navigate to="/login" replace />;
@@ -18,10 +21,17 @@ function SuspendInfo() {
   const forever = info.selamanya === true || !info.tanggal_berakhir;
   const appeal = info.banding ?? null;
   const appealStatus = String(appeal?.status_banding ?? "").toLowerCase();
+  const canAppeal = !appeal && info.boleh_banding === true;
 
   const backToLogin = () => {
     clearSuspendInfo();
     navigate("/login", { replace: true });
+  };
+
+  const closeSent = () => {
+    setSent(false);
+    // Hapus tanda "sent" agar popup tidak muncul lagi saat refresh / kembali
+    navigate(location.pathname, { replace: true, state: { suspend: info } });
   };
 
   return (
@@ -98,10 +108,47 @@ function SuspendInfo() {
           )}
         </div>
 
-        <button type="button" className="sp-btn" onClick={backToLogin}>
+        {canAppeal && (
+          <button
+            type="button"
+            className="sp-btn primary"
+            onClick={() =>
+              navigate("/akun-disuspend/banding", { state: { suspend: info } })
+            }
+          >
+            Ajukan Banding
+          </button>
+        )}
+        <button
+          type="button"
+          className={`sp-btn ${canAppeal ? "next" : ""}`}
+          onClick={backToLogin}
+        >
           Kembali ke Login
         </button>
       </div>
+
+      {sent && (
+        <div
+          className="sp-ov"
+          onMouseDown={(e) => e.target === e.currentTarget && closeSent()}
+        >
+          <div className="sp-done" role="dialog" aria-modal="true">
+            <span className="sp-done-ic">
+              <Icon name="check" size={20} />
+            </span>
+            <h3>Banding terkirim</h3>
+            <p>Banding kamu akan ditinjau oleh Admin Platform.</p>
+            <button
+              type="button"
+              className="sp-btn primary"
+              onClick={closeSent}
+            >
+              OK
+            </button>
+          </div>
+        </div>
+      )}
     </AuthShell>
   );
 }

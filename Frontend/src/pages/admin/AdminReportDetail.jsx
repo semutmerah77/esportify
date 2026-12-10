@@ -63,9 +63,18 @@ function ReportTable({ title, reports, onPreview }) {
                           key={p.id ?? i}
                           type="button"
                           aria-label={`Lihat bukti ${i + 1}`}
+                          title="Lihat foto"
                           onClick={() => onPreview(p.url)}
                         >
                           <Icon name="image" size={13} />
+                          <img
+                            src={p.url}
+                            alt={`Bukti ${i + 1}`}
+                            loading="lazy"
+                            onError={(e) =>
+                              (e.currentTarget.style.display = "none")
+                            }
+                          />
                         </button>
                       ))}
                     </span>
