@@ -2,6 +2,29 @@ import { useState } from "react";
 import { NavLink, useLocation } from "react-router-dom";
 import Icon from "../icon";
 
+const DashboardIcon = () => (
+  <svg
+    width="16"
+    height="16"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    className="icon"
+    aria-hidden="true"
+  >
+    <rect x="2" y="4" width="20" height="16" rx="2" />
+    <path d="M9 8.5v3h3" />
+    <path d="M12 11.5a3 3 0 1 1-3-3" />
+    <path d="M15 9h3" />
+    <path d="M15 12h3" />
+    <path d="M6 16h6" />
+    <path d="M15 16h3" />
+  </svg>
+);
+
 const navClass = ({ isActive }) =>
   isActive ? "admin-nav-item active" : "admin-nav-item";
 
@@ -36,6 +59,25 @@ function AdminSidebar({ open, locked, onNavigate, onLogout }) {
 
   return (
     <aside className={`admin-sidebar ${open ? "open" : ""}`}>
+      {/* PB-15: Dashboard Admin */}
+      {locked ? (
+        <div
+          className="admin-nav-item locked"
+          aria-disabled="true"
+          title="Terkunci sampai pengajuan prioritas selesai"
+        >
+          <DashboardIcon /> Dashboard
+          <Icon name="lock" size={14} />
+        </div>
+      ) : (
+        <NavLink
+          to="/admin/dashboard"
+          className={navClass}
+          onClick={onNavigate}
+        >
+          <DashboardIcon /> Dashboard
+        </NavLink>
+      )}
       {locked ? (
         <Locked icon="users" label="User Management" />
       ) : (

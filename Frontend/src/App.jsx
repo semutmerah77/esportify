@@ -48,6 +48,7 @@ import AppealForm from "./pages/AppealForm";
 import AdminAppeals from "./pages/admin/AdminAppeals";
 import AdminAppealDetail from "./pages/admin/AdminAppealDetail";
 import AdminReports from "./pages/admin/AdminReports";
+import AdminDashboard from "./pages/admin/AdminDashboard";
 import AdminReportDetail from "./pages/admin/AdminReportDetail";
 import AdminReportObjectView from "./pages/admin/AdminReportObjectView";
 
@@ -129,7 +130,8 @@ function App() {
         {/* Khusus admin. Backend tetap menolak dengan 403 kalau bukan admin. */}
         <Route element={<ProtectedRoute adminOnly />}>
           <Route path="/admin" element={<AdminLayout />}>
-            <Route index element={<Navigate to="/admin/users" replace />} />
+            <Route index element={<Navigate to="/admin/dashboard" replace />} />
+            <Route path="dashboard" element={<AdminDashboard />} />
             <Route path="users" element={<AdminUsers />} />
             <Route path="roles" element={<AdminRoles />} />
             <Route path="permissions" element={<AdminPermissions />} />

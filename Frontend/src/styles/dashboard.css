@@ -1,0 +1,216 @@
+/* ===== PB-15: Dashboard Admin (prefix db-) ===== */
+.db-page {
+  color: #e6ebf5;
+}
+.admin-title.db-title {
+  margin-bottom: 18px;
+}
+
+/* Banner selamat datang */
+.db-hero {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 34px 32px;
+  border-radius: 16px;
+  background:
+    radial-gradient(
+      circle at 90% 50%,
+      rgba(139, 92, 246, 0.35),
+      transparent 45%
+    ),
+    linear-gradient(100deg, #1e3a8a 0%, #312e81 55%, #4c1d95 100%);
+  color: #fff;
+}
+.db-hero h2 {
+  margin: 0;
+  font-size: 26px;
+  font-weight: 700;
+}
+.db-hero p {
+  margin: 8px 0 0;
+  font-size: 14px;
+  color: #c7d2fe;
+}
+.db-hero-total {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  text-align: right;
+}
+.db-hero-total b {
+  font-size: 46px;
+  line-height: 1;
+  font-weight: 800;
+}
+.db-hero-total small {
+  margin-top: 8px;
+  font-size: 13px;
+  color: #c7d2fe;
+}
+
+.db-label {
+  margin: 28px 0 14px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  color: #8a94ab;
+}
+
+/* Kartu */
+.db-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 24px;
+}
+.db-card {
+  --tone: #3b82f6;
+  --tint: rgba(59, 130, 246, 0.16);
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-height: 200px;
+  padding: 24px 24px 20px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-left: 3px solid var(--tone);
+  border-radius: 14px;
+  background:
+    radial-gradient(circle at 85% 20%, var(--tint), transparent 55%),
+    linear-gradient(135deg, var(--tint), #141a29 70%);
+  color: #e6ebf5;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    transform 0.15s ease,
+    border-color 0.15s ease;
+}
+.db-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--tone);
+}
+.db-card:focus-visible {
+  outline: 2px solid var(--tone);
+  outline-offset: 2px;
+}
+.db-card.blue {
+  --tone: #3b82f6;
+  --tint: rgba(59, 130, 246, 0.18);
+}
+.db-card.amber {
+  --tone: #f59e0b;
+  --tint: rgba(245, 158, 11, 0.2);
+}
+.db-card.purple {
+  --tone: #a855f7;
+  --tint: rgba(168, 85, 247, 0.2);
+}
+.db-card.red {
+  --tone: #ef4444;
+  --tint: rgba(239, 68, 68, 0.2);
+}
+.db-card-ic {
+  position: absolute;
+  top: 24px;
+  right: 24px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
+  background: var(--tint);
+  color: var(--tone);
+}
+.db-card-title {
+  font-size: 14px;
+  color: #e6ebf5;
+}
+.db-card-num {
+  margin-top: 6px;
+  font-size: 46px;
+  line-height: 1.1;
+  font-weight: 800;
+  color: var(--tone);
+}
+.db-card-cap {
+  margin-top: 6px;
+  font-size: 12px;
+  color: #9aa5bd;
+}
+.db-card-link {
+  align-self: flex-end;
+  margin-top: auto;
+  padding: 5px 14px;
+  border-radius: 999px;
+  background: var(--tint);
+  font-size: 12px;
+  color: var(--tone);
+}
+
+/* Skeleton & error */
+.db-skel {
+  display: block;
+  border-radius: 8px;
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0.06) 25%,
+    rgba(255, 255, 255, 0.14) 50%,
+    rgba(255, 255, 255, 0.06) 75%
+  );
+  background-size: 200% 100%;
+  animation: db-shimmer 1.3s infinite;
+}
+.db-skel-num {
+  width: 64px;
+  height: 46px;
+  margin-top: 8px;
+}
+.db-skel-total {
+  width: 72px;
+  height: 46px;
+}
+@keyframes db-shimmer {
+  to {
+    background-position: -200% 0;
+  }
+}
+.db-error {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+  padding: 12px 16px;
+  border: 1px solid #5a2a33;
+  border-radius: 8px;
+  background: #2a1219;
+  font-size: 14px;
+  color: #f3c3c8;
+}
+.db-error button {
+  padding: 6px 14px;
+  border: 1px solid #5a2a33;
+  border-radius: 8px;
+  background: transparent;
+  color: #fff;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+@media (max-width: 900px) {
+  .db-grid {
+    grid-template-columns: 1fr;
+  }
+  .db-hero {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .db-hero-total {
+    align-items: flex-start;
+    text-align: left;
+  }
+}
