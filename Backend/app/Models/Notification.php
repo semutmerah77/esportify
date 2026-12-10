@@ -566,7 +566,7 @@ class Notification extends DatabaseNotification
         $idObjek = (int) $pertama->id_objek;
 
         // Tautan (tabel notifikasi SA): komunitas & turnamen → tanpa tautan (objek sudah dihentikan),
-        // akun → profil player tersebut.
+        // akun → profil player tersebut (route FE /player/{id_player}).
         $idPlayer = null;
         [$nama, $tautan] = match ($jenis) {
             LaporanObjek::JENIS_KOMUNITAS => [
@@ -576,12 +576,12 @@ class Notification extends DatabaseNotification
             ],
             LaporanObjek::JENIS_TURNAMEN => [
                 '"' . Turnamen::with('pengajuan:id_pengajuan,nama_turnamen')
-                   ->find($idObjek)?->pengajuan?->nama_turnamen . '"',
+                    ->find($idObjek)?->pengajuan?->nama_turnamen . '"',
                 null,
             ],
             default => [
                 '@' . User::whereKey($idObjek)->value('username'),
-                ($idPlayer = Player::where('id_user', $idObjek)->value('id_player')) ? "/players/{$idPlayer}" : null,
+                ($idPlayer = Player::where('id_user', $idObjek)->value('id_player')) ? "/player/{$idPlayer}" : null,
             ],
         };
 
@@ -631,12 +631,13 @@ class Notification extends DatabaseNotification
 
     /**
      * Fase 3 PB-12 — SD Tinjau Laporan Akun: buatNotifikasiPeringatan(id_user, alasan) — R16.05.
-     * Sanksi Peringatan: notifikasi berisi alasan. Tombol Ajukan Banding menyusul di PB-14 (menunggu keputusan SA).
+     * Sanksi Peringatan: notifikasi berisi alasan, tanpa tombol Ajukan Banding (Peringatan tidak dapat dibanding, R18.01).
      */
     public static function buatNotifikasiPeringatan(int $idUser, string $alasan): void
     {
         static::kirim([$idUser], self::JENIS_PERINGATAN_AKUN, [
             'judul' => 'Peringatan dari Admin Platform',
+            // alasan = kategori terbanyak, atau keterangan pelanggaran jika kategori Lainnya (R17.07)
             'pesan' => "Kamu mendapat Peringatan karena {$alasan}.",
             'pengirim' => ['peran' => self::PENGIRIM_ADMIN, 'nama' => 'Admin ESPORTIFY'],
             'terkait' => ['tipe' => 'akun', 'id' => $idUser, 'nama' => null],

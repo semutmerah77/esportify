@@ -114,4 +114,10 @@ class PengajuanKomunitas extends Model
             'tanggal_verifikasi' => now(),
         ]);
     }
+
+    /** Fase 3 PB-15 — SD Melihat Dashboard Admin: hitungPengajuanKomunitasMenunggu() (R19.02). */
+    public static function hitungPengajuanKomunitasMenunggu(): int
+    {
+        return static::where('status_pengajuan_komunitas', self::STATUS_MENUNGGU)->count();
+    }
 }

@@ -118,6 +118,9 @@ class PermissionSeeder extends Seeder
             'laporkan_objek',
             // Fase 3 PB-11 & PB-12: Tinjau Laporan & Sanksi (Admin Platform)
             'tinjau_laporan_objek',
+            // Fase 3 PB-14 & PB-15: Banding & Dashboard Admin
+            'tinjau_banding',
+            'lihat_dashboard_admin',
         ];
 
         foreach ($permissions as $permission) {

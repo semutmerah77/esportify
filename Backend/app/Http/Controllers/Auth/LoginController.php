@@ -56,15 +56,22 @@ class LoginController extends Controller
             ], 403);
         }
 
-        // Fase 3 PB-12: cek sanksi suspend (R17.11, R17.12).
-        // Suspend 7/30 hari yang sudah lewat otomatis Aktif kembali; selain itu login ditolak
-        // dan FE menampilkan halaman informasi suspend.
-        if ($user->cekMasaSuspend()) {
+        // Fase 3 PB-12 & PB-14: cekSuspend(id_user) (R17.11–R17.13).
+        // Suspend 7/30 hari yang sudah lewat otomatis Aktif kembali; selain itu akun tidak masuk ke aplikasi,
+        // FE menampilkan halaman informasi suspend beserta status banding (SD Ajukan Banding / Lanjutan).
+        // Belum pernah mengajukan banding → diberi token khusus banding (bukan token login biasa).
+        if (\App\Models\User::cekSuspend($user->id_user)) {
+            $user->refresh();
+            $infoSuspend = $user->infoSuspend();
+            $tokenBanding = $infoSuspend['boleh_banding']
+                ? $user->buatTokenBanding()
+                : ['token_banding' => null, 'token_banding_berakhir' => null];
+
             return response()->json([
                 'success' => false,
                 'message' => 'Akun kamu sedang disuspend.',
                 'kode' => 'akun_disuspend',
-                'data' => $user->infoSuspend(),
+                'data' => $infoSuspend + $tokenBanding,
             ], 403);
         }
 
