@@ -295,10 +295,4 @@ class Turnamen extends Model
 
         return $this->pendaftaran()->aktif()->count();
     }
-
-    /** SD Melihat Dashboard Admin: hitungTurnamenAktif() — status pendaftaran/berlangsung (R19.02). */
-    public static function hitungTurnamenAktif(): int
-    {
-        return static::whereIn('status', self::STATUS_AKTIF)->count();
-    }
 }
