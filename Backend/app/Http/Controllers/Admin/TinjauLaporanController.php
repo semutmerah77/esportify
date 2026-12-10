@@ -107,6 +107,11 @@ class TinjauLaporanController extends Controller
                 ->where('status_laporan', LaporanObjek::STATUS_MENUNGGU)
                 ->distinct()
                 ->count('id_pelapor'),
+            // Kartu objek: tanggal laporan terakhir (R17.01)
+            'laporan_terakhir' => LaporanObjek::where('jenis_objek', $jenisObjek)
+                ->where('id_objek', $idObjek)
+                ->where('status_laporan', LaporanObjek::STATUS_MENUNGGU)
+                ->max('created_at'),
             'ringkasan_kategori' => LaporanObjek::getRingkasanKategori($jenisObjek, $idObjek)->values(),
             'laporan' => collect($daftarLaporan->items())->map(fn (LaporanObjek $l) => $l->format())->values(),
         ];
