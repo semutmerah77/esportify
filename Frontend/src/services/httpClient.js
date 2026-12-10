@@ -1,21 +1,68 @@
 import { API_BASE_URL } from "../config/env";
-import { getToken } from "./tokenStorage";
+import * as tokenStorage from "./tokenStorage";
 import { homeCache } from "./homeCache";
 
 export class ApiError extends Error {
-  constructor(message, status = 0, fields = {}) {
+  constructor(message, status = 0, fields = {}, data = null, code = null) {
     super(message);
     this.name = "ApiError";
     this.status = status; // 0 = tidak sampai ke server
     this.fields = fields; // format Laravel: { field: ["pesan"] }
+    this.data = data; // isi "data" dari respons gagal (mis. 403/409)
+    this.code = code; // isi "kode" dari respons gagal (mis. "akun_disuspend")
   }
 }
+
+// PB-12: sesi berakhir karena akun disuspend saat sedang login.
+// BE mencabut token -> request berikutnya 401 (atau 403 kode "akun_disuspend").
+// FE menghapus token lalu mengarahkan ke halaman login.
+// Saat mencoba LOGIN dengan akun disuspend (belum ada token), Login.jsx yang
+// menampilkan halaman informasi suspend.
+const NOTICE_KEY = "esportify_suspend_notice";
+const PUBLIC_PATHS = [
+  "/",
+  "/login",
+  "/register",
+  "/syarat-dan-ketentuan",
+  "/akun-disuspend",
+];
+
+function endSession(notice = "") {
+  tokenStorage.clearToken();
+  try {
+    if (notice) sessionStorage.setItem(NOTICE_KEY, notice);
+  } catch {
+    /* abaikan */
+  }
+  if (!PUBLIC_PATHS.includes(window.location.pathname)) {
+    window.location.assign("/login");
+  }
+}
+
+// Pesan untuk halaman login: dibaca saat halaman dibuka, lalu dihapus
+export function readSuspendNotice() {
+  try {
+    return sessionStorage.getItem(NOTICE_KEY) || "";
+  } catch {
+    return "";
+  }
+}
+export function clearSuspendNotice() {
+  try {
+    sessionStorage.removeItem(NOTICE_KEY);
+  } catch {
+    /* abaikan */
+  }
+}
+
+const isSuspended = (status, data) =>
+  status === 403 && data?.kode === "akun_disuspend";
 
 export async function apiRequest(
   path,
   { method = "GET", body, keepalive = false, signal } = {},
 ) {
-  const token = getToken();
+  const token = tokenStorage.getToken();
   const isForm = body instanceof FormData;
   let response;
 
@@ -45,7 +92,18 @@ export async function apiRequest(
     return data;
   }
 
+  if (isSuspended(response.status, data)) {
+    if (token) endSession(data?.message || "Akun kamu sedang disuspend.");
+    throw new ApiError(
+      data?.message || "Akun kamu sedang disuspend.",
+      403,
+      {},
+      data?.data ?? null,
+      data?.kode,
+    );
+  }
   if (response.status === 401) {
+    if (token) endSession(); // token dicabut (mis. akun disuspend) / kedaluwarsa
     throw new ApiError(data?.message || "Tidak terautentikasi.", 401);
   }
   if (response.status === 422) {
@@ -53,6 +111,7 @@ export async function apiRequest(
       data?.message || "Data tidak valid.",
       422,
       data?.errors || {},
+      data?.data ?? null,
     );
   }
   if (response.status === 429) {
@@ -67,12 +126,18 @@ export async function apiRequest(
       response.status,
     );
   }
-  throw new ApiError(data?.message || "Permintaan gagal.", response.status);
+  throw new ApiError(
+    data?.message || "Permintaan gagal.",
+    response.status,
+    data?.errors || {},
+    data?.data ?? null,
+    data?.kode ?? null,
+  );
 }
 
 // Untuk file (gambar/PDF) yang butuh token. Mengembalikan Blob.
 export async function apiBlob(path, accept = "image/*") {
-  const token = getToken();
+  const token = tokenStorage.getToken();
   let response;
 
   try {
@@ -91,7 +156,12 @@ export async function apiBlob(path, accept = "image/*") {
   // Error dari Laravel tetap berbentuk JSON
   const data = await response.json().catch(() => null);
 
+  if (isSuspended(response.status, data)) {
+    if (token) endSession(data?.message || "Akun kamu sedang disuspend.");
+    throw new ApiError(data?.message || "Akun kamu sedang disuspend.", 403);
+  }
   if (response.status === 401) {
+    if (token) endSession();
     throw new ApiError(data?.message || "Tidak terautentikasi.", 401);
   }
   if (response.status === 403) {

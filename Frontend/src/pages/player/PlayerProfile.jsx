@@ -1,17 +1,40 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import Icon from "../../components/icon";
 import Avatar from "../../components/user/Avatar";
 import TrophyCards from "../../components/player/TrophyCards";
-import { getPlayerProfile } from "../../services/profileApi";
+import ReportObjectDialog from "../../components/report/ReportObjectDialog";
+import { FlagIcon, ResultDialog } from "../../components/report/ReportBits";
+import {
+  getPlayerProfile,
+  updateCachedPlayer,
+} from "../../services/profileApi";
 import { openChatWithPlayer } from "../../services/chatApi";
 import "../../styles/player-profile.css";
+import "../../styles/report.css";
 
 const GENDER_LABEL = {
   "laki-laki": "Laki-laki",
   perempuan: "Perempuan",
   rahasia: "Rahasia",
 };
+
+const DotsIcon = () => (
+  <svg
+    width="16"
+    height="16"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2"
+    strokeLinecap="round"
+    aria-hidden="true"
+  >
+    <circle cx="5" cy="12" r="1" />
+    <circle cx="12" cy="12" r="1" />
+    <circle cx="19" cy="12" r="1" />
+  </svg>
+);
 
 const initials = (name = "") =>
   name
@@ -77,6 +100,53 @@ function PlayerProfile() {
 
   const { data, error, missing } = state;
 
+  // PB-10: menu ⋯ "Laporkan Akun" (POST /akun/{id_user}/laporkan)
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [reporting, setReporting] = useState(false);
+  const [result, setResult] = useState(null); // { tone, title, text }
+  const menuRef = useRef(null);
+
+  useEffect(() => {
+    if (!menuOpen) return undefined;
+    const off = (e) =>
+      !menuRef.current?.contains(e.target) && setMenuOpen(false);
+    document.addEventListener("mousedown", off);
+    return () => document.removeEventListener("mousedown", off);
+  }, [menuOpen]);
+
+  const reported = (res) => {
+    setReporting(false);
+    const report = {
+      ...(data.report ?? {}),
+      canReport: false,
+      reported: true,
+      status: "Menunggu",
+      note: res.note,
+    };
+    updateCachedPlayer(id, { report });
+    setState((s) => ({ ...s, data: { ...s.data, report } }));
+    setResult({
+      tone: "success",
+      title: "Laporan terkirim",
+      text: res.message || res.note,
+    });
+  };
+
+  const reportFailed = (err) => {
+    setReporting(false);
+    // 403: sudah pernah melapor / tidak boleh melapor -> sembunyikan menu
+    if (err.status === 403) {
+      const report = { ...(data.report ?? {}), canReport: false };
+      updateCachedPlayer(id, { report });
+      setState((s) => ({ ...s, data: { ...s.data, report } }));
+    }
+    setResult({
+      tone: "error",
+      title: "Gagal melaporkan",
+      text: err.message || "Terjadi kesalahan. Coba lagi.",
+    });
+  };
+
   // PB-27: tombol "Kirim Pesan" -> buka/buat percakapan lalu langsung ke halaman pesan
   const [msgBusy, setMsgBusy] = useState(false);
   const [msgErr, setMsgErr] = useState("");
@@ -136,17 +206,52 @@ function PlayerProfile() {
               {data.bio && <p>{data.bio}</p>}
             </div>
             {!data.isSelf && (
-              // PB-27 (Chat): aksi tombol ini dipasang di PB-27
-              <button
-                type="button"
-                className="pp-msg-btn"
-                onClick={startChat}
-                disabled={msgBusy}
-              >
-                <Icon name="mail" size={16} /> Kirim Pesan
-              </button>
+              <div className="pp-hero-act">
+                {/* PB-27 (Chat) */}
+                <button
+                  type="button"
+                  className="pp-msg-btn"
+                  onClick={startChat}
+                  disabled={msgBusy}
+                >
+                  <Icon name="mail" size={16} /> Kirim Pesan
+                </button>
+                {data.report?.canReport && data.userId && (
+                  <div className="pp-menu" ref={menuRef}>
+                    <button
+                      type="button"
+                      className="pp-more"
+                      aria-label="Menu profil"
+                      aria-expanded={menuOpen}
+                      onClick={() => setMenuOpen((o) => !o)}
+                    >
+                      <DotsIcon />
+                    </button>
+                    {menuOpen && (
+                      <div className="pp-menu-pop" role="menu">
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => {
+                            setMenuOpen(false);
+                            setReporting(true);
+                          }}
+                        >
+                          <FlagIcon size={15} /> Laporkan Akun
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
             )}
           </section>
+
+          {data.report?.reported && data.report.note && (
+            <p className="lp-reported-note">
+              <Icon name="info" size={15} /> {data.report.note}
+            </p>
+          )}
 
           <section className="pr-card">
             <div className="pr-head">
@@ -195,6 +300,26 @@ function PlayerProfile() {
             )}
           </section>
         </>
+      )}
+
+      {reporting && data && (
+        <ReportObjectDialog
+          kind="akun"
+          id={data.userId}
+          name={`@${data.username}`}
+          onDone={reported}
+          onFail={reportFailed}
+          onClose={() => setReporting(false)}
+        />
+      )}
+      {result && (
+        <ResultDialog
+          tone={result.tone}
+          title={result.title}
+          text={result.text}
+          button="Tutup"
+          onClose={() => setResult(null)}
+        />
       )}
     </div>
   );

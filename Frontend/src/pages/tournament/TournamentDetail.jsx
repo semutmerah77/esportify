@@ -54,10 +54,11 @@ function TournamentDetail() {
 
   const registerAction = () => {
     // Turnamen dibatalkan: tombol Daftar diganti keterangan
-    if (state.data?.status === "dibatalkan") {
+    if (["dibatalkan", "dihentikan"].includes(state.data?.status)) {
       return (
         <div className="tr-organizer-box">
-          <Icon name="lock" size={18} /> Turnamen ini telah dibatalkan,
+          <Icon name="lock" size={18} /> Turnamen ini telah{" "}
+          {state.data.status === "dihentikan" ? "dihentikan" : "dibatalkan"},
           pendaftaran tidak tersedia.
         </div>
       );

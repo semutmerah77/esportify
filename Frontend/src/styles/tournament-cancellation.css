@@ -1102,6 +1102,31 @@
   height: 58vh;
 }
 
+/* PB-11/12: status "Dihentikan" (oleh Admin Platform) */
+.t-status.dihentikan {
+  border: 1px solid #7f1d1d;
+  border-radius: 999px;
+  padding: 3px 12px;
+  background: rgba(220, 38, 38, 0.14);
+  color: #f87171;
+  font-size: 13px;
+  align-items: center;
+}
+.t-status.dihentikan i {
+  width: 7px;
+  height: 7px;
+  margin-top: 0;
+  background: #f87171;
+}
+.kl-pill.dihentikan {
+  border-color: #7f1d1d;
+  background: rgba(220, 38, 38, 0.14);
+  color: #f87171;
+}
+.kl-pill.dihentikan i {
+  background: #f87171;
+}
+
 @keyframes cancel-shimmer {
   to {
     background-position: -200% 0;

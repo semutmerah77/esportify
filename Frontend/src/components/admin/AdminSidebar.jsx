@@ -88,6 +88,15 @@ function AdminSidebar({ open, locked, onNavigate, onLogout }) {
         </NavLink>
       )}
 
+      {/* PB-11: tetap aktif untuk /admin/laporan, tinjau, dan halaman objek */}
+      {locked ? (
+        <Locked icon="info" label="Laporan" />
+      ) : (
+        <NavLink to="/admin/laporan" className={navClass} onClick={onNavigate}>
+          <Icon name="info" size={16} /> Laporan
+        </NavLink>
+      )}
+
       <button className="admin-nav-item sidebar-logout" onClick={onLogout}>
         <Icon name="logout" size={18} /> Keluar
       </button>

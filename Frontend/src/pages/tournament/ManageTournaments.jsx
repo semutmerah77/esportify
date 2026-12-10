@@ -54,7 +54,9 @@ function ManageTournaments() {
   const keyword = search.trim().toLowerCase();
   const visible = items.filter(
     (t) =>
-      (!filter || t.status === filter) &&
+      (!filter ||
+        t.status === filter ||
+        (filter === "dibatalkan" && t.status === "dihentikan")) &&
       (t.name.toLowerCase().includes(keyword) ||
         t.game.toLowerCase().includes(keyword)),
   );

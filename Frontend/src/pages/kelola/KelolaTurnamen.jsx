@@ -26,6 +26,7 @@ const STATUS_LABEL = {
   berlangsung: "Berlangsung",
   selesai: "Selesai",
   dibatalkan: "Dibatalkan",
+  dihentikan: "Dihentikan",
 };
 
 function KelolaTurnamen() {
@@ -58,7 +59,9 @@ function KelolaTurnamen() {
   const [toast, setToast] = useState("");
 
   const paid = head?.feeType === "berbayar";
-  const cancelled = head?.status === "dibatalkan";
+  // "dihentikan" (PB-11/12) diperlakukan seperti dibatalkan, tanpa tab Pengembalian Dana
+  const stopped = head?.status === "dihentikan";
+  const cancelled = head?.status === "dibatalkan" || stopped;
 
   const loadHead = useCallback(() => getManageHeader(id).then(setHead), [id]);
 
@@ -112,11 +115,11 @@ function KelolaTurnamen() {
       .then((h) => {
         if (off) return;
         setHead(h);
+        const ended = ["dibatalkan", "dihentikan"].includes(h.status);
         setTab(
-          ["pengumuman", "bracket"].includes(startTab) &&
-            h.status !== "dibatalkan"
+          ["pengumuman", "bracket"].includes(startTab) && !ended
             ? startTab
-            : h.status !== "dibatalkan" && h.feeType === "berbayar"
+            : !ended && h.feeType === "berbayar"
               ? "verifikasi"
               : "peserta",
         );
@@ -172,7 +175,7 @@ function KelolaTurnamen() {
 
   // Indikator tampilan dari BE (bukan nilai status): Tertunda menggantikan Berlangsung
   const statusKey = cancelled
-    ? "dibatalkan"
+    ? head.status
     : head.delayed
       ? "tertunda"
       : head.status === "pendaftaran" && head.closed
@@ -198,7 +201,7 @@ function KelolaTurnamen() {
         ]
       : []),
     { key: "peserta", label: "Peserta" },
-    ...(cancelled && paid
+    ...(cancelled && !stopped && paid
       ? [{ key: "refund", label: "Pengembalian Dana" }]
       : []),
     { key: "bracket", label: "Bracket" },
@@ -277,7 +280,20 @@ function KelolaTurnamen() {
         </div>
       </section>
 
-      {cancelled && (
+      {stopped && (
+        <div className="cancel-banner danger">
+          <Icon name="ban" size={20} />
+          <div>
+            <b>Turnamen dihentikan</b>
+            <small>
+              Turnamen ini dihentikan oleh Admin Platform. Kelola bracket, skor,
+              laporan, dan pengumuman tidak tersedia lagi.
+            </small>
+          </div>
+        </div>
+      )}
+
+      {cancelled && !stopped && (
         <div className="cancel-banner danger">
           <CancellationIcon name="stamp" size={20} />
           <div>

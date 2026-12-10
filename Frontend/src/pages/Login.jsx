@@ -1,4 +1,6 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { clearSuspendNotice, readSuspendNotice } from "../services/httpClient";
+import { saveSuspendInfo } from "../services/suspendStore";
 import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import AuthShell from "../components/auth/AuthShell";
 import FormField from "../components/auth/FormField";
@@ -14,8 +16,13 @@ function Login() {
   const [form, setForm] = useState({ email: "", password: "" });
   const [showPassword, setShowPassword] = useState(false);
   const [errors, setErrors] = useState({});
-  const [message, setMessage] = useState("");
+  // PB-12: disuspend saat sedang login -> pesan tampil sekali di halaman login
+  const [message, setMessage] = useState(readSuspendNotice);
   const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    clearSuspendNotice();
+  }, []);
 
   // Halaman asal (string path) dari ProtectedRoute. Dipakai hanya kalau
   // sesuai dengan role-nya (admin tidak dikirim ke halaman user, dan sebaliknya).
@@ -52,6 +59,12 @@ function Login() {
       const currentUser = await signIn(form);
       navigate(targetFor(currentUser), { replace: true });
     } catch (err) {
+      // PB-12 (R17.13): akun disuspend -> halaman informasi suspend, tidak masuk aplikasi
+      if (err.code === "akun_disuspend") {
+        const suspend = saveSuspendInfo(err.message, err.data);
+        navigate("/akun-disuspend", { replace: true, state: { suspend } });
+        return;
+      }
       const fieldErrors = {};
       Object.entries(err.fields || {}).forEach(([key, value]) => {
         fieldErrors[key] = Array.isArray(value) ? value[0] : value;

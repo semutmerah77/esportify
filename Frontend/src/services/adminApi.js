@@ -649,7 +649,11 @@ export async function getAdminSubmissions() {
 // "Menunggu Verifikasi" -> "Sedang ditinjau" (efek samping). 409 = sedang diedit.
 export async function getAdminSubmissionDetail(id) {
   const response = await apiRequest(`/admin/pengajuan-turnamen/${id}`);
-  const d = response?.data ?? response;
+  return mapAdminSubmissionDetail(response?.data ?? response);
+}
+
+// Dipakai juga oleh halaman objek laporan turnamen (PB-11, tanpa KTP)
+export function mapAdminSubmissionDetail(d = {}) {
   const pay = d.pembayaran ?? {};
   const fee = d.pendanaan ?? {};
 

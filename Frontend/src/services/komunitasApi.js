@@ -1,4 +1,5 @@
 import { apiRequest, ApiError } from "./httpClient";
+import { mapReportInfo } from "./reportApi";
 
 // PB-01/02/03 Komunitas. Respons: { success, message, data, meta }.
 // Format tanggal BE: "YYYY-MM-DD HH:mm:ss" (sudah WIB, tidak perlu dikonversi).
@@ -187,6 +188,8 @@ export async function getCommunityProfile(id, { signal } = {}) {
       canJoin: k.bisa_bergabung === true,
       message: k.pesan ?? "",
     },
+    // PB-10: { canReport, reported, status, note } untuk menu "Laporkan Komunitas"
+    report: mapReportInfo(d.laporan),
   };
 }
 
