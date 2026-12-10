@@ -16,6 +16,7 @@ const STATUS_LABEL = {
   selesai: "Selesai",
   pembatalan: "Pembatalan Diajukan",
   dibatalkan: "Dibatalkan",
+  dihentikan: "Dihentikan",
 };
 const TYPE_LABEL = { online: "Online", offline: "Offline" };
 
@@ -62,19 +63,24 @@ function ManagedTournamentCard({ tournament: t, onChanged }) {
   // Indikator tampilan dari BE (bukan nilai status): Tertunda menggantikan Berlangsung,
   // "Pendaftaran ditutup" hanya untuk status pendaftaran.
   const cancelRequest = t.cancellation ?? null; // pengajuan pembatalan terakhir (kalau BE mengirim)
+  const stopped = t.status === "dihentikan"; // PB-11/12: dihentikan Admin Platform
   const cancelled = t.status === "dibatalkan";
-  const cancelPending = !cancelled && cancelRequest?.status === "menunggu";
-  const cancelRejected = !cancelled && cancelRequest?.status === "ditolak";
+  const cancelPending =
+    !cancelled && !stopped && cancelRequest?.status === "menunggu";
+  const cancelRejected =
+    !cancelled && !stopped && cancelRequest?.status === "ditolak";
 
-  const phase = cancelled
-    ? "dibatalkan"
-    : cancelPending
-      ? "pembatalan"
-      : t.delayed
-        ? "tertunda"
-        : t.status === "pendaftaran" && t.closed
-          ? "ditutup"
-          : t.status;
+  const phase = stopped
+    ? "dihentikan"
+    : cancelled
+      ? "dibatalkan"
+      : cancelPending
+        ? "pembatalan"
+        : t.delayed
+          ? "tertunda"
+          : t.status === "pendaftaran" && t.closed
+            ? "ditutup"
+            : t.status;
 
   const hasPending = pending !== null && pending > 0;
   const pendingText =
@@ -99,7 +105,7 @@ function ManagedTournamentCard({ tournament: t, onChanged }) {
         <div>
           <h3>{t.name}</h3>
           <p>{t.game}</p>
-          {t.extended && !cancelled && (
+          {t.extended && !cancelled && !stopped && (
             <span className="ext-badge">
               <ScheduleIcon name="calendar-clock" size={13} /> Jadwal
               diperpanjang
@@ -188,6 +194,19 @@ function ManagedTournamentCard({ tournament: t, onChanged }) {
         </div>
       )}
 
+      {stopped && (
+        <div className="t-strip danger" role="status">
+          <Icon name="ban" size={18} />
+          <div>
+            <b>Turnamen dihentikan</b>
+            <p>
+              Turnamen ini dihentikan oleh Admin Platform karena pelanggaran.
+              Seluruh peserta telah menerima notifikasi.
+            </p>
+          </div>
+        </div>
+      )}
+
       {phase === "tertunda" && (
         <div className="t-alert danger" role="alert">
           <strong>
@@ -198,15 +217,19 @@ function ManagedTournamentCard({ tournament: t, onChanged }) {
         </div>
       )}
 
-      {phase !== "tertunda" && !cancelled && !cancelPending && t.reminder && (
-        <div className="t-alert warn" role="status">
-          <strong>
-            <AlertIcon kind="warn" /> Persiapan turnamen - H-1
-          </strong>
-          <p>{t.reminder.message || DEFAULT_H1_TEXT}</p>
-          {t.reminder.note && <p>{t.reminder.note}</p>}
-        </div>
-      )}
+      {phase !== "tertunda" &&
+        !cancelled &&
+        !stopped &&
+        !cancelPending &&
+        t.reminder && (
+          <div className="t-alert warn" role="status">
+            <strong>
+              <AlertIcon kind="warn" /> Persiapan turnamen - H-1
+            </strong>
+            <p>{t.reminder.message || DEFAULT_H1_TEXT}</p>
+            {t.reminder.note && <p>{t.reminder.note}</p>}
+          </div>
+        )}
 
       <div className="t-card-actions">
         <Link to={`/turnamen/${t.id}/kelola`} className="t-btn-primary">

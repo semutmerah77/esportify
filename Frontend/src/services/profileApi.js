@@ -1,5 +1,6 @@
 import { API_BASE_URL, SKIP_AUTH } from "../config/env";
 import { apiRequest } from "./httpClient";
+import { mapReportInfo } from "./reportApi";
 
 const wait = (ms = 400) => new Promise((resolve) => setTimeout(resolve, ms));
 const API_ORIGIN = API_BASE_URL ? new URL(API_BASE_URL).origin : "";
@@ -107,9 +108,19 @@ export async function getPlayerProfile(id) {
     })),
     trophies: mapTrophies(d.piala),
     isSelf: d.profil_sendiri === true,
+    // PB-10: id_user dipakai untuk POST /akun/{id_user}/laporkan
+    userId: d.id_user ?? null,
+    report: mapReportInfo(d.laporan),
   };
   playerCache.set(key, data);
   return data;
+}
+
+// Perbarui data profil di cache (mis. setelah melaporkan akun)
+export function updateCachedPlayer(id, patch) {
+  const key = String(id);
+  const cur = playerCache.get(key);
+  if (cur) playerCache.set(key, { ...cur, ...patch });
 }
 
 // PUT /api/profile

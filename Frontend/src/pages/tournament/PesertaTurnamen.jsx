@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Link,
   useNavigate,
@@ -19,6 +19,9 @@ import "../../styles/kelola.css";
 import CancellationIcon from "../../components/kelola/CancellationIcon";
 import ParticipantRefundPanel from "../../components/refund/ParticipantRefundPanel";
 import "../../styles/tournament-cancellation.css";
+import ReportObjectDialog from "../../components/report/ReportObjectDialog";
+import { FlagIcon, ResultDialog } from "../../components/report/ReportBits";
+import "../../styles/report.css";
 
 // Judul halaman untuk peserta (desain memakai tampilan Kelola Turnamen yang sama)
 const PAGE_TITLE = "Ruang Turnamen";
@@ -30,7 +33,25 @@ const STATUS_LABEL = {
   berlangsung: "Berlangsung",
   selesai: "Selesai",
   dibatalkan: "Dibatalkan",
+  dihentikan: "Dihentikan",
 };
+
+const DotsIcon = () => (
+  <svg
+    width="16"
+    height="16"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2"
+    strokeLinecap="round"
+    aria-hidden="true"
+  >
+    <circle cx="5" cy="12" r="1" />
+    <circle cx="12" cy="12" r="1" />
+    <circle cx="19" cy="12" r="1" />
+  </svg>
+);
 
 // Halaman turnamen untuk peserta (anggota roster pendaftaran diterima): tab Peserta, Bracket, Pengumuman.
 function PesertaTurnamen() {
@@ -55,6 +76,20 @@ function PesertaTurnamen() {
   );
   // Detail peserta: { item, data, loading, error }
   const [detailOf, setDetailOf] = useState(null);
+  // PB-10: info laporan dari meta.laporan GET /turnamen/{id}/peserta
+  const [report, setReport] = useState(null);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [reporting, setReporting] = useState(false);
+  const [result, setResult] = useState(null);
+  const menuRef = useRef(null);
+
+  useEffect(() => {
+    if (!menuOpen) return undefined;
+    const off = (e) =>
+      !menuRef.current?.contains(e.target) && setMenuOpen(false);
+    document.addEventListener("mousedown", off);
+    return () => document.removeEventListener("mousedown", off);
+  }, [menuOpen]);
 
   const reloadHead = useCallback(
     () =>
@@ -74,9 +109,11 @@ function PesertaTurnamen() {
         (err) => !off && setHeadError(err.message || "Gagal memuat turnamen."),
       );
     getTournamentParticipants(id)
-      .then(
-        (res) => !off && setPart({ items: res.items, ready: true, error: "" }),
-      )
+      .then((res) => {
+        if (off) return;
+        setPart({ items: res.items, ready: true, error: "" });
+        setReport(res.report);
+      })
       .catch(
         (err) =>
           !off &&
@@ -128,6 +165,33 @@ function PesertaTurnamen() {
       );
   };
 
+  const reported = (res) => {
+    setReporting(false);
+    setReport((r) => ({
+      ...(r ?? {}),
+      canReport: false,
+      reported: true,
+      status: "Menunggu",
+      note: res.note,
+    }));
+    setResult({
+      tone: "success",
+      title: "Laporan terkirim",
+      text: res.message || res.note,
+    });
+  };
+
+  const reportFailed = (err) => {
+    setReporting(false);
+    if (err.status === 403)
+      setReport((r) => ({ ...(r ?? {}), canReport: false }));
+    setResult({
+      tone: "error",
+      title: "Gagal melaporkan",
+      text: err.message || "Terjadi kesalahan. Coba lagi.",
+    });
+  };
+
   const back = (
     <button type="button" className="kl-back" onClick={() => navigate(-1)}>
       <Icon name="chevron-left" size={26} /> Kembali
@@ -145,9 +209,11 @@ function PesertaTurnamen() {
   if (!head) return <div className="kl-page">{back}</div>;
 
   // Indikator tampilan dari BE (bukan nilai status): Tertunda menggantikan Berlangsung
-  const cancelled = head.status === "dibatalkan";
+  // "dihentikan" (PB-11/12) diperlakukan seperti dibatalkan: tanpa bracket
+  const stopped = head.status === "dihentikan";
+  const cancelled = head.status === "dibatalkan" || stopped;
   const statusKey = cancelled
-    ? "dibatalkan"
+    ? head.status
     : head.delayed
       ? "tertunda"
       : head.status === "pendaftaran" && head.closed
@@ -165,7 +231,7 @@ function PesertaTurnamen() {
   const tabs = [
     { key: "peserta", label: "Peserta" },
     ...(cancelled ? [] : [{ key: "bracket", label: "Bracket" }]),
-    ...(cancelled && head?.feeType === "berbayar"
+    ...(cancelled && !stopped && head?.feeType === "berbayar"
       ? [{ key: "pengembalian", label: "Pengembalian Dana" }]
       : []),
     { key: "pengumuman", label: "Pengumuman" },
@@ -210,11 +276,57 @@ function PesertaTurnamen() {
             <Link to={`/turnamen/cari/${head.id}`} className="kl-detail-btn">
               Detail
             </Link>
+            {report?.canReport && (
+              <div className="pp-menu" ref={menuRef}>
+                <button
+                  type="button"
+                  className="pp-more kl-more"
+                  aria-label="Menu turnamen"
+                  aria-expanded={menuOpen}
+                  onClick={() => setMenuOpen((o) => !o)}
+                >
+                  <DotsIcon />
+                </button>
+                {menuOpen && (
+                  <div className="pp-menu-pop" role="menu">
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setMenuOpen(false);
+                        setReporting(true);
+                      }}
+                    >
+                      <FlagIcon size={15} /> Laporkan Turnamen
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         </div>
       </section>
 
-      {cancelled && (
+      {report?.reported && report.note && (
+        <p className="lp-reported-note">
+          <Icon name="info" size={15} /> {report.note}
+        </p>
+      )}
+
+      {stopped && (
+        <div className="cancel-banner danger">
+          <Icon name="ban" size={20} />
+          <div>
+            <b>Turnamen dihentikan</b>
+            <small>
+              Turnamen ini dihentikan oleh Admin Platform. Hubungi penanggung
+              jawab turnamen terkait biaya pendaftaran.
+            </small>
+          </div>
+        </div>
+      )}
+
+      {cancelled && !stopped && (
         <div className="cancel-banner danger">
           <CancellationIcon name="stamp" size={20} />
           <div>
@@ -270,6 +382,26 @@ function PesertaTurnamen() {
           <PlayerAnnouncementPanel id={id} highlightId={hlId} />
         )}
       </section>
+
+      {reporting && (
+        <ReportObjectDialog
+          kind="turnamen"
+          id={id}
+          name={head.name}
+          onDone={reported}
+          onFail={reportFailed}
+          onClose={() => setReporting(false)}
+        />
+      )}
+      {result && (
+        <ResultDialog
+          tone={result.tone}
+          title={result.title}
+          text={result.text}
+          button="Tutup"
+          onClose={() => setResult(null)}
+        />
+      )}
 
       {detailOf && (
         <ParticipantDetailModal

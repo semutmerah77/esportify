@@ -73,6 +73,17 @@ function ManagedTournamentDetail() {
           </div>
         </div>
       )}
+      {d?.status === "dihentikan" && (
+        <div className="cancel-banner danger" style={{ maxWidth: 900 }}>
+          <Icon name="ban" size={20} />
+          <div>
+            <b>Turnamen dihentikan</b>
+            <small>
+              Turnamen ini dihentikan oleh Admin Platform karena pelanggaran.
+            </small>
+          </div>
+        </div>
+      )}
       <TournamentInfo d={d} registered={filled} />
     </>
   );

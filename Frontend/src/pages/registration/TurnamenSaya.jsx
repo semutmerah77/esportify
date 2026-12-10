@@ -29,6 +29,7 @@ const TOURNAMENT_STATUS = {
   selesai: { label: "Selesai", tone: "gray" },
   tertunda: { label: "Tertunda", tone: "orange" },
   dibatalkan: { label: "Dibatalkan", tone: "red" },
+  dihentikan: { label: "Dihentikan", tone: "red" },
 };
 const REGISTRATION_STATUS = {
   menunggu: { label: "Menunggu", tone: "yellow" },
@@ -144,7 +145,9 @@ function TurnamenSaya() {
     return items.filter(
       (t) =>
         t.status === "diterima" &&
-        (!filter || t.tournamentStatus === filter) &&
+        (!filter ||
+          t.tournamentStatus === filter ||
+          (filter === "dibatalkan" && t.tournamentStatus === "dihentikan")) &&
         (!keyword ||
           t.name.toLowerCase().includes(keyword) ||
           t.game.toLowerCase().includes(keyword)),
@@ -239,8 +242,10 @@ function TurnamenSaya() {
                     <span className="mytour-card-side">
                       <StatusPill
                         status={
-                          t.tournamentStatus === "dibatalkan"
-                            ? "dibatalkan"
+                          ["dibatalkan", "dihentikan"].includes(
+                            t.tournamentStatus,
+                          )
+                            ? t.tournamentStatus
                             : t.delayed
                               ? "tertunda"
                               : t.tournamentStatus

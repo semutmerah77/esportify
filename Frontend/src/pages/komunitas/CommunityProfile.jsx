@@ -25,6 +25,8 @@ import {
 } from "../../services/komunitasApi";
 import "../../styles/komunitas.css";
 import CommunityReports from "../../components/komunitas/CommunityReports";
+import ReportObjectDialog from "../../components/report/ReportObjectDialog";
+import "../../styles/report.css";
 
 const MONTHS = [
   "Januari",
@@ -101,6 +103,7 @@ function CommunityProfile() {
   const [saving, setSaving] = useState(false);
   const [logoBusy, setLogoBusy] = useState(false);
   const [reportCount, setReportCount] = useState(null);
+  const [reportingObj, setReportingObj] = useState(false); // PB-10
 
   // Badge tab Laporan: ambil total laporan menunggu begitu tahu pengguna adalah admin
   const adminRole =
@@ -411,9 +414,39 @@ function CommunityProfile() {
     ? params.get("tab")
     : "beranda";
 
-  // Fitur khusus Admin (PB-06 dst.) belum berfungsi: tampil pemberitahuan sementara.
-  const soon = (message) =>
-    setResult({ title: "Segera hadir", message, tone: "info" });
+  // PB-10: hasil melaporkan komunitas -> menu disembunyikan, keterangan tampil
+  const reportedObj = (res) => {
+    setReportingObj(false);
+    setData((d) => ({
+      ...d,
+      report: {
+        ...(d.report ?? {}),
+        canReport: false,
+        reported: true,
+        status: "Menunggu",
+        note: res.note,
+      },
+    }));
+    setResult({
+      title: "Laporan terkirim",
+      message: res.message || res.note,
+    });
+  };
+  const reportObjFailed = (err) => {
+    setReportingObj(false);
+    if (err.status === 403) {
+      setData((d) => ({
+        ...d,
+        report: { ...(d.report ?? {}), canReport: false },
+      }));
+    }
+    setResult({
+      title: "Gagal melaporkan",
+      message: err.message || "Terjadi kesalahan. Coba lagi.",
+      tone: "error",
+      after: err.status === 404 ? "reload" : null,
+    });
+  };
   const editing =
     isAdmin && (editMode === true || (editMode === null && !data.description));
 
@@ -481,16 +514,18 @@ function CommunityProfile() {
               </button>
               {menuOpen && (
                 <div className="cm-menu-pop" role="menu">
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => {
-                      setMenuOpen(false);
-                      soon("Fitur laporan komunitas sedang disiapkan.");
-                    }}
-                  >
-                    <FlagIcon /> Laporkan Komunitas
-                  </button>
+                  {data.report?.canReport && (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setMenuOpen(false);
+                        setReportingObj(true);
+                      }}
+                    >
+                      <FlagIcon /> Laporkan Komunitas
+                    </button>
+                  )}
                   <button
                     type="button"
                     role="menuitem"
@@ -527,6 +562,12 @@ function CommunityProfile() {
             ))}
           </nav>
         </section>
+
+        {data.report?.reported && data.report.note && (
+          <p className="lp-reported-note">
+            <Icon name="info" size={15} /> {data.report.note}
+          </p>
+        )}
 
         {tab === "beranda" && (
           <CommunityHome
@@ -631,6 +672,16 @@ function CommunityProfile() {
           />
         )}
 
+        {reportingObj && (
+          <ReportObjectDialog
+            kind="komunitas"
+            id={id}
+            name={data.name}
+            onDone={reportedObj}
+            onFail={reportObjFailed}
+            onClose={() => setReportingObj(false)}
+          />
+        )}
         {leaving && (
           <LeaveCommunityDialog
             name={data.name}

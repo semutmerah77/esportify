@@ -43,6 +43,10 @@ import CommunityProfile from "./pages/komunitas/CommunityProfile";
 import PostDetail from "./pages/komunitas/PostDetail";
 import AdminCommunitySubmissions from "./pages/admin/AdminCommunitySubmissions";
 import Terms from "./pages/Terms";
+import SuspendInfo from "./pages/SuspendInfo";
+import AdminReports from "./pages/admin/AdminReports";
+import AdminReportDetail from "./pages/admin/AdminReportDetail";
+import AdminReportObjectView from "./pages/admin/AdminReportObjectView";
 
 function App() {
   return (
@@ -52,6 +56,7 @@ function App() {
         <Route path="/register" element={<Register />} />
         <Route path="/login" element={<Login />} />
         <Route path="/syarat-dan-ketentuan" element={<Terms />} />
+        <Route path="/akun-disuspend" element={<SuspendInfo />} />
 
         {/* Publik: guest boleh melihat daftar turnamen.
             Klik "Lihat Detail" akan diarahkan ke login oleh ProtectedRoute. */}
@@ -135,6 +140,12 @@ function App() {
             <Route
               path="komunitas/pengajuan"
               element={<AdminCommunitySubmissions />}
+            />
+            <Route path="laporan" element={<AdminReports />} />
+            <Route path="laporan/:jenis/:id" element={<AdminReportDetail />} />
+            <Route
+              path="laporan/:jenis/:id/objek"
+              element={<AdminReportObjectView />}
             />
           </Route>
         </Route>
