@@ -7,11 +7,10 @@ use App\Models\LaporanObjek;
 use App\Models\PengajuanKomunitas;
 use App\Models\PengajuanPembatalanTurnamen;
 use App\Models\PengajuanTurnamen;
-use App\Models\Turnamen;
 
 /**
  * Fase 3 PB-15 — Dashboard Admin (US53; R19.02). SD Melihat Dashboard Admin (DashboardAdminController).
- * Lima kartu ringkasan; klik kartu menuju halaman terkait ditangani FE (tanpa endpoint tambahan).
+ * Empat kartu ringkasan (revisi SA: tanpa kartu Turnamen Aktif); klik kartu menuju halaman terkait ditangani FE (tanpa endpoint tambahan).
  */
 class DashboardAdminController extends Controller
 {
@@ -25,8 +24,6 @@ class DashboardAdminController extends Controller
             'success' => true,
             'message' => 'Ringkasan dashboard berhasil diambil.',
             'data' => [
-                // SD: hitungTurnamenAktif() — status pendaftaran/berlangsung
-                'turnamen_aktif' => Turnamen::hitungTurnamenAktif(),
                 // SD: hitungPengajuanMenunggu() — Menunggu Verifikasi / Sedang ditinjau
                 'pengajuan_turnamen_menunggu' => PengajuanTurnamen::hitungPengajuanMenunggu(),
                 // SD: hitungPembatalanMenunggu()
