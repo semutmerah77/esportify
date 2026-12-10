@@ -4,6 +4,7 @@ import Icon from "../../components/icon";
 import PageNumbers from "../../components/komunitas/PageNumbers";
 import { FlagIcon, ObjectAvatar } from "../../components/report/ReportBits";
 import { getObjectReports, isAbort } from "../../services/reportApi";
+import { getPendingAppealCount } from "../../services/appealApi";
 import { shortDate } from "../../utils/shortDate";
 import "../../styles/komunitas.css";
 import "../../styles/report.css";
@@ -35,6 +36,15 @@ function AdminReports() {
   const [error, setError] = useState("");
   const [query, setQuery] = useState("");
   const [reload, setReload] = useState(0);
+  const [appealCount, setAppealCount] = useState(0); // PB-14: indikator Inbox Banding
+
+  useEffect(() => {
+    const ctrl = new AbortController();
+    getPendingAppealCount({ signal: ctrl.signal })
+      .then(setAppealCount)
+      .catch(() => {}); // indikator gagal dimuat tidak menghalangi halaman
+    return () => ctrl.abort();
+  }, []);
 
   useEffect(() => {
     const ctrl = new AbortController();
@@ -102,15 +112,25 @@ function AdminReports() {
             </button>
           ))}
         </div>
-        <label className="lp-search">
-          <Icon name="search" size={15} />
-          <input
-            type="text"
-            placeholder={SEARCH[jenis]}
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-          />
-        </label>
+        <div className="lp-tools">
+          <button
+            type="button"
+            className="lp-inbox"
+            onClick={() => navigate("/admin/laporan/banding")}
+          >
+            <Icon name="inbox" size={16} /> Inbox Banding
+            {appealCount > 0 && <i>{appealCount > 99 ? "99+" : appealCount}</i>}
+          </button>
+          <label className="lp-search">
+            <Icon name="search" size={15} />
+            <input
+              type="text"
+              placeholder={SEARCH[jenis]}
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+            />
+          </label>
+        </div>
       </div>
 
       {error && (

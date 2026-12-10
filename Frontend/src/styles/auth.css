@@ -377,6 +377,18 @@
   cursor: not-allowed;
 }
 
+/* Autofill Chrome: hilangkan background putih/biru muda pada input yang terisi otomatis */
+.field-box input:-webkit-autofill,
+.field-box input:-webkit-autofill:hover,
+.field-box input:-webkit-autofill:focus,
+.field-box input:-webkit-autofill:active {
+  -webkit-box-shadow: 0 0 0 1000px #1c2230 inset;
+  box-shadow: 0 0 0 1000px #1c2230 inset;
+  -webkit-text-fill-color: var(--white);
+  caret-color: var(--white);
+  transition: background-color 9999s ease-out 0s;
+}
+
 /* ========== RESPONSIVE ========== */
 
 @media (max-width: 900px) {

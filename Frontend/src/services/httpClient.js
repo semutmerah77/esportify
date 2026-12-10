@@ -25,6 +25,7 @@ const PUBLIC_PATHS = [
   "/register",
   "/syarat-dan-ketentuan",
   "/akun-disuspend",
+  "/akun-disuspend/banding",
 ];
 
 function endSession(notice = "") {
@@ -58,11 +59,14 @@ export function clearSuspendNotice() {
 const isSuspended = (status, data) =>
   status === 403 && data?.kode === "akun_disuspend";
 
+// authToken: token lain selain token sesi (PB-14: token_banding untuk POST /banding).
+// Error dari request ber-authToken tidak mengakhiri sesi.
 export async function apiRequest(
   path,
-  { method = "GET", body, keepalive = false, signal } = {},
+  { method = "GET", body, keepalive = false, signal, authToken } = {},
 ) {
-  const token = tokenStorage.getToken();
+  const token = authToken ?? tokenStorage.getToken();
+  const sessionToken = !authToken && Boolean(token);
   const isForm = body instanceof FormData;
   let response;
 
@@ -93,7 +97,8 @@ export async function apiRequest(
   }
 
   if (isSuspended(response.status, data)) {
-    if (token) endSession(data?.message || "Akun kamu sedang disuspend.");
+    if (sessionToken)
+      endSession(data?.message || "Akun kamu sedang disuspend.");
     throw new ApiError(
       data?.message || "Akun kamu sedang disuspend.",
       403,
@@ -103,7 +108,7 @@ export async function apiRequest(
     );
   }
   if (response.status === 401) {
-    if (token) endSession(); // token dicabut (mis. akun disuspend) / kedaluwarsa
+    if (sessionToken) endSession(); // token dicabut (mis. akun disuspend) / kedaluwarsa
     throw new ApiError(data?.message || "Tidak terautentikasi.", 401);
   }
   if (response.status === 422) {
