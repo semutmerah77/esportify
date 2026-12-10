@@ -142,6 +142,25 @@ class User extends Authenticatable
     }
 
     /**
+     * SD Lupa Password: ubahPassword(id_user, password_baru) — R19.07.
+     * Simpan hash password baru, lalu seluruh token login dicabut sehingga semua perangkat keluar
+     * (DELETE personal_access_tokens). Dipanggil di dalam transaction resetPassword.
+     */
+    public static function ubahPassword(int $idUser, string $passwordBaru): bool
+    {
+        $user = static::find($idUser);
+        if (!$user) {
+            return false;
+        }
+
+        // UPDATE users SET password = hash(password_baru) — di-hash oleh cast 'hashed'
+        $user->forceFill(['password' => $passwordBaru])->save();
+        $user->tokens()->delete();
+
+        return true;
+    }
+
+    /**
      * Informasi untuk halaman informasi suspend (R17.13): sanksi Suspend aktif (getSanksiAktif)
      * beserta status banding (getBandingBySanksi). boleh_banding = belum pernah mengajukan untuk sanksi ini.
      */

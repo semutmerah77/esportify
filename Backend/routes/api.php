@@ -75,6 +75,7 @@ use App\Http\Controllers\Admin\TinjauLaporanController;
 use App\Http\Controllers\Player\BandingController;
 use App\Http\Controllers\Admin\BandingController as AdminBandingController;
 use App\Http\Controllers\Admin\DashboardAdminController;
+use App\Http\Controllers\Auth\LupaPasswordController;
 
 // ==========================================
 // AUTHENTICATION
@@ -90,6 +91,14 @@ Route::post('/banding/{id_riwayat_sanksi}', [BandingController::class, 'ajukanBa
     ->whereNumber('id_riwayat_sanksi')
     ->middleware('auth:sanctum')
     ->name('banding.ajukan');
+
+// Fase 3 PB-16: Lupa Password dengan Kode OTP (publik, tanpa login)
+// Jeda kirim ulang 60 detik per email ada di controller; throttle per IP mencegah percobaan beruntun
+Route::prefix('lupa-password')->group(function () {
+    Route::post('/kirim-kode', [LupaPasswordController::class, 'mintaKodeResetPassword'])->middleware('throttle:10,1');
+    Route::post('/verifikasi-kode', [LupaPasswordController::class, 'verifikasiKodeReset'])->middleware('throttle:20,1');
+    Route::post('/reset', [LupaPasswordController::class, 'resetPassword'])->middleware('throttle:10,1');
+});
 
 Route::post('/logout', [LoginController::class, 'logout'])
     ->middleware('auth:sanctum');
