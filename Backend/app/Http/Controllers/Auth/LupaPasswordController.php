@@ -7,6 +7,7 @@ use App\Mail\KodeResetPasswordMail;
 use App\Models\KodeResetPassword;
 use App\Models\User;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
@@ -20,6 +21,9 @@ use Illuminate\Support\Facades\RateLimiter;
  * - Kirim ulang dibatasi 60 detik per email yang diminta, terdaftar atau tidak (R19.06).
  * - Verifikasi dan reset tidak membedakan email tidak terdaftar dengan kode salah: "Kode OTP tidak valid".
  * - Proses login tidak berubah (R19.08).
+ * - Respons kode tidak valid membawa sisa_percobaan & kode_hangus (permintaan FE). Nilainya dihitung dari
+ *   penghitung per email yang dimulai saat kode diminta (terdaftar maupun tidak), sehingga perilakunya sama
+ *   untuk email tidak terdaftar dan tidak membocorkan keberadaan akun.
  */
 class LupaPasswordController extends Controller
 {
@@ -55,6 +59,10 @@ class LupaPasswordController extends Controller
             ], 429)->header('Retry-After', (string) $sisaDetik);
         }
         RateLimiter::hit($kunciJeda, KodeResetPassword::DETIK_KIRIM_ULANG);
+
+        // Penghitung percobaan per email (terdaftar maupun tidak), berlaku selama masa kode 10 menit
+        $berakhir = now()->addMinutes(KodeResetPassword::MENIT_BERLAKU);
+        Cache::put($this->kunciPercobaan($email), ['percobaan' => 0, 'berakhir' => $berakhir->timestamp], $berakhir);
 
         // SD: where(email = email)->first()
         $user = User::where('email', $email)->first();
@@ -93,7 +101,7 @@ class LupaPasswordController extends Controller
         // SD: getKodeAktif(email) → validasiKode(kodeAktif, kode)
         $kodeAktif = $email !== null ? KodeResetPassword::getKodeAktif($email) : null;
         if (!$this->validasiKode($kodeAktif, $kode)) {
-            return $this->kodeTidakValid($kodeAktif);
+            return $this->kodeTidakValid($kodeAktif, $email);
         }
 
         return response()->json([
@@ -143,7 +151,7 @@ class LupaPasswordController extends Controller
         });
 
         if ($hasil !== true) {
-            return $this->kodeTidakValid($hasil);
+            return $this->kodeTidakValid($hasil, $email);
         }
 
         // SD: tampilkanFormLogin("Password berhasil diubah")
@@ -173,19 +181,51 @@ class LupaPasswordController extends Controller
 
     /**
      * SD: alt [Kode tidak ada, salah, atau sudah kedaluwarsa] → opt [Kode aktif ada tetapi salah] tambahPercobaan().
-     * Respons selalu "Kode OTP tidak valid" (tidak membedakan email tidak terdaftar).
+     * Respons selalu "Kode OTP tidak valid" (tidak membedakan email tidak terdaftar), ditambah
+     * sisa_percobaan dan kode_hangus untuk tampilan "Kode salah. Sisa percobaan N kali." (permintaan FE).
      */
-    private function kodeTidakValid(?KodeResetPassword $kodeAktif)
+    private function kodeTidakValid(?KodeResetPassword $kodeAktif, ?string $email)
     {
-        if ($kodeAktif && $kodeAktif->status === KodeResetPassword::STATUS_AKTIF && !$kodeAktif->sudahKedaluwarsa()) {
-            $kodeAktif->tambahPercobaan();
+        $kodeMasihBerlaku = $kodeAktif
+            && $kodeAktif->status === KodeResetPassword::STATUS_AKTIF
+            && !$kodeAktif->sudahKedaluwarsa();
+
+        // Penghitung per email: dimulai saat kode diminta; hilang setelah 10 menit (= kode kedaluwarsa)
+        $kunci = $email !== null ? $this->kunciPercobaan($email) : null;
+        $penghitung = $kunci !== null ? Cache::get($kunci) : null;
+        $percobaan = $penghitung['percobaan'] ?? null;
+
+        if ($kodeMasihBerlaku) {
+            // SD: tambahPercobaan() — kode asli milik akun terdaftar
+            $percobaan = $kodeAktif->tambahPercobaan();
+        } elseif ($percobaan !== null) {
+            // Email tidak terdaftar / kode tidak ada: penghitung berjalan dengan cara yang sama
+            $percobaan++;
         }
+
+        // Simpan tanpa memperpanjang batas 10 menit
+        if ($penghitung !== null && $percobaan !== null) {
+            Cache::put($kunci, ['percobaan' => $percobaan, 'berakhir' => $penghitung['berakhir']],
+                \Illuminate\Support\Carbon::createFromTimestamp($penghitung['berakhir']));
+        }
+
+        $kodeHangus = $percobaan === null || $percobaan >= KodeResetPassword::MAKS_PERCOBAAN;
 
         return response()->json([
             'success' => false,
             'message' => self::PESAN_KODE_TIDAK_VALID,
             'errors' => ['kode' => [self::PESAN_KODE_TIDAK_VALID]],
+            'data' => [
+                'sisa_percobaan' => $kodeHangus ? 0 : KodeResetPassword::MAKS_PERCOBAAN - $percobaan,
+                'kode_hangus' => $kodeHangus,
+            ],
         ], 422);
+    }
+
+    /** Kunci cache penghitung percobaan per email (email di-hash, tidak disimpan apa adanya). */
+    private function kunciPercobaan(string $email): string
+    {
+        return 'lupa-password-percobaan:' . hash('sha256', $email);
     }
 
     /** Email dari body (dirapikan, huruf kecil); format tidak valid → null. */
