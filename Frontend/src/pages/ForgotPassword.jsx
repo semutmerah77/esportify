@@ -8,6 +8,11 @@ import {
   sendResetCode,
   verifyResetCode,
 } from "../services/passwordResetApi";
+import {
+  PASSWORD_RULE,
+  isStrongPassword,
+  passwordProblem,
+} from "../utils/passwordRule";
 
 const CODE_LENGTH = 6;
 const MAX_ATTEMPTS = 5; // kontrak: setelah 5 kali salah, kode hangus
@@ -213,8 +218,8 @@ function ForgotPassword() {
     e.preventDefault();
     if (busy) return;
     const check = {};
-    if (pass.password.length < 8)
-      check.password = "Password minimal 8 karakter.";
+    if (!isStrongPassword(pass.password))
+      check.password = passwordProblem(pass.password);
     if (pass.confirm !== pass.password) check.confirm = "Password tidak sama.";
     if (Object.keys(check).length) {
       setPassErrors(check);
@@ -396,12 +401,17 @@ function ForgotPassword() {
                 setPass((p) => ({ ...p, password: e.target.value }));
                 setPassErrors((x) => ({ ...x, password: "" }));
               }}
-              error={passErrors.password}
+              error={
+                passErrors.password ||
+                (pass.password && !isStrongPassword(pass.password)
+                  ? passwordProblem(pass.password)
+                  : "")
+              }
               autoComplete="new-password"
               right={eye("password")}
             />
-            {!passErrors.password && (
-              <p className="fp-hint">Minimal 8 karakter</p>
+            {!passErrors.password && !pass.password && (
+              <p className="fp-hint">{PASSWORD_RULE}</p>
             )}
 
             <FormField

@@ -5,6 +5,7 @@ import FormField from "../components/auth/FormField";
 import Icon from "../components/icon";
 import TermsModal from "../components/auth/TermsModal";
 import { register } from "../services/authApi";
+import { isStrongPassword, passwordProblem } from "../utils/passwordRule";
 
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -35,7 +36,7 @@ function Register() {
   // Validasi klien
   const usernameValid = form.username.trim().length >= 3;
   const emailValid = emailPattern.test(form.email);
-  const passwordValid = form.password.length >= 8;
+  const passwordValid = isStrongPassword(form.password);
   const confirmFilled = form.confirmPassword.length > 0;
   const passwordMatch = confirmFilled && form.password === form.confirmPassword;
 
@@ -67,7 +68,7 @@ function Register() {
     }
 
     if (!passwordValid) {
-      result.password = "Password minimal 8 karakter.";
+      result.password = passwordProblem(form.password);
     }
 
     if (!passwordMatch) {
@@ -183,14 +184,19 @@ function Register() {
 
           <FormField
             label="Password"
-            hint="Min. 8 Karakter"
+            hint="Min. 8, A-Z, 0-9 & simbol"
             icon="lock"
             name="password"
             type={showPassword ? "text" : "password"}
             placeholder="••••••••"
             value={form.password}
             onChange={handleChange}
-            error={errors.password}
+            error={
+              errors.password ||
+              (form.password && !passwordValid
+                ? passwordProblem(form.password)
+                : "")
+            }
             autoComplete="new-password"
             right={toggleButton}
           />
