@@ -73,6 +73,7 @@ import {
   Building2,
   UsersRound,
   ArrowUpDown,
+  LayoutDashboard,
 } from "lucide-react";
 
 // Untuk menambah ikon: import di atas, lalu tambah satu baris di objek icons.
@@ -154,6 +155,7 @@ const icons = {
   building: Building2,
   "users-round": UsersRound,
   "arrow-up-down": ArrowUpDown,
+  dashboard: LayoutDashboard,
 };
 
 function Icon({ name, size = 16 }) {

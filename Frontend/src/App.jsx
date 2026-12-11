@@ -45,6 +45,7 @@ import AdminCommunitySubmissions from "./pages/admin/AdminCommunitySubmissions";
 import Terms from "./pages/Terms";
 import SuspendInfo from "./pages/SuspendInfo";
 import AppealForm from "./pages/AppealForm";
+import ForgotPassword from "./pages/ForgotPassword";
 import AdminAppeals from "./pages/admin/AdminAppeals";
 import AdminAppealDetail from "./pages/admin/AdminAppealDetail";
 import AdminReports from "./pages/admin/AdminReports";
@@ -59,6 +60,7 @@ function App() {
         <Route path="/" element={<Landing />} />
         <Route path="/register" element={<Register />} />
         <Route path="/login" element={<Login />} />
+        <Route path="/lupa-password" element={<ForgotPassword />} />
         <Route path="/syarat-dan-ketentuan" element={<Terms />} />
         <Route path="/akun-disuspend" element={<SuspendInfo />} />
         <Route path="/akun-disuspend/banding" element={<AppealForm />} />
