@@ -18,6 +18,12 @@ export const mapMessage = (m) => ({
   read: m.terbaca === true,
 });
 
+// status_lawan: { is_online, terakhir_aktif } -> null bila tidak dikirim
+const mapStatus = (s) =>
+  s
+    ? { online: s.is_online === true, lastSeen: s.terakhir_aktif ?? null }
+    : null;
+
 // Halaman pesan (endpoint 2 dan 3 bentuknya sama)
 const mapPage = (d) => ({
   id: d.id_percakapan,
@@ -26,6 +32,7 @@ const mapPage = (d) => ({
   messages: (d.pesan ?? []).map(mapMessage),
   hasOlder: d.ada_pesan_lebih_lama === true,
   serverTime: d.waktu_server,
+  status: mapStatus(d.status_lawan),
 });
 
 // GET /chat/percakapan
@@ -78,6 +85,7 @@ export async function getNewMessages(id, since, { signal } = {}) {
     messages: (d.pesan ?? []).map(mapMessage),
     lastReadId: d.id_pesan_terakhir_dibaca ?? null,
     serverTime: d.waktu_server,
+    status: "status_lawan" in d ? mapStatus(d.status_lawan) : undefined,
   };
 }
 

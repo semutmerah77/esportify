@@ -1692,6 +1692,24 @@ p.admin-message {
   box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.25);
 }
 
+/* Sidebar: jarak & ukuran ikon seragam */
+.admin-sidebar {
+  gap: 4px;
+}
+.admin-sidebar .admin-nav-item {
+  gap: 12px;
+  min-height: 40px;
+  padding: 0 12px;
+}
+.admin-sidebar .admin-nav-item > svg:first-child {
+  flex: none;
+  width: 18px;
+  height: 18px;
+}
+.admin-sidebar .admin-submenu {
+  margin-left: 30px;
+}
+
 /* ========== Responsive ========== */
 @media (max-width: 768px) {
   .admin-menu-btn {

@@ -54,6 +54,41 @@ const timeText = (iso) => {
     .replace(".", ":");
 };
 
+// status_lawan -> teks header. null = baris status tidak ditampilkan
+const dayKey = (d) =>
+  d.toLocaleDateString("en-CA", { timeZone: "Asia/Jakarta" });
+const statusText = (st) => {
+  if (!st) return "";
+  if (st.online) return "Online";
+  if (!st.lastSeen) return "";
+  const d = new Date(st.lastSeen);
+  if (Number.isNaN(d.getTime())) return "";
+  const now = new Date();
+  const yesterday = new Date(now.getTime() - 86400000);
+  const jam = d
+    .toLocaleTimeString("id-ID", {
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: false,
+      timeZone: "Asia/Jakarta",
+    })
+    .replace(":", ".");
+  if (dayKey(d) === dayKey(now))
+    return `Terakhir dilihat hari ini pukul ${jam}`;
+  if (dayKey(d) === dayKey(yesterday))
+    return `Terakhir dilihat kemarin pukul ${jam}`;
+  const tgl = d.toLocaleDateString("en-GB", {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    timeZone: "Asia/Jakarta",
+  });
+  return `Terakhir dilihat ${tgl}`;
+};
+const sameStatus = (a, b) =>
+  (a?.online ?? null) === (b?.online ?? null) &&
+  (a?.lastSeen ?? null) === (b?.lastSeen ?? null);
+
 const CONFIRM = {
   block: (n) => ({
     title: `Blokir ${n}?`,
@@ -121,7 +156,12 @@ function ChatWindow({ id, chat }) {
     const ctrl = new AbortController();
 
     const apply = (p) => {
-      setPage({ partner: p.partner, blocked: p.blocked, hasOlder: p.hasOlder });
+      setPage({
+        partner: p.partner,
+        blocked: p.blocked,
+        hasOlder: p.hasOlder,
+        status: p.status,
+      });
       setMessages(p.messages);
       serverTime.current = p.serverTime;
       nearBottom.current = true;
@@ -195,6 +235,12 @@ function ChatWindow({ id, chat }) {
         });
         if (off) return;
         if (r.serverTime) serverTime.current = r.serverTime;
+        if (r.status !== undefined)
+          setPage((pg) =>
+            pg && !sameStatus(pg.status, r.status)
+              ? { ...pg, status: r.status }
+              : pg,
+          );
         if (r.lastReadId != null)
           setReadUpTo((p) => (p === r.lastReadId ? p : r.lastReadId));
 
@@ -392,6 +438,8 @@ function ChatWindow({ id, chat }) {
     );
 
   const name = page.partner.username;
+  const online = page.status?.online === true;
+  const seen = statusText(page.status);
   const dlg = confirm ? CONFIRM[confirm](name) : null;
 
   return (
@@ -407,8 +455,17 @@ function ChatWindow({ id, chat }) {
         </button>
         <span className="ch-ava">
           <Avatar src={page.partner.avatar} name={name} size={36} />
+          {online && <i className="ch-online-dot" aria-hidden="true" />}
         </span>
-        <b className="ch-pane-name">{name}</b>
+        <div className="ch-pane-info">
+          <b className="ch-pane-name">{name}</b>
+          {seen && (
+            <small className={`ch-pane-status ${online ? "on" : ""}`}>
+              {online && <i aria-hidden="true" />}
+              {seen}
+            </small>
+          )}
+        </div>
 
         <div className="ch-menu-wrap" ref={menuRef}>
           <button

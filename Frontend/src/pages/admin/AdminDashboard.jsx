@@ -1,13 +1,12 @@
 import { useEffect, useState } from "react";
-import { useNavigate, useOutletContext } from "react-router-dom";
-import { useAuth } from "../../context/AuthContext";
+import { useNavigate } from "react-router-dom";
 import { getDashboardSummary } from "../../services/dashboardApi";
 import "../../styles/dashboard.css";
 
 // Ikon kartu (path lucide), lokal agar tidak menambah daftar ikon global
 const svg = {
-  width: 22,
-  height: 22,
+  width: 24,
+  height: 24,
   viewBox: "0 0 24 24",
   fill: "none",
   stroke: "currentColor",
@@ -17,13 +16,30 @@ const svg = {
   "aria-hidden": true,
 };
 const ICONS = {
-  file: (
+  trophy: (
     <svg {...svg}>
-      <path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z" />
-      <path d="M14 2v4a2 2 0 0 0 2 2h4" />
-      <path d="M10 9H8" />
-      <path d="M16 13H8" />
-      <path d="M16 17H8" />
+      <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6" />
+      <path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18" />
+      <path d="M4 22h16" />
+      <path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22" />
+      <path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22" />
+      <path d="M18 2H6v7a6 6 0 0 0 12 0V2Z" />
+    </svg>
+  ),
+  users: (
+    <svg {...svg}>
+      <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+      <circle cx="9" cy="7" r="4" />
+      <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+      <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+    </svg>
+  ),
+  checklist: (
+    <svg {...svg}>
+      <rect x="3" y="3" width="18" height="18" rx="2" />
+      <path d="M7 8h10" />
+      <path d="M7 12h4" />
+      <path d="m13 15 2 2 3-4" />
     </svg>
   ),
   calendarX: (
@@ -36,75 +52,79 @@ const ICONS = {
       <path d="m10 14 4 4" />
     </svg>
   ),
-  community: (
+  userPlus: (
     <svg {...svg}>
-      <circle cx="12" cy="7" r="3" />
-      <path d="M5 21v-2a4 4 0 0 1 4-4h6a4 4 0 0 1 4 4v2" />
-      <path d="M3 21h18" />
+      <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+      <circle cx="9" cy="7" r="4" />
+      <path d="M19 8v6" />
+      <path d="M22 11h-6" />
     </svg>
   ),
   flag: (
     <svg {...svg}>
-      <path d="M4 22V4" />
-      <path d="M4 4h13l-2 4 2 4H4" />
+      <path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z" />
+      <path d="M4 22v-7" />
     </svg>
   ),
 };
 
-const CARDS = [
+// Ringkasan Platform (kartu besar)
+const PLATFORM = [
   {
-    key: "submissions",
+    key: "tournaments",
+    title: "Turnamen Aktif",
+    caption: "Turnamen yang masih aktif",
+    icon: "trophy",
     tone: "blue",
-    title: "Pengajuan Turnamen",
-    caption: "Menunggu verifikasi",
-    link: "Lihat pengajuan",
-    to: "/admin/pengajuan",
-    icon: "file",
   },
   {
-    key: "cancellations",
-    tone: "amber",
-    title: "Pengajuan Pembatalan",
-    caption: "Menunggu keputusan",
-    link: "Lihat pembatalan",
-    to: "/admin/pengajuan?tab=pembatalan",
-    icon: "calendarX",
-  },
-  {
-    key: "communities",
-    tone: "purple",
-    title: "Pengajuan Komunitas",
-    caption: "Menunggu persetujuan",
-    link: "Lihat pengajuan",
-    to: "/admin/komunitas/pengajuan",
-    icon: "community",
-  },
-  {
-    key: "reports",
-    tone: "red",
-    title: "Laporan Menunggu",
-    caption: "Menunggu tinjauan",
-    link: "Lihat laporan",
-    to: "/admin/laporan",
-    icon: "flag",
+    key: "activeCommunities",
+    title: "Komunitas Aktif",
+    caption: "Komunitas yang masih aktif",
+    icon: "users",
+    tone: "green",
   },
 ];
 
-// "Rabu, 10 Desember 2026" (WIB)
-const todayText = () =>
-  new Date().toLocaleDateString("id-ID", {
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-    timeZone: "Asia/Jakarta",
-  });
+// Perlu Ditindaklanjuti (kartu kecil 2 x 2)
+const ACTIONS = [
+  {
+    key: "submissions",
+    title: "Pengajuan Turnamen Menunggu",
+    caption: "Menunggu verifikasi",
+    to: "/admin/pengajuan",
+    icon: "checklist",
+    tone: "blue",
+  },
+  {
+    key: "cancellations",
+    title: "Pengajuan Pembatalan Menunggu",
+    caption: "Menunggu persetujuan",
+    to: "/admin/pengajuan?tab=pembatalan",
+    icon: "calendarX",
+    tone: "red",
+  },
+  {
+    key: "communities",
+    title: "Pengajuan Komunitas Menunggu",
+    caption: "Menunggu persetujuan",
+    to: "/admin/komunitas/pengajuan",
+    icon: "userPlus",
+    tone: "gray",
+  },
+  {
+    key: "reports",
+    title: "Laporan Menunggu Tinjauan",
+    caption: "Belum ditinjau",
+    to: "/admin/laporan",
+    icon: "flag",
+    tone: "green",
+  },
+];
 
-// PB-15 (F3-US53, R19.02): Dashboard Admin, 4 angka yang menunggu tindak lanjut
+// PB-15 (revisi asprak): Dashboard Admin 6 kartu
 function AdminDashboard() {
   const navigate = useNavigate();
-  const { user } = useAuth();
-  const { adminProfile } = useOutletContext() ?? {};
   const [data, setData] = useState(null);
   const [error, setError] = useState("");
   const [reload, setReload] = useState(0);
@@ -112,6 +132,7 @@ function AdminDashboard() {
   useEffect(() => {
     const ctrl = new AbortController();
     setError("");
+    setData(null);
     getDashboardSummary({ signal: ctrl.signal })
       .then(setData)
       .catch((err) => {
@@ -125,63 +146,64 @@ function AdminDashboard() {
     return () => ctrl.abort();
   }, [reload]);
 
-  const name = adminProfile?.username || user?.username || "Admin";
-  const total = data
-    ? data.submissions + data.cancellations + data.communities + data.reports
-    : null;
+  const card = (c, size) => {
+    const body = (
+      <>
+        <span className="db-text">
+          <span className="db-card-title">{c.title}</span>
+          {data ? (
+            <b className="db-num">{data[c.key].toLocaleString("id-ID")}</b>
+          ) : (
+            <span className="db-skel db-skel-num" aria-hidden="true" />
+          )}
+          <span className="db-cap">{c.caption}</span>
+          {c.to && <span className="db-link">Lihat detail →</span>}
+        </span>
+        <span className={`db-ic ${c.tone}`}>{ICONS[c.icon]}</span>
+      </>
+    );
+
+    // Ringkasan Platform: hanya informasi, tidak bisa diklik
+    if (!c.to)
+      return (
+        <div key={c.key} className={`db-card ${size} static`}>
+          {body}
+        </div>
+      );
+
+    return (
+      <button
+        key={c.key}
+        type="button"
+        className={`db-card ${size}`}
+        onClick={() => navigate(c.to)}
+      >
+        {body}
+      </button>
+    );
+  };
 
   return (
     <div className="db-page">
-      <h1 className="admin-title db-title">Dashboard</h1>
+      <h1 className="admin-title db-title">Dashboard Admin</h1>
+      <p className="db-sub">Ringkasan aktivitas platform ESPORTIFY</p>
 
-      <section className="db-hero">
-        <div>
-          <h2>Selamat datang, {name}</h2>
-          <p>{todayText()}</p>
-        </div>
-        <div className="db-hero-total">
-          {total === null && !error ? (
-            <span className="db-skel db-skel-total" aria-hidden="true" />
-          ) : (
-            <b>{total === null ? "-" : total.toLocaleString("id-ID")}</b>
-          )}
-          <small>perlu ditindaklanjuti</small>
-        </div>
-      </section>
-
-      <p className="db-label">PERLU DITINDAKLANJUTI</p>
-
-      {error && (
+      {error ? (
         <div className="db-error" role="alert">
-          <span>{error}</span>
+          <p>{error}</p>
           <button type="button" onClick={() => setReload((n) => n + 1)}>
             Coba lagi
           </button>
         </div>
-      )}
+      ) : (
+        <>
+          <h2 className="db-section">Ringkasan Platform</h2>
+          <div className="db-grid">{PLATFORM.map((c) => card(c, "big"))}</div>
 
-      <div className="db-grid">
-        {CARDS.map((c) => (
-          <button
-            key={c.key}
-            type="button"
-            className={`db-card ${c.tone}`}
-            onClick={() => navigate(c.to)}
-          >
-            <span className="db-card-ic">{ICONS[c.icon]}</span>
-            <span className="db-card-title">{c.title}</span>
-            {data || error ? (
-              <b className="db-card-num">
-                {data ? data[c.key].toLocaleString("id-ID") : "-"}
-              </b>
-            ) : (
-              <span className="db-skel db-skel-num" aria-hidden="true" />
-            )}
-            <span className="db-card-cap">{c.caption}</span>
-            <span className="db-card-link">{c.link} →</span>
-          </button>
-        ))}
-      </div>
+          <h2 className="db-section">Perlu Ditindaklanjuti</h2>
+          <div className="db-grid">{ACTIONS.map((c) => card(c, "small"))}</div>
+        </>
+      )}
     </div>
   );
 }
