@@ -4,71 +4,99 @@ namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Rules\PasswordKuat;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
-use Spatie\Permission\Models\Role;
 
+/**
+ * SD Registrasi (Revisi Asprak): register(data) → validasiDataRegistrasi(data) → where(username OR email)->exists()
+ * → alt tidak valid: tampilkanInformasiError(daftarError) / valid: User::register(data) → tampilkanInformasiBerhasil().
+ * Aturan password memakai PasswordKuat (sama dengan Lupa Password).
+ */
 class RegisterController extends Controller
 {
+    /** POST /register   body: { username, email, password, password_confirmation, setuju_ketentuan } */
     public function register(Request $request)
     {
-        $validator = Validator::make($request->all(), [
-            'username' => ['required', 'string', 'max:50', 'unique:users,username'],
-            'email' => ['required', 'string', 'email', 'max:255', 'unique:users,email'],
-            'password' => ['required', 'string', 'min:8', 'confirmed'],
+        $data = $request->only(['username', 'email', 'password', 'password_confirmation', 'konfirmasi_password', 'setuju_ketentuan']);
+
+        $daftarError = $this->validasiDataRegistrasi($data);
+        if (!empty($daftarError)) {
+            return $this->tampilkanInformasiError($daftarError);
+        }
+
+        $user = User::register($data);
+
+        return $this->tampilkanInformasiBerhasil($user);
+    }
+
+    /**
+     * SD: validasiDataRegistrasi(data) — format data, aturan password kuat, persetujuan S&K (PB-09),
+     * lalu cek username/email sudah dipakai: where(username OR email)->exists().
+     * Mengembalikan daftar error per field (kosong = valid).
+     */
+    private function validasiDataRegistrasi(array $data): array
+    {
+        // Konfirmasi password: password_confirmation (dipakai FE) atau konfirmasi_password
+        $konfirmasi = $data['password_confirmation'] ?? $data['konfirmasi_password'] ?? null;
+
+        $validator = Validator::make($data, [
+            'username' => ['required', 'string', 'max:50'],
+            'email' => ['required', 'string', 'email', 'max:255'],
+            'password' => ['required', 'string', new PasswordKuat(is_string($konfirmasi) ? $konfirmasi : null)],
             // Fase 3 PB-09: persetujuan Syarat dan Ketentuan wajib dicentang
             'setuju_ketentuan' => ['accepted'],
         ], [
             'username.required' => 'Username wajib diisi.',
-            'username.unique' => 'Username sudah digunakan.',
             'username.max' => 'Username maksimal 50 karakter.',
             'email.required' => 'Email wajib diisi.',
             'email.email' => 'Format email tidak valid.',
-            'email.unique' => 'Email sudah digunakan.',
             'password.required' => 'Password wajib diisi.',
-            'password.min' => 'Password minimal 8 karakter.',
-            'password.confirmed' => 'Konfirmasi password tidak cocok.',
             'setuju_ketentuan.accepted' => 'Kamu harus menyetujui Syarat dan Ketentuan.',
         ]);
 
-        if ($validator->fails()) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Registrasi gagal. Periksa kembali data Anda.',
-                'errors' => $validator->errors(),
-            ], 422);
+        $daftarError = $validator->errors()->toArray();
+
+        $username = $data['username'] ?? null;
+        $email = $data['email'] ?? null;
+        if (is_string($username) && is_string($email) && !isset($daftarError['username']) && !isset($daftarError['email'])) {
+            // SD: where(username OR email)->exists()
+            $sudahDipakai = User::where('username', $username)->orWhere('email', $email)->exists();
+
+            if ($sudahDipakai) {
+                if (User::where('username', $username)->exists()) {
+                    $daftarError['username'][] = 'Username sudah digunakan.';
+                }
+                if (User::where('email', $email)->exists()) {
+                    $daftarError['email'][] = 'Email sudah digunakan.';
+                }
+            }
         }
 
-        $data = DB::transaction(function () use ($request) {
-            $rolePlayer = Role::findByName('player', 'web');
+        return $daftarError;
+    }
 
-            $user = User::create([
-                'username' => $request->username,
-                'email' => $request->email,
-                'password' => $request->password,
-            ]);
+    /** SD: tampilkanInformasiError(daftarError) */
+    private function tampilkanInformasiError(array $daftarError)
+    {
+        return response()->json([
+            'success' => false,
+            'message' => 'Registrasi gagal. Periksa kembali data Anda.',
+            'errors' => $daftarError,
+        ], 422);
+    }
 
-            $user->assignRole($rolePlayer);
-
-            $user->player()->create([
-                'avatar' => null,
-                'bio' => null,
-                'jenis_kelamin' => null,
-            ]);
-
-            return $user;
-        });
-
+    /** SD: tampilkanInformasiBerhasil() — popup "Akun berhasil dibuat. Silakan login." */
+    private function tampilkanInformasiBerhasil(User $user)
+    {
         return response()->json([
             'success' => true,
-            'message' => 'Registrasi berhasil. Silakan login.',
+            'message' => 'Akun berhasil dibuat. Silakan login.',
             'data' => [
-                'id_user' => $data->id_user,
-                'username' => $data->username,
-                'email' => $data->email,
+                'id_user' => $user->id_user,
+                'username' => $user->username,
+                'email' => $user->email,
             ],
         ], 201);
     }
 }
-?>

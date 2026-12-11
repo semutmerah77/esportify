@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Mail\KodeResetPasswordMail;
 use App\Models\KodeResetPassword;
 use App\Models\User;
+use App\Rules\PasswordKuat;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -29,8 +30,7 @@ class LupaPasswordController extends Controller
 {
     private const PESAN_KODE_TERKIRIM = 'Jika email terdaftar, kode verifikasi telah dikirim';
     private const PESAN_KODE_TIDAK_VALID = 'Kode OTP tidak valid';
-    private const PESAN_PASSWORD_TIDAK_VALID = 'Password minimal 8 karakter dan konfirmasi harus sama';
-    private const MIN_PASSWORD = 8;
+    private const PESAN_PASSWORD_TIDAK_VALID = PasswordKuat::PESAN;
 
     /**
      * POST /lupa-password/kirim-kode     body: { email }
@@ -173,10 +173,13 @@ class LupaPasswordController extends Controller
             && Hash::check($kode, $kodeAktif->kode_hash);
     }
 
-    /** SD: validasiPasswordBaru(password_baru, konfirmasi_password) — sama dengan aturan registrasi (min 8, dikonfirmasi). */
+    /**
+     * SD: validasiPasswordBaru(password_baru, konfirmasi_password) — aturan bersama dengan Registrasi (Revisi Asprak):
+     * min 8 karakter, huruf kapital, angka, simbol, dan konfirmasi sama.
+     */
     private function validasiPasswordBaru(string $passwordBaru, string $konfirmasiPassword): bool
     {
-        return mb_strlen($passwordBaru) >= self::MIN_PASSWORD && $passwordBaru === $konfirmasiPassword;
+        return PasswordKuat::memenuhi($passwordBaru, $konfirmasiPassword);
     }
 
     /**

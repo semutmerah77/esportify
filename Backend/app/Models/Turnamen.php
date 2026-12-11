@@ -89,6 +89,16 @@ class Turnamen extends Model
     /** Turnamen aktif (dapat dihentikan saat penyelenggara di-suspend, R17.11). */
     public const STATUS_AKTIF = ['pendaftaran', 'berlangsung'];
 
+    /**
+     * Revisi Asprak PB-15 — SD Melihat Dashboard Admin: hitungTurnamenAktif().
+     * WAJIB NOT IN ('dibatalkan','dihentikan','selesai') (catatan SA), bukan IN ('pendaftaran','berlangsung'),
+     * supaya turnamen yang pendaftarannya sudah ditutup tetapi belum berlangsung tetap terhitung aktif.
+     */
+    public static function hitungTurnamenAktif(): int
+    {
+        return static::whereNotIn('status', [self::STATUS_DIBATALKAN, self::STATUS_DIHENTIKAN, 'selesai'])->count();
+    }
+
     /** Turnamen sudah berakhir (selesai, dibatalkan, atau dihentikan): tidak ada aksi operasional lagi. */
     public function sudahBerakhir(): bool
     {

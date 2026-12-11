@@ -7,6 +7,8 @@ use App\Models\Admin;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Facades\DB;
+use Spatie\Permission\Models\Role;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Laravel\Sanctum\HasApiTokens;
@@ -139,6 +141,34 @@ class User extends Authenticatable
             'status_akun' => self::STATUS_AKUN_AKTIF,
             'suspend_berakhir' => null,
         ]) > 0;
+    }
+
+    /**
+     * SD Registrasi: register(data) — dalam satu transaction:
+     * INSERT users (status 'aktif', status_akun 'Aktif') → role Player → INSERT players → COMMIT
+     * (ROLLBACK otomatis bila salah satu langkah gagal). Password di-hash oleh cast 'hashed'.
+     */
+    public static function register(array $data): self
+    {
+        return DB::transaction(function () use ($data) {
+            $user = static::create([
+                'username' => $data['username'],
+                'email' => $data['email'],
+                'password' => $data['password'],
+                'status' => 'aktif',
+                'status_akun' => self::STATUS_AKUN_AKTIF,
+            ]);
+
+            $user->assignRole(Role::findByName('player', 'web'));
+
+            $user->player()->create([
+                'avatar' => null,
+                'bio' => null,
+                'jenis_kelamin' => null,
+            ]);
+
+            return $user;
+        });
     }
 
     /**

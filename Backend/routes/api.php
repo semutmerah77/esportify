@@ -192,7 +192,8 @@ Route::middleware('auth:sanctum')->group(function () {
     // Hanya bisa diakses oleh Role Player
     // ==========================================
 
-    Route::middleware('role:player')->group(function () {
+    // Revisi Asprak: terakhir.aktif memperbarui players.terakhir_aktif (status online di Chat)
+    Route::middleware(['role:player', 'terakhir.aktif'])->group(function () {
 
         // ==========================================
         // TURNAMEN KELOLAAN PLAYER

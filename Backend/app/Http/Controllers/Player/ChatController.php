@@ -145,6 +145,8 @@ class ChatController extends Controller
                 // Semua pesan saya dengan id <= ini sudah dibaca lawan (indikator Terbaca)
                 'id_pesan_terakhir_dibaca' => Pesan::idTerakhirDibacaLawan($dataPercakapan->id_percakapan, $idPlayer),
                 'waktu_server' => now()->toIso8601String(),
+                // Revisi Asprak: status online / terakhir dilihat lawan bicara (diperbarui setiap polling)
+                'status_lawan' => $this->statusLawan($dataPercakapan->idLawan($idPlayer)),
             ],
         ]);
     }
@@ -294,8 +296,25 @@ class ChatController extends Controller
                         ->when($percakapan->batasBersihkan($idPlayer), fn ($q, $b) => $q->where('created_at', '>', $b))
                         ->exists(),
                 'waktu_server' => now()->toIso8601String(),
+                // Revisi Asprak: status online / terakhir dilihat lawan bicara
+                'status_lawan' => $this->statusLawan($idLawan),
             ],
         ]);
+    }
+
+    /**
+     * Revisi Asprak — SD: getTerakhirAktif(id_player_tujuan).
+     * is_online = terakhir_aktif tidak NULL dan >= now() - MENIT_ONLINE; NULL → tidak online, terakhir_aktif null.
+     */
+    private function statusLawan(int $idLawan): array
+    {
+        $terakhirAktif = Player::getTerakhirAktif($idLawan);
+
+        return [
+            'is_online' => $terakhirAktif !== null
+                && $terakhirAktif->gte(now()->subMinutes(Player::MENIT_ONLINE)),
+            'terakhir_aktif' => $terakhirAktif?->copy()->setTimezone(config('app.timezone'))->toIso8601String(),
+        ];
     }
 
     private function targetBlokir($idPlayerDiblokir, int $idPemblokir)

@@ -12,6 +12,7 @@ use Spatie\Permission\Middleware\RoleOrPermissionMiddleware;
 use App\Http\Middleware\CheckAdminPengajuanDeadline;
 use App\Http\Middleware\CheckAdminPembatalanDeadline;
 use App\Http\Middleware\CekStatusAkun;
+use App\Http\Middleware\UpdateTerakhirAktif;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -41,6 +42,9 @@ return Application::configure(basePath: dirname(__DIR__))
             
             // PB-25: pengajuan pembatalan turnamen > 3 hari belum diproses.
             'admin.pembatalan.deadline' => CheckAdminPembatalanDeadline::class,
+
+            // Revisi Asprak: status online Player di Chat (hanya grup route Player).
+            'terakhir.aktif' => UpdateTerakhirAktif::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
