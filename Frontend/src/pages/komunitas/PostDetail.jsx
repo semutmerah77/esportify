@@ -124,6 +124,7 @@ function PostDetail() {
   const [reportTarget, setReportTarget] = useState(null); // {kind, item}
   const [reporting, setReporting] = useState(false);
   const inputRef = useRef(null);
+  const listRef = useRef(null);
   const tag = useTagCheck(id);
   const isAdmin = role === "Admin";
   const highlightId = location.state?.highlight ?? null;
@@ -217,6 +218,10 @@ function PostDetail() {
     try {
       const res = await createComment(postId, text);
       setComments((list) => [...list, res.comment]);
+      requestAnimationFrame(() => {
+        const el = listRef.current;
+        if (el) el.scrollTop = el.scrollHeight;
+      });
       setPost((p) => ({ ...p, comments: res.count }));
       patchFeedPost(id, Number(postId), { comments: res.count });
       setText("");
@@ -444,34 +449,36 @@ function PostDetail() {
               Belum ada komentar. Jadilah yang pertama.
             </p>
           ) : (
-            <ul className="cm-comment-list">
-              {comments.map((c) => (
-                <CommentRow
-                  key={c.id}
-                  comment={c}
-                  mine={c.author?.username === me}
-                  isAdmin={isAdmin}
-                  highlight={highlightId === c.id}
-                  onReply={() => reply(c.author?.username)}
-                  onDelete={() => setTarget({ kind: "komentar", item: c })}
-                  onReport={() =>
-                    setReportTarget({ kind: "komentar", item: c })
-                  }
-                />
-              ))}
-            </ul>
-          )}
+            <div className="cm-comment-scroll" ref={listRef}>
+              <ul className="cm-comment-list">
+                {comments.map((c) => (
+                  <CommentRow
+                    key={c.id}
+                    comment={c}
+                    mine={c.author?.username === me}
+                    isAdmin={isAdmin}
+                    highlight={highlightId === c.id}
+                    onReply={() => reply(c.author?.username)}
+                    onDelete={() => setTarget({ kind: "komentar", item: c })}
+                    onReport={() =>
+                      setReportTarget({ kind: "komentar", item: c })
+                    }
+                  />
+                ))}
+              </ul>
 
-          {page < lastPage && (
-            <div className="cm-more-wrap">
-              <button
-                type="button"
-                className="cm-btn"
-                disabled={more}
-                onClick={loadMore}
-              >
-                {more ? "Memuat..." : "Muat lebih banyak"}
-              </button>
+              {page < lastPage && (
+                <div className="cm-more-wrap">
+                  <button
+                    type="button"
+                    className="cm-btn"
+                    disabled={more}
+                    onClick={loadMore}
+                  >
+                    {more ? "Memuat..." : "Muat lebih banyak"}
+                  </button>
+                </div>
+              )}
             </div>
           )}
 
