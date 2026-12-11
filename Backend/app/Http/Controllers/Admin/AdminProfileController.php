@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Rules\PasswordKuat;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rule;
@@ -72,8 +73,8 @@ class AdminProfileController extends Controller
                 'sometimes',
                 'required',
                 'string',
-                'min:8',
-                'confirmed',
+                // Revisi Asprak: aturan password kuat yang sama dengan Registrasi & Lupa Password
+                new PasswordKuat($request->input('password_confirmation')),
             ],
         ]);
 

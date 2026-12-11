@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Player;
 
 use App\Http\Controllers\Controller;
 use App\Models\PendaftaranTurnamen;
+use App\Rules\PasswordKuat;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -99,8 +100,8 @@ class ProfileController extends Controller
                 'sometimes',
                 'required',
                 'string',
-                'min:8',
-                'confirmed',
+                // Revisi Asprak: aturan password kuat yang sama dengan Registrasi & Lupa Password
+                new PasswordKuat($request->input('password_confirmation')),
             ],
         ]);
 
