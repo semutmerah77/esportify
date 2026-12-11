@@ -18,6 +18,10 @@ class Player extends Model
         'jenis_kelamin',
     ];
 
+    protected $casts = [
+        'terakhir_aktif' => 'datetime',
+    ];
+
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class, 'id_user', 'id_user');
@@ -111,5 +115,25 @@ class Player extends Model
     public function tandaiSemuaDibaca(): int
     {
         return $this->user->tandaiSemuaNotifikasiDibaca();
+    }
+
+    // ==========================================
+    // Revisi Asprak — Status Online / Terakhir dilihat di Chat
+    // ==========================================
+
+    /** Player dianggap online bila terakhir_aktif tidak lebih lama dari batas ini. */
+    public const MENIT_ONLINE = 2;
+
+    /** SD Kirim Pesan / Cari Player dan Kirim Pesan: getTerakhirAktif(id_player) : datetime */
+    public static function getTerakhirAktif(int $idPlayer): ?\Illuminate\Support\Carbon
+    {
+        return static::whereKey($idPlayer)->first(['id_player', 'terakhir_aktif'])?->terakhir_aktif;
+    }
+
+    /** updateTerakhirAktif(id_player) : boolean — dipanggil middleware UpdateTerakhirAktif. */
+    public static function updateTerakhirAktif(int $idPlayer): bool
+    {
+        // toBase(): updated_at profil tidak ikut berubah setiap menit
+        return static::whereKey($idPlayer)->toBase()->update(['terakhir_aktif' => now()]) > 0;
     }
 }

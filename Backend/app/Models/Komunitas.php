@@ -24,6 +24,12 @@ class Komunitas extends Model
     public const STATUS_DIHENTIKAN = 'Dihentikan';
     public const STATUS_DIARSIPKAN = 'Diarsipkan';
 
+    /** Revisi Asprak PB-15 — SD Melihat Dashboard Admin: hitungKomunitasAktif(). */
+    public static function hitungKomunitasAktif(): int
+    {
+        return static::where('status_komunitas', self::STATUS_AKTIF)->count();
+    }
+
     /** R12.04: rentang hari aktivitas Komunitas Populer. */
     public const HARI_POPULER = 7;
 
