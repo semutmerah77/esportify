@@ -137,6 +137,11 @@ function Login() {
           right={toggleButton}
         />
 
+        {/* PB-16: lupa password dengan kode OTP */}
+        <div className="auth-forgot">
+          <Link to="/lupa-password">Lupa Password?</Link>
+        </div>
+
         {message && <p className="auth-error">{message}</p>}
 
         <button
