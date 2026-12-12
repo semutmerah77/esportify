@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { isStrongPassword, passwordProblem } from "../../utils/passwordRule";
 
 // Kontrak SAMA dengan PasswordSection:
 // onSubmit({ currentPassword, password, confirmPassword }) -> melempar error kalau gagal
@@ -23,7 +24,7 @@ const FIELDS = [
   {
     name: "password",
     label: "Password baru",
-    placeholder: "Minimal 8 karakter",
+    placeholder: "Min. 8 karakter, huruf kapital, angka & simbol",
     autoComplete: "new-password",
   },
   {
@@ -90,8 +91,8 @@ function PasswordModal({ onSubmit, onClose, onSuccess }) {
     const errs = {};
     if (!values.currentPassword)
       errs.currentPassword = "Password lama wajib diisi.";
-    if (values.password.length < 8)
-      errs.password = "Password baru minimal 8 karakter.";
+    if (!isStrongPassword(values.password))
+      errs.password = passwordProblem(values.password);
     if (values.password !== values.confirmPassword)
       errs.confirmPassword = "Konfirmasi password tidak sama.";
     if (Object.keys(errs).length > 0) {
@@ -140,40 +141,52 @@ function PasswordModal({ onSubmit, onClose, onSuccess }) {
         </div>
 
         <div className="pr-body">
-          {FIELDS.map((f, i) => (
-            <div key={f.name} className="pr-field">
-              <label className="pr-label" htmlFor={`pr-${f.name}`}>
-                {f.label}
-              </label>
-              <div className="pr-pw">
-                <input
-                  id={`pr-${f.name}`}
-                  ref={i === 0 ? firstRef : null}
-                  className={`pr-input ${errors[f.name] ? "err" : ""}`}
-                  type={visible[f.name] ? "text" : "password"}
-                  name={f.name}
-                  placeholder={f.placeholder}
-                  value={values[f.name]}
-                  onChange={handleChange}
-                  autoComplete={f.autoComplete}
-                  disabled={saving}
-                />
-                <button
-                  type="button"
-                  className="pr-eye"
-                  aria-label={
-                    visible[f.name] ? "Sembunyikan password" : "Lihat password"
-                  }
-                  onClick={() =>
-                    setVisible({ ...visible, [f.name]: !visible[f.name] })
-                  }
-                >
-                  <EyeIcon off={visible[f.name]} />
-                </button>
+          {FIELDS.map((f, i) => {
+            // Password baru: validasi realtime saat mengetik
+            const live =
+              f.name === "password" &&
+              values.password &&
+              !isStrongPassword(values.password)
+                ? passwordProblem(values.password)
+                : "";
+            const fieldError = errors[f.name] || live;
+            return (
+              <div key={f.name} className="pr-field">
+                <label className="pr-label" htmlFor={`pr-${f.name}`}>
+                  {f.label}
+                </label>
+                <div className="pr-pw">
+                  <input
+                    id={`pr-${f.name}`}
+                    ref={i === 0 ? firstRef : null}
+                    className={`pr-input ${fieldError ? "err" : ""}`}
+                    type={visible[f.name] ? "text" : "password"}
+                    name={f.name}
+                    placeholder={f.placeholder}
+                    value={values[f.name]}
+                    onChange={handleChange}
+                    autoComplete={f.autoComplete}
+                    disabled={saving}
+                  />
+                  <button
+                    type="button"
+                    className="pr-eye"
+                    aria-label={
+                      visible[f.name]
+                        ? "Sembunyikan password"
+                        : "Lihat password"
+                    }
+                    onClick={() =>
+                      setVisible({ ...visible, [f.name]: !visible[f.name] })
+                    }
+                  >
+                    <EyeIcon off={visible[f.name]} />
+                  </button>
+                </div>
+                {fieldError && <p className="pr-err">{fieldError}</p>}
               </div>
-              {errors[f.name] && <p className="pr-err">{errors[f.name]}</p>}
-            </div>
-          ))}
+            );
+          })}
           {msg && <p className="pr-err">{msg}</p>}
         </div>
 

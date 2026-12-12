@@ -1763,3 +1763,13 @@ p.admin-message {
     max-width: none;
   }
 }
+
+/* Sidebar HP/tablet: selalu setinggi layar, Keluar tetap di dasar */
+@media (max-width: 768px) {
+  .admin-sidebar {
+    bottom: auto;
+    height: calc(100vh - 64px);
+    height: calc(100dvh - 64px);
+    overflow-y: auto;
+  }
+}

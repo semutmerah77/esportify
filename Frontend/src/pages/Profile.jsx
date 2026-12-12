@@ -3,6 +3,7 @@ import { useNavigate, useOutletContext } from "react-router-dom";
 import Icon from "../components/icon";
 import Avatar from "../components/user/Avatar";
 import PasswordModal from "../components/user/PasswordModal";
+import ProfileSelect from "../components/user/ProfileSelect";
 import TrophyCards from "../components/player/TrophyCards";
 import { useAuth } from "../context/AuthContext";
 import { SKIP_AUTH } from "../config/env";
@@ -380,41 +381,15 @@ function ProfileContent({ profile, setProfile }) {
           </div>
 
           <div>
-            <label
-              className={`pm-field ${errors.gender ? "err" : ""}`}
-              htmlFor="pr-gender"
-            >
-              <span className="pm-flabel">Jenis kelamin</span>
-              <select
-                id="pr-gender"
-                className="pm-input pm-select"
-                value={form.gender}
-                onChange={(e) => setField("gender", e.target.value)}
-                disabled={locked}
-              >
-                {GENDER_OPTIONS.map((opt) => (
-                  <option key={opt.value} value={opt.value}>
-                    {opt.label}
-                  </option>
-                ))}
-              </select>
-              {isEditing && (
-                <svg
-                  className="pm-chev"
-                  width="16"
-                  height="16"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  aria-hidden="true"
-                >
-                  <path d="m6 9 6 6 6-6" />
-                </svg>
-              )}
-            </label>
+            <ProfileSelect
+              id="pr-gender"
+              label="Jenis kelamin"
+              value={form.gender}
+              options={GENDER_OPTIONS}
+              onChange={(v) => setField("gender", v)}
+              disabled={locked}
+              error={errors.gender}
+            />
             {errors.gender && <p className="pr-err">{errors.gender}</p>}
           </div>
         </div>
