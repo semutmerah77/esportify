@@ -20,7 +20,7 @@ export async function getTournamentParticipants(id) {
         logo: r.squad?.logo_url ?? "",
       },
       rep: {
-        id: null, // endpoint ini tidak membawa id_player perwakilan
+        id: r.perwakilan?.id_player ?? null, // butuh perwakilan.id_player dari BE
         username: r.perwakilan?.username ?? "-",
         avatar: r.perwakilan?.avatar_url ?? "",
       },

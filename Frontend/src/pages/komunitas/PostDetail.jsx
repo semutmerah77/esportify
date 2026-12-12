@@ -7,6 +7,7 @@ import {
 } from "react-router-dom";
 import Icon from "../../components/icon";
 import Avatar from "../../components/user/Avatar";
+import PlayerAvatarLink from "../../components/user/PlayerAvatarLink";
 import PostCard from "../../components/komunitas/PostCard";
 import ContentMenu from "../../components/komunitas/ContentMenu";
 import TagHint from "../../components/komunitas/TagHint";
@@ -65,7 +66,9 @@ function CommentRow({
 
   return (
     <li className={`cm-comment ${highlight ? "hl" : ""}`} ref={ref}>
-      <Avatar
+      <PlayerAvatarLink
+        id={comment.author?.id}
+        area="komunitas"
         src={comment.author?.avatar}
         name={comment.author?.username ?? "?"}
         size={32}

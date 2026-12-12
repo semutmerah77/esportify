@@ -2538,6 +2538,25 @@
   border-radius: 8px;
 }
 
+/* Avatar yang bisa diklik ke profil player */
+.avatar-link {
+  display: inline-flex;
+  flex: none;
+  border-radius: 50%;
+  cursor: pointer;
+  transition:
+    opacity 0.15s ease,
+    box-shadow 0.15s ease;
+}
+.avatar-link:hover {
+  opacity: 0.85;
+  box-shadow: 0 0 0 2px #3b82f6;
+}
+.avatar-link:focus-visible {
+  outline: 2px solid #60a5fa;
+  outline-offset: 2px;
+}
+
 @keyframes t-skel-shimmer {
   to {
     background-position: -200% 0;

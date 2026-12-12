@@ -1,4 +1,6 @@
 import { useEffect } from "react";
+import { Link } from "react-router-dom";
+import { useAuth } from "../../context/AuthContext";
 import Icon from "../icon";
 import { CopyChip, KlAvatar } from "./KlParts";
 
@@ -23,13 +25,19 @@ function ParticipantDetailModal({
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
 
+  const { user } = useAuth();
+  const myName = String(user?.username ?? meUsername).toLowerCase();
   const members = detail?.members ?? null;
   const nickname = detail?.gameNickname || item.gameNickname;
   const uid = detail?.gameUid || item.gameUid;
 
   // Daftar anggota tidak tersedia (peserta lain): tampilkan perwakilannya saja
   const repOnly = [
-    { id: "rep", username: item.rep.username, avatar: item.rep.avatar },
+    {
+      id: item.rep.id ?? null,
+      username: item.rep.username,
+      avatar: item.rep.avatar,
+    },
   ];
 
   return (
@@ -87,7 +95,23 @@ function ParticipantDetailModal({
                           : ""
                       }
                     >
-                      <KlAvatar name={m.username} src={m.avatar} size={32} />
+                      {m.id && String(m.username).toLowerCase() !== myName ? (
+                        <Link
+                          to={`/player/${m.id}`}
+                          state={{ area: "turnamen" }}
+                          className="avatar-link"
+                          aria-label={`Lihat profil ${m.username}`}
+                          title={`Lihat profil ${m.username}`}
+                        >
+                          <KlAvatar
+                            name={m.username}
+                            src={m.avatar}
+                            size={32}
+                          />
+                        </Link>
+                      ) : (
+                        <KlAvatar name={m.username} src={m.avatar} size={32} />
+                      )}
                       <span>{m.username}</span>
                       {(members === null ||
                         m.username === item.rep.username) && (
