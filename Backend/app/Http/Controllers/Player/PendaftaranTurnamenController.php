@@ -485,6 +485,8 @@ class PendaftaranTurnamenController extends Controller
                     'logo_url' => $this->fileUrl($p->squad?->logo_squad),
                 ],
                 'perwakilan' => [
+                    // Revisi Asprak: avatar perwakilan dapat diklik menuju profil Player (/player/{id_player})
+                    'id_player' => $p->id_player,
                     'username' => $p->pendaftar?->user?->username,
                     'avatar_url' => $this->fileUrl($p->pendaftar?->avatar),
                 ],
