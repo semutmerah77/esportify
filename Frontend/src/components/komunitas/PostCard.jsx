@@ -1,4 +1,4 @@
-import Avatar from "../user/Avatar";
+import PlayerAvatarLink from "../user/PlayerAvatarLink";
 import Icon from "../icon";
 import ContentMenu from "./ContentMenu";
 import { CommentIcon, renderTagged } from "./PostIcons";
@@ -29,7 +29,9 @@ function PostCard({
       className={`cm-post ${detail ? "is-detail" : ""} ${highlight ? "hl" : ""}`}
     >
       <header className="cm-post-head">
-        <Avatar
+        <PlayerAvatarLink
+          id={post.author?.id}
+          area="komunitas"
           src={post.author?.avatar}
           name={post.author?.username ?? "?"}
           size={40}

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import Icon from "../icon";
-import Avatar from "../user/Avatar";
+import PlayerAvatarLink from "../user/PlayerAvatarLink";
 import PageNumbers from "./PageNumbers";
 import CommunitySuccessDialog from "./CommunitySuccessDialog";
 import MemberActionDialog from "./MemberActionDialog";
@@ -22,7 +22,13 @@ function MemberRow({ person, me, canManage, onMenu }) {
   const isAdmin = person.role === "Admin";
   return (
     <li className={`cm-member ${me ? "me" : ""}`}>
-      <Avatar src={person.avatar} name={person.username} size={40} />
+      <PlayerAvatarLink
+        id={person.id}
+        area="komunitas"
+        src={person.avatar}
+        name={person.username}
+        size={40}
+      />
       <b>
         @{person.username}
         {isAdmin && <span className="cm-tag">Admin Komunitas</span>}

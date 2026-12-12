@@ -2922,6 +2922,31 @@ a.cm-mention:hover {
   background: transparent;
 }
 
+/* List saran tag: maksimal 3 anggota terlihat, sisanya di-scroll */
+.cm-taghint.list {
+  max-height: 110px; /* 3 baris x 34px + 2 jarak x 4px */
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #2a3a5c transparent;
+}
+.cm-comment-form .cm-taghint.list {
+  max-height: 124px; /* + padding 6px atas-bawah di kolom komentar */
+}
+.cm-taghint.list button {
+  flex-shrink: 0;
+  height: 34px;
+}
+.cm-taghint.list::-webkit-scrollbar {
+  width: 6px;
+}
+.cm-taghint.list::-webkit-scrollbar-thumb {
+  background: #2a3a5c;
+  border-radius: 999px;
+}
+.cm-taghint.list::-webkit-scrollbar-track {
+  background: transparent;
+}
+
 @media (max-width: 640px) {
   .cm-composer {
     flex-wrap: wrap;
