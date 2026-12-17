@@ -29,6 +29,14 @@ class LaporanKontenController extends Controller
     /** R15.09 */
     private const PESAN_KONTEN_SENDIRI = 'Laporan atas kontenmu ditindaklanjuti oleh Admin Komunitas lain.';
 
+    /** Revisi Sprint 3 (R13.01, R15.09): satu-satunya Admin Komunitas hanya boleh Hapus Konten atas kontennya sendiri. */
+    private const PESAN_HANYA_HAPUS = 'Kamu satu-satunya Admin Komunitas, sehingga atas kontenmu sendiri hanya dapat memilih Hapus Konten.';
+
+    /** Nilai tindakan_tersedia di respons daftar & detail laporan. */
+    private const TINDAKAN_HAPUS = 'hapus';
+    private const TINDAKAN_HAPUS_KELUARKAN = 'hapus_keluarkan';
+    private const TINDAKAN_TOLAK = 'tolak';
+
     /** R16.04 (revisi) */
     private const PESAN_KETERANGAN_WAJIB = 'Keterangan wajib diisi karena kategori pelanggaran terbanyak adalah Lainnya.';
 
@@ -87,13 +95,14 @@ class LaporanKontenController extends Controller
                 ->whereIn('id_komentar', $idKomentar)->get()->keyBy('id_komentar')
             : collect();
         $kategoriTerbanyak = $this->kategoriTerbanyakPerKonten($item);
+        $satuSatunyaAdmin = $this->satuSatunyaAdmin($komunitas->id_komunitas);
 
         return response()->json([
             'success' => true,
             'message' => $daftarLaporan->total() > 0
                 ? 'Daftar laporan berhasil diambil.'
                 : 'Belum ada laporan yang perlu ditinjau.',
-            'data' => $item->map(function ($l) use ($daftarPosting, $daftarKomentar, $kategoriTerbanyak, $player) {
+            'data' => $item->map(function ($l) use ($daftarPosting, $daftarKomentar, $kategoriTerbanyak, $player, $satuSatunyaAdmin) {
                 $konten = $l->jenis_konten === LaporanKonten::JENIS_POSTING
                     ? $daftarPosting->get($l->id_konten)
                     : $daftarKomentar->get($l->id_konten);
@@ -112,6 +121,11 @@ class LaporanKontenController extends Controller
                     'konten' => $konten ? $this->ringkasKonten($l->jenis_konten, $konten) : null,
                     // R15.09: laporan atas konten milik admin yang sedang login → tombol tindakan nonaktif
                     'milik_sendiri' => $konten && (int) $konten->id_player === (int) $player->id_player,
+                    // Revisi Sprint 3: tombol yang boleh aktif (admin tunggal atas konten sendiri → hanya hapus)
+                    'tindakan_tersedia' => $this->tindakanTersedia(
+                        $konten && (int) $konten->id_player === (int) $player->id_player,
+                        $satuSatunyaAdmin
+                    ),
                 ];
             })->values(),
             'meta' => [
@@ -172,6 +186,8 @@ class LaporanKontenController extends Controller
             : ['player.user:id_user,username', 'posting.player.user:id_user,username']);
 
         $kategoriTerbanyak = $ringkasanKategori->first()?->kategori_laporan;
+        $milikSendiri = (int) $konten->id_player === (int) $player->id_player;
+        $satuSatunyaAdmin = $milikSendiri && $this->satuSatunyaAdmin($idKomunitas);
 
         return response()->json([
             'success' => true,
@@ -182,10 +198,12 @@ class LaporanKontenController extends Controller
                 'id_komunitas' => $idKomunitas,
                 'konten' => $this->ringkasKonten($jenisKonten, $konten),
                 // R15.09: tombol tindakan nonaktif + keterangan
-                'milik_sendiri' => (int) $konten->id_player === (int) $player->id_player,
-                'keterangan_milik_sendiri' => (int) $konten->id_player === (int) $player->id_player
-                    ? self::PESAN_KONTEN_SENDIRI
+                'milik_sendiri' => $milikSendiri,
+                'keterangan_milik_sendiri' => $milikSendiri
+                    ? ($satuSatunyaAdmin ? self::PESAN_HANYA_HAPUS : self::PESAN_KONTEN_SENDIRI)
                     : null,
+                // Revisi Sprint 3 (R13.01, R15.09): tombol yang boleh aktif
+                'tindakan_tersedia' => $this->tindakanTersedia($milikSendiri, $satuSatunyaAdmin),
                 'jumlah_pelapor' => $detailLaporan->total(),
                 'kategori_terbanyak' => $kategoriTerbanyak,
                 'jumlah_kategori_terbanyak' => (int) ($ringkasanKategori->first()?->jumlah ?? 0),
@@ -259,8 +277,8 @@ class LaporanKontenController extends Controller
             if (!AnggotaKomunitas::isAdmin($idKomunitas, $player->id_player)) {
                 return [403, 'Hanya Admin Komunitas yang dapat meninjau laporan.'];
             }
-            // SD: validasiBukanKontenSendiri(kontenTerlapor) — R15.09
-            if ($gagal = $this->validasiBukanKontenSendiri($konten, $player->id_player)) {
+            // SD: validasiBukanKontenSendiri(kontenTerlapor) — R15.09 (admin tunggal pun tidak boleh Tolak Laporan)
+            if ($gagal = $this->validasiBukanKontenSendiri($konten, $player->id_player, $idKomunitas, self::TINDAKAN_TOLAK)) {
                 return $gagal;
             }
             $jumlah = $this->jumlahLaporanMenunggu($jenisKonten, $konten->getKey());
@@ -407,9 +425,12 @@ class LaporanKontenController extends Controller
             }
 
             // SD: validasiBukanKontenSendiri(kontenTerlapor) — R15.09
-            if ($gagal = $this->validasiBukanKontenSendiri($konten, $player->id_player)) {
+            // Revisi Sprint 3: admin tunggal boleh Hapus Konten (bukan Hapus dan Keluarkan) atas kontennya sendiri
+            $tindakan = $keluarkanPenulis ? self::TINDAKAN_HAPUS_KELUARKAN : self::TINDAKAN_HAPUS;
+            if ($gagal = $this->validasiBukanKontenSendiri($konten, $player->id_player, $idKomunitas, $tindakan)) {
                 return $gagal;
             }
+            $kontenSendiri = (int) $konten->id_player === (int) $player->id_player;
 
             // SD: getKategoriTerbanyak(jenis_konten, id_konten) — R16.04
             $kategori = LaporanKonten::getKategoriTerbanyak($jenisKonten, $konten->getKey());
@@ -454,7 +475,8 @@ class LaporanKontenController extends Controller
             $daftarPelapor = LaporanKonten::tindakLanjuti($jenisKonten, $konten->getKey());
 
             // SD: opt [penulis masih menjadi anggota saat konten dihapus] buatNotifikasiKontenDihapus(konten, kategori, keterangan)
-            if ($penulisMasihAnggota) {
+            // Revisi Sprint 3 (R15.09): tidak dikirim kepada admin tunggal yang menghapus kontennya sendiri
+            if ($penulisMasihAnggota && !$kontenSendiri) {
                 Notification::buatNotifikasiKontenDihapus($konten, $kategori, $keteranganPelanggaran);
             }
             // SD: opt [penulis berhasil dikeluarkan] buatNotifikasiDikeluarkan(anggota)
@@ -525,9 +547,37 @@ class LaporanKontenController extends Controller
      * SD Tinjau Laporan: validasiBukanKontenSendiri(kontenTerlapor) — R15.09.
      * Laporan atas konten milik admin yang sedang login ditindaklanjuti oleh Admin Komunitas lain.
      */
-    private function validasiBukanKontenSendiri($konten, int $idPlayer): ?array
+    private function validasiBukanKontenSendiri($konten, int $idPlayer, int $idKomunitas, string $tindakan): ?array
     {
-        return (int) $konten->id_player === $idPlayer ? [403, self::PESAN_KONTEN_SENDIRI] : null;
+        if ((int) $konten->id_player !== $idPlayer) {
+            return null;
+        }
+
+        // Revisi Sprint 3 (R13.01, R15.09): satu-satunya Admin Komunitas hanya boleh Hapus Konten
+        if ($this->satuSatunyaAdmin($idKomunitas)) {
+            return $tindakan === self::TINDAKAN_HAPUS ? null : [403, self::PESAN_HANYA_HAPUS];
+        }
+
+        return [403, self::PESAN_KONTEN_SENDIRI];
+    }
+
+    /** Revisi Sprint 3: komunitas hanya punya satu Admin Komunitas aktif. */
+    private function satuSatunyaAdmin(int $idKomunitas): bool
+    {
+        return AnggotaKomunitas::where('id_komunitas', $idKomunitas)
+            ->where('role_komunitas', AnggotaKomunitas::ROLE_ADMIN)
+            ->where('status_anggota', AnggotaKomunitas::STATUS_AKTIF)
+            ->count() === 1;
+    }
+
+    /** Tombol tindakan yang boleh aktif bagi admin yang sedang login (R15.09). */
+    private function tindakanTersedia(bool $milikSendiri, bool $satuSatunyaAdmin): array
+    {
+        if (!$milikSendiri) {
+            return [self::TINDAKAN_HAPUS, self::TINDAKAN_HAPUS_KELUARKAN, self::TINDAKAN_TOLAK];
+        }
+
+        return $satuSatunyaAdmin ? [self::TINDAKAN_HAPUS] : [];
     }
 
     private function idKomunitas(string $jenisKonten, $konten): int

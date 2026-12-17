@@ -10,6 +10,7 @@ use App\Models\PengajuanKomunitas;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\Rule;
 
 /**
  * Fase 3 PB-02 — Moderasi Pengajuan Komunitas oleh Admin Platform (US33–US36, R11.05–R11.07, R16.03).
@@ -20,69 +21,36 @@ class VerifikasiKomunitasController extends Controller
     private const PER_HALAMAN = 20;
 
     /**
-     * GET /admin/pengajuan-komunitas?status=&page=
+     * GET /admin/pengajuan-komunitas?page=
      * Class Admin: lihatDaftarPengajuanKomunitas().
-     * status: Menunggu | Disetujui | Ditolak (kosong = semua).
-     * Urutan: Menunggu dulu (paling lama diajukan di atas), lalu yang sudah diproses (verifikasi terbaru di atas).
+     * Revisi Sprint 3 (R11.05): hanya pengajuan berstatus Menunggu, diurutkan dari yang paling lama menunggu.
+     * Pengajuan berstatus lain tampil di halaman Riwayat Pengajuan Komunitas (R11.12).
      */
     public function lihatDaftarPengajuanKomunitas(Request $request)
     {
-        $validator = Validator::make($request->query(), [
-            'status' => ['nullable', 'in:' . implode(',', [
-                PengajuanKomunitas::STATUS_MENUNGGU,
-                PengajuanKomunitas::STATUS_DISETUJUI,
-                PengajuanKomunitas::STATUS_DITOLAK,
-            ])],
-        ], [
-            'status.in' => 'Status harus Menunggu, Disetujui, atau Ditolak.',
-        ]);
-        if ($validator->fails()) {
-            return response()->json([
-                'success' => false,
-                'message' => $validator->errors()->first(),
-                'errors' => $validator->errors(),
-            ], 422);
-        }
-
-        $status = $request->query('status');
-
+        // SD: where(status_pengajuan_komunitas = 'Menunggu')->get() — ORDER BY tanggal_pengajuan ASC
         $daftarPengajuan = PengajuanKomunitas::with([
                 'player.user:id_user,username',
                 'komunitas:id_komunitas,id_pengajuan_komunitas',
             ])
-            ->when($status, fn ($q) => $q->where('status_pengajuan_komunitas', $status))
-            ->orderByRaw('CASE WHEN status_pengajuan_komunitas = ? THEN 0 ELSE 1 END', [PengajuanKomunitas::STATUS_MENUNGGU])
-            ->orderByRaw('CASE WHEN status_pengajuan_komunitas = ? THEN tanggal_pengajuan END ASC', [PengajuanKomunitas::STATUS_MENUNGGU])
-            ->orderByRaw('CASE WHEN status_pengajuan_komunitas = ? THEN id_pengajuan_komunitas END ASC', [PengajuanKomunitas::STATUS_MENUNGGU])
-            ->orderByDesc('tanggal_verifikasi')
-            ->orderByDesc('id_pengajuan_komunitas')
+            ->menunggu()
+            ->orderBy('tanggal_pengajuan')
+            ->orderBy('id_pengajuan_komunitas')
             ->paginate(self::PER_HALAMAN)
             ->withQueryString();
-
-        // Jumlah per status untuk badge/tab (1 query)
-        $jumlah = PengajuanKomunitas::query()
-            ->selectRaw('status_pengajuan_komunitas, COUNT(*) as total')
-            ->groupBy('status_pengajuan_komunitas')
-            ->pluck('total', 'status_pengajuan_komunitas');
 
         return response()->json([
             'success' => true,
             'message' => $daftarPengajuan->total() > 0
                 ? 'Daftar pengajuan komunitas berhasil diambil.'
-                : match ($status) {
-                    PengajuanKomunitas::STATUS_MENUNGGU => 'Tidak ada pengajuan komunitas yang menunggu.',
-                    null => 'Belum ada pengajuan komunitas.',
-                    default => 'Tidak ada pengajuan komunitas dengan status ' . $status . '.',
-                },
+                : 'Tidak ada pengajuan komunitas yang menunggu.',
             'data' => collect($daftarPengajuan->items())->map(fn ($p) => $this->format($p))->values(),
             'meta' => [
                 'halaman' => $daftarPengajuan->currentPage(),
                 'per_halaman' => $daftarPengajuan->perPage(),
                 'total' => $daftarPengajuan->total(),
                 'halaman_terakhir' => $daftarPengajuan->lastPage(),
-                'jumlah_menunggu' => (int) ($jumlah[PengajuanKomunitas::STATUS_MENUNGGU] ?? 0),
-                'jumlah_disetujui' => (int) ($jumlah[PengajuanKomunitas::STATUS_DISETUJUI] ?? 0),
-                'jumlah_ditolak' => (int) ($jumlah[PengajuanKomunitas::STATUS_DITOLAK] ?? 0),
+                'jumlah_menunggu' => $daftarPengajuan->total(),
             ],
         ]);
     }
@@ -169,8 +137,10 @@ class VerifikasiKomunitasController extends Controller
     }
 
     /**
-     * POST /admin/pengajuan-komunitas/{id}/tolak
-     * Class Admin: tolakPengajuanKomunitas(id_pengajuan_komunitas, alasan_penolakan) — alasan wajib (R11.05).
+     * POST /admin/pengajuan-komunitas/{id}/tolak     body: { alasan_penolakan, keterangan? }
+     * Class Admin: tolakPengajuanKomunitas(id_pengajuan_komunitas, alasan_penolakan) — final (R11.05, R11.06).
+     * Revisi Sprint 3: alasan_penolakan berupa kategori; kategori Lainnya wajib keterangan (maks 500)
+     * dan keterangan itulah yang disimpan sebagai alasan_penolakan.
      */
     public function tolakPengajuanKomunitas(Request $request, $id)
     {
@@ -181,10 +151,18 @@ class VerifikasiKomunitasController extends Controller
 
         // SD: validasiAlasan(alasan_penolakan)
         $validator = Validator::make($request->all(), [
-            'alasan_penolakan' => ['required', 'string', 'max:1000'],
+            'alasan_penolakan' => ['required', 'string', Rule::in(PengajuanKomunitas::KATEGORI_PENOLAKAN)],
+            'keterangan' => [
+                'nullable',
+                'string',
+                'max:' . PengajuanKomunitas::MAKS_KETERANGAN,
+                Rule::requiredIf(fn () => $request->input('alasan_penolakan') === PengajuanKomunitas::KATEGORI_LAINNYA),
+            ],
         ], [
             'alasan_penolakan.required' => 'Alasan penolakan wajib diisi.',
-            'alasan_penolakan.max' => 'Alasan penolakan maksimal 1000 karakter.',
+            'alasan_penolakan.in' => 'Kategori alasan penolakan tidak valid.',
+            'keterangan.required' => 'Keterangan wajib diisi untuk kategori Lainnya.',
+            'keterangan.max' => 'Keterangan maksimal ' . PengajuanKomunitas::MAKS_KETERANGAN . ' karakter.',
         ]);
 
         if ($validator->fails()) {
@@ -195,7 +173,16 @@ class VerifikasiKomunitasController extends Controller
             ], 422);
         }
 
-        $alasan = trim((string) $request->input('alasan_penolakan'));
+        $alasan = $request->input('alasan_penolakan') === PengajuanKomunitas::KATEGORI_LAINNYA
+            ? trim((string) $request->input('keterangan'))
+            : $request->input('alasan_penolakan');
+        if ($alasan === '') {
+            return response()->json([
+                'success' => false,
+                'message' => 'Keterangan wajib diisi untuk kategori Lainnya.',
+                'errors' => ['keterangan' => ['Keterangan wajib diisi untuk kategori Lainnya.']],
+            ], 422);
+        }
 
         $hasil = DB::transaction(function () use ($id, $admin, $alasan) {
             $pengajuan = PengajuanKomunitas::lockForUpdate()->find($id);

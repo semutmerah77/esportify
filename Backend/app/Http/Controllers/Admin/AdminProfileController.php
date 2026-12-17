@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Rules\PasswordKuat;
+use Dedoc\Scramble\Attributes\BodyParameter;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rule;
@@ -42,6 +43,7 @@ class AdminProfileController extends Controller
      * PUT /api/admin/profile
      * Mengubah username dan password admin.
      */
+    #[BodyParameter('password', description: 'Opsional, isi jika ingin ganti password. Minimal 8 karakter, mengandung huruf kapital, angka, dan simbol (aturan PasswordKuat). Wajib disertai current_password dan password_confirmation.', type: 'string', example: 'Rahasia1!')]
     public function update(Request $request)
     {
         $user = $request->user();
