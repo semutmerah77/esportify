@@ -72,6 +72,8 @@ class Notification extends DatabaseNotification
     // Fase 3 PB-02 (R16.03)
     public const JENIS_PENGAJUAN_KOMUNITAS_DISETUJUI = 'pengajuan_komunitas_disetujui';
     public const JENIS_PENGAJUAN_KOMUNITAS_DITOLAK = 'pengajuan_komunitas_ditolak';
+    // Revisi Sprint 3 PB-17 (R11.09, R16.03)
+    public const JENIS_PENGAJUAN_KOMUNITAS_PERLU_REVISI = 'pengajuan_komunitas_perlu_revisi';
     // Fase 3 PB-07 (R16.01, R16.02, R16.04)
     public const JENIS_KOMENTAR_BARU = 'komentar_baru';
     public const JENIS_DITANDAI = 'ditandai';
@@ -379,6 +381,24 @@ class Notification extends DatabaseNotification
                 'terkait' => ['tipe' => 'komunitas', 'id' => $idKomunitas, 'nama' => $nama],
                 'tautan' => "/komunitas/{$idKomunitas}",
             ], "pengajuan_komunitas_disetujui:pengajuan_komunitas:{$id}");
+
+            return;
+        }
+
+        // Revisi Sprint 3 PB-17 (R16.03): memuat alasan revisi + batas waktu revisi, mengarah ke form revisi.
+        // Kunci memuat jumlah_revisi agar setiap permintaan revisi (ke-1, ke-2, ...) mendapat notifikasinya sendiri.
+        if ($pengajuan->status_pengajuan_komunitas === PengajuanKomunitas::STATUS_PERLU_REVISI) {
+            $alasanRevisi = $pengajuan->riwayatRevisi()->reorder()->orderByDesc('revisi_ke')->value('alasan_revisi');
+            $batas = $pengajuan->batasRevisi()?->format('d/m/Y H:i') . ' WIB';
+            static::kirim([$idPengaju], self::JENIS_PENGAJUAN_KOMUNITAS_PERLU_REVISI, [
+                'judul' => 'Pengajuan komunitas perlu revisi',
+                'pesan' => "Pengajuan komunitas \"{$nama}\" perlu direvisi. Alasan: {$alasanRevisi}. "
+                    . "Kirim ulang revisi sebelum {$batas}, atau pengajuan otomatis ditolak.",
+                'pengirim' => $admin,
+                'terkait' => ['tipe' => 'pengajuan_komunitas', 'id' => $id, 'nama' => $nama],
+                'tautan' => "/komunitas-saya?tab=status-pengajuan&revisi={$id}",
+                'batas_revisi' => $pengajuan->batasRevisi()?->toDateTimeString(),
+            ], "pengajuan_komunitas_perlu_revisi:pengajuan_komunitas:{$id}:{$pengajuan->jumlah_revisi}");
 
             return;
         }
