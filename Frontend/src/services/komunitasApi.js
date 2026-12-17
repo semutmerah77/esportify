@@ -11,6 +11,7 @@ const FIELD_MAP = {
   tujuan_komunitas: "purpose",
   alasan_penolakan: "reason",
   keterangan: "note",
+  alasan_revisi: "reason",
   setuju_ketentuan: "agree",
 };
 
@@ -67,13 +68,29 @@ export function mapSubmission(s) {
     id: s.id_pengajuan_komunitas,
     name: s.nama_komunitas ?? "",
     purpose: s.tujuan_komunitas ?? "",
-    status: s.status_pengajuan_komunitas ?? "", // Menunggu | Disetujui | Ditolak
+    // Menunggu | Perlu Revisi | Disetujui | Ditolak
+    status: s.status_pengajuan_komunitas ?? s.status ?? "",
     reason: s.alasan_penolakan ?? "",
     submittedAt: s.tanggal_pengajuan ?? "",
     reviewedAt: s.tanggal_verifikasi ?? "",
+    decidedAt: s.tanggal_keputusan ?? s.tanggal_verifikasi ?? "",
     communityId: s.id_komunitas ?? null,
     canResubmit: s.bisa_ajukan_ulang === true,
     submitter: mapPerson(s.pengaju), // hanya di sisi Admin Platform
+    // PB-17: revisi pengajuan
+    canRevise: s.bisa_revisi === true,
+    canProcess: s.bisa_diproses !== false,
+    revisionReason: s.alasan_revisi ?? "",
+    revisionDeadline: s.batas_revisi ?? "",
+    revisionCount: Number(s.jumlah_revisi ?? 0),
+    revisionLabel: s.label_revisi ?? null, // "Revisi ke-n" | null
+    revisionRequestedAt: s.revisi_diminta_pada ?? "",
+    resubmittedAt: s.diajukan_ulang_pada ?? "",
+    revisionHistory: (s.riwayat_revisi ?? []).map((r) => ({
+      no: Number(r.revisi_ke ?? 0),
+      reason: r.alasan_revisi ?? "",
+      requestedAt: r.tanggal_diminta ?? "",
+    })),
   };
 }
 
@@ -650,4 +667,92 @@ export async function checkSubmitForm({ signal } = {}) {
     pending: Number(d.jumlah_menunggu ?? 0),
     max: Number(d.maks_menunggu ?? 3),
   };
+}
+
+// ---------- PB-17: Revisi pengajuan komunitas ----------
+
+// R11.09: kategori alasan revisi (nilai dikirim apa adanya ke BE)
+export const REVISION_REASONS = [
+  "Tujuan belum jelas",
+  "Nama kurang jelas atau tidak menggambarkan komunitas",
+  "Nama tidak pantas",
+  "Komunitas serupa sudah ada",
+  "Lainnya",
+];
+
+// POST /admin/pengajuan-komunitas/{id}/revisi  body { alasan_revisi, keterangan? }
+export async function requestRevision(id, category, note = "") {
+  const body = { alasan_revisi: category };
+  if (category === "Lainnya") body.keterangan = String(note).trim();
+  try {
+    const res = await apiRequest(`/admin/pengajuan-komunitas/${id}/revisi`, {
+      method: "POST",
+      body,
+    });
+    return {
+      message: res?.message || "",
+      label: res?.data?.label_revisi ?? null,
+    };
+  } catch (err) {
+    throw toFormError(err);
+  }
+}
+
+// GET /admin/pengajuan-komunitas/{id} (detail + riwayat revisi, bisa_diproses)
+export async function getAdminSubmissionDetail(id, { signal } = {}) {
+  const res = await apiRequest(`/admin/pengajuan-komunitas/${id}`, { signal });
+  return mapSubmission(res?.data ?? {});
+}
+
+// GET /admin/pengajuan-komunitas/riwayat?status=&keyword=&page= (urut keputusan terbaru)
+export async function getAdminSubmissionHistory({
+  status = "",
+  keyword = "",
+  page = 1,
+  signal,
+} = {}) {
+  const query = new URLSearchParams({ page: String(page) });
+  if (status) query.set("status", status);
+  const k = String(keyword).trim();
+  if (k) query.set("keyword", k);
+  const res = await apiRequest(`/admin/pengajuan-komunitas/riwayat?${query}`, {
+    signal,
+  });
+  return {
+    items: (res?.data ?? []).map(mapSubmission),
+    ...mapPage(res, page),
+  };
+}
+
+// GET /pengajuan-komunitas/{id}/revisi (data form revisi Player)
+// 422 "Batas waktu revisi terlewati" -> err.data.status "Ditolak"
+export async function getRevisionForm(id, { signal } = {}) {
+  const res = await apiRequest(
+    `/pengajuan-komunitas/${encodeURIComponent(id)}/revisi`,
+    { signal },
+  );
+  return mapSubmission({ id_pengajuan_komunitas: id, ...(res?.data ?? {}) });
+}
+
+// PUT /pengajuan-komunitas/{id}/revisi  body { nama_komunitas, tujuan_komunitas, setuju_ketentuan }
+export async function resubmitRevision(id, { name, purpose, agree }) {
+  try {
+    const res = await apiRequest(
+      `/pengajuan-komunitas/${encodeURIComponent(id)}/revisi`,
+      {
+        method: "PUT",
+        body: {
+          nama_komunitas: name.trim(),
+          tujuan_komunitas: purpose.trim(),
+          setuju_ketentuan: agree === true,
+        },
+      },
+    );
+    return {
+      message: res?.message || "",
+      item: res?.data ? mapSubmission(res.data) : null,
+    };
+  } catch (err) {
+    throw toFormError(err);
+  }
 }
