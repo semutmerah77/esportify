@@ -5,6 +5,8 @@ import MyCommunityCard from "../../components/komunitas/MyCommunityCard";
 import PageNumbers from "../../components/komunitas/PageNumbers";
 import SubmitCommunityModal from "../../components/komunitas/SubmitCommunityModal";
 import CommunitySuccessDialog from "../../components/komunitas/CommunitySuccessDialog";
+import CommunityRevisionModal from "../../components/komunitas/CommunityRevisionModal";
+import RejectedSubmissionModal from "../../components/komunitas/RejectedSubmissionModal";
 import {
   checkSubmitForm,
   getMyCommunities,
@@ -17,7 +19,12 @@ import "../../styles/komunitas.css";
 const CARDS_PER_PAGE = 6;
 const ROWS_PER_PAGE = 6;
 
-const STATUS_CLASS = { Menunggu: "wait", Disetujui: "ok", Ditolak: "no" };
+const STATUS_CLASS = {
+  Menunggu: "wait",
+  "Perlu Revisi": "rev",
+  Disetujui: "ok",
+  Ditolak: "no",
+};
 
 function MyCommunities() {
   const navigate = useNavigate();
@@ -32,13 +39,14 @@ function MyCommunities() {
   const [rowPage, setRowPage] = useState(1);
 
   const [formOpen, setFormOpen] = useState(false);
-  const [resubmit, setResubmit] = useState(null);
+  const [revising, setRevising] = useState(null); // pengajuan Perlu Revisi yang direvisi
+  const [viewing, setViewing] = useState(null); // detail pengajuan Ditolak
   const [success, setSuccess] = useState(null);
   const [notice, setNotice] = useState(null); // pesan batas pengajuan / error cek form
   const [checking, setChecking] = useState(false);
 
-  // R11.08: cek ke BE sebelum form dibuka (buat baru maupun ajukan ulang)
-  const openForm = async (resubmitData = null) => {
+  // R11.08: cek ke BE sebelum form pengajuan baru dibuka (Menunggu + Perlu Revisi maks 3)
+  const openForm = async () => {
     if (checking) return;
     setChecking(true);
     try {
@@ -48,12 +56,11 @@ function MyCommunities() {
           title: "Batas pengajuan tercapai",
           message:
             res.message ||
-            "Kamu sudah memiliki 3 pengajuan komunitas yang menunggu verifikasi.",
+            "Kamu sudah memiliki 3 pengajuan komunitas berstatus Menunggu atau Perlu Revisi.",
         });
         return;
       }
-      if (resubmitData) setResubmit(resubmitData);
-      else setFormOpen(true);
+      setFormOpen(true);
     } catch (err) {
       setNotice({
         title: "Gagal membuka form",
@@ -87,6 +94,16 @@ function MyCommunities() {
     return () => ctrl.abort();
   }, [load]);
 
+  // Tautan notifikasi Perlu Revisi: /komunitas-saya?tab=status-pengajuan&revisi={id}
+  const revisiParam = params.get("revisi");
+  useEffect(() => {
+    if (!revisiParam || !submissions) return;
+    const target = submissions.find((s) => String(s.id) === revisiParam);
+    if (target?.canRevise) setRevising(target);
+    else if (target?.status === "Ditolak") setViewing(target);
+    setParams({ tab: "status-pengajuan" }, { replace: true });
+  }, [revisiParam, submissions, setParams]);
+
   const setTab = (next) => {
     setParams(next === "status" ? { tab: "status-pengajuan" } : {}, {
       replace: true,
@@ -116,20 +133,53 @@ function MyCommunities() {
     rowPage * ROWS_PER_PAGE,
   );
 
-  const closeForm = () => {
-    setFormOpen(false);
-    setResubmit(null);
-  };
+  const closeForm = () => setFormOpen(false);
 
   const onSubmitted = (res) => {
-    const wasResubmit = Boolean(resubmit);
     closeForm();
     setSubmissions((list) => [res.item, ...(list ?? [])]);
     setRowPage(1);
     setSuccess({
-      title: wasResubmit ? "Pengajuan dikirim ulang" : "Pengajuan terkirim",
+      title: "Pengajuan terkirim",
       message: res.message || "Pengajuanmu akan ditinjau admin platform.",
     });
+  };
+
+  // PB-17: revisi terkirim -> status kembali Menunggu, tombol Revisi hilang
+  const onRevised = (res) => {
+    const id = revising.id;
+    setRevising(null);
+    setSubmissions((list) =>
+      (list ?? []).map((s) =>
+        s.id === id
+          ? {
+              ...s,
+              ...(res.item ?? {}),
+              id,
+              status: "Menunggu",
+              canRevise: false,
+              revisionDeadline: "",
+            }
+          : s,
+      ),
+    );
+    setSuccess({
+      title: "Revisi berhasil dikirim",
+      message:
+        "Pengajuan komunitas kamu akan ditinjau kembali oleh Admin Platform.",
+    });
+  };
+
+  // Batas revisi terlewati: pengajuan otomatis Ditolak (R11.11), muat ulang daftar
+  const onRevisionExpired = (message) => {
+    setRevising(null);
+    setNotice({
+      title: "Batas waktu revisi terlewati",
+      message:
+        message ||
+        "Pengajuan ini otomatis ditolak karena tidak dikirim ulang sebelum batas waktu.",
+    });
+    load();
   };
 
   const closeSuccess = () => {
@@ -281,25 +331,31 @@ function MyCommunities() {
               <div key={s.id} className="cm-row">
                 <b>{s.name}</b>
                 <span>{shortDate(s.submittedAt)}</span>
-                <span>
+                <span className="cm-status-cell">
                   <span className={`cm-status ${STATUS_CLASS[s.status] ?? ""}`}>
                     <i /> {s.status}
                   </span>
+                  {s.status === "Perlu Revisi" && s.revisionDeadline && (
+                    <small className="cm-rv-deadline">
+                      Batas revisi: {shortDate(s.revisionDeadline)}
+                    </small>
+                  )}
                 </span>
                 <span className="cm-row-act">
+                  {s.canRevise && (
+                    <button
+                      type="button"
+                      className="cm-btn"
+                      onClick={() => setRevising(s)}
+                    >
+                      Revisi
+                    </button>
+                  )}
                   {s.status === "Ditolak" && (
                     <button
                       type="button"
                       className="cm-btn"
-                      disabled={checking}
-                      onClick={() =>
-                        openForm({
-                          name: s.name,
-                          purpose: s.purpose,
-                          reason: s.reason,
-                          canResubmit: s.canResubmit,
-                        })
-                      }
+                      onClick={() => setViewing(s)}
                     >
                       Detail
                     </button>
@@ -317,11 +373,33 @@ function MyCommunities() {
         </>
       )}
 
-      {(formOpen || resubmit) && (
-        <SubmitCommunityModal
-          resubmit={resubmit}
-          onClose={closeForm}
-          onSubmitted={onSubmitted}
+      {formOpen && (
+        <SubmitCommunityModal onClose={closeForm} onSubmitted={onSubmitted} />
+      )}
+
+      {revising && (
+        <CommunityRevisionModal
+          submission={revising}
+          onClose={() => setRevising(null)}
+          onDone={onRevised}
+          onExpired={onRevisionExpired}
+          onFail={(message) => {
+            setRevising(null);
+            setNotice({ title: "Form revisi tidak dapat dibuka", message });
+            load();
+          }}
+        />
+      )}
+
+      {viewing && (
+        <RejectedSubmissionModal
+          submission={viewing}
+          busy={checking}
+          onClose={() => setViewing(null)}
+          onCreateNew={() => {
+            setViewing(null);
+            openForm();
+          }}
         />
       )}
 

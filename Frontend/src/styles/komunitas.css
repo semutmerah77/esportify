@@ -2974,6 +2974,258 @@ a.cm-mention:hover {
   color: #94a3b8;
 }
 
+/* ===== PB-17: Revisi pengajuan komunitas ===== */
+/* Tab Pengajuan / Riwayat (Admin Platform) */
+.cm-adm-tabs {
+  display: flex;
+  gap: 28px;
+  margin: 0 0 22px;
+  border-bottom: 1px solid #1f2a40;
+}
+.cm-adm-tabs button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 2px 12px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  background: none;
+  color: #8a94ab;
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+.cm-adm-tabs button:hover {
+  color: #e6ebf5;
+}
+.cm-adm-tabs button.on {
+  border-bottom-color: #3b82f6;
+  color: #fff;
+  font-weight: 600;
+}
+.cm-adm-count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: #1e2a4a;
+  color: #93bbff;
+  font-size: 11px;
+  font-style: normal;
+  font-weight: 700;
+}
+
+/* Status Perlu Revisi (oranye) */
+.cm-status.rev {
+  border-color: #7c3f12;
+  background: rgba(234, 88, 12, 0.15);
+  color: #fb923c;
+}
+.cm-status.rev i {
+  background: #fb923c;
+}
+
+/* Label "Revisi ke-n" di daftar pengajuan */
+.cm-rev-label {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 1px 8px;
+  border: 1px solid #7c3f12;
+  border-radius: 999px;
+  background: rgba(234, 88, 12, 0.12);
+  color: #fb923c;
+  font-size: 11px;
+  font-style: normal;
+  font-weight: 500;
+  vertical-align: middle;
+}
+
+/* Tombol Revisi (oranye) */
+.cm-btn.warn {
+  border-color: #b45309;
+  background: transparent;
+  color: #fbbf24;
+}
+.cm-btn.warn:hover:not(:disabled) {
+  background: rgba(245, 158, 11, 0.12);
+}
+.cm-btn.warn.solid {
+  border-color: #f59e0b;
+  background: #f59e0b;
+  color: #1a1204;
+  font-weight: 600;
+}
+.cm-btn.warn.solid:hover:not(:disabled) {
+  background: #d97706;
+}
+.cm-actions.three {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+}
+.cm-actions.three .cm-btn {
+  width: 100%;
+  justify-content: center;
+}
+
+/* Riwayat revisi di panel Tinjau */
+.cm-rev-history {
+  display: grid;
+  gap: 8px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.cm-rev-history li {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 10px;
+  align-items: baseline;
+  padding: 8px 10px;
+  border: 1px solid #3a2a14;
+  border-radius: 8px;
+  background: rgba(245, 158, 11, 0.06);
+  font-size: 12px;
+}
+.cm-rev-history b {
+  color: #fbbf24;
+  font-weight: 600;
+}
+.cm-rev-history span {
+  color: #e6ebf5;
+}
+.cm-rev-history em {
+  color: #8a94ab;
+  font-style: normal;
+}
+
+/* Kotak alasan di Detail pengajuan (Riwayat) */
+.cm-reason-box {
+  margin-top: 8px;
+  padding: 12px 14px;
+  border: 1px solid;
+  border-radius: 8px;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.cm-reason-box.rev {
+  border-color: #6b5416;
+  background: #2a2412;
+  color: #facc15;
+}
+.cm-reason-box.no {
+  border-color: #6b2a35;
+  background: #2a1219;
+  color: #fca5a5;
+}
+
+/* Status pengajuan Player: batas revisi di bawah status */
+.cm-status-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+.cm-rv-deadline {
+  font-size: 12px;
+  color: #8a94ab;
+}
+.cm-row-act {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+/* Modal Revisi: kotak alasan oranye */
+.cm-rv-box {
+  display: grid;
+  gap: 8px;
+  margin: 0 0 18px;
+  padding: 14px 16px;
+  border: 1px solid #9a3412;
+  border-radius: 10px;
+  background: #1f1614;
+}
+.cm-rv-box b {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 500;
+  color: #fb923c;
+}
+.cm-rv-box p {
+  margin: 0;
+  font-size: 14px;
+  color: #fdba74;
+}
+.cm-rv-box small {
+  font-size: 12px;
+  line-height: 1.6;
+  color: #9aa3b5;
+}
+.cm-rv-box small strong {
+  color: #e6ebf5;
+  font-weight: 500;
+}
+
+/* Modal Detail Ditolak (hanya lihat) */
+.cm-rj .cm-status {
+  align-self: flex-start;
+  width: fit-content;
+  margin: 0 0 16px;
+}
+.cm-rj-box {
+  display: grid;
+  gap: 8px;
+  margin: 0 0 12px;
+  padding: 14px 16px;
+  border: 1px solid #7f1d1d;
+  border-radius: 10px;
+  background: #1f1218;
+}
+.cm-rj-box b {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 500;
+  color: #f87171;
+}
+.cm-rj-box p {
+  margin: 0;
+  font-size: 14px;
+  color: #fca5a5;
+}
+.cm-rj-rows {
+  margin: 0;
+}
+.cm-rj-rows div {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 0;
+  border-bottom: 1px solid #1f2a40;
+  font-size: 14px;
+}
+.cm-rj-rows dt {
+  color: #8a94ab;
+}
+.cm-rj-rows dd {
+  margin: 0;
+  color: #e6ebf5;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+.cm-rj-note {
+  margin: 12px 0 0;
+  font-size: 12px;
+  color: #8a94ab;
+}
+
 @media (max-width: 640px) {
   .cm-composer {
     flex-wrap: wrap;
