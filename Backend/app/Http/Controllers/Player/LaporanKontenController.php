@@ -95,7 +95,7 @@ class LaporanKontenController extends Controller
                 ->whereIn('id_komentar', $idKomentar)->get()->keyBy('id_komentar')
             : collect();
         $kategoriTerbanyak = $this->kategoriTerbanyakPerKonten($item);
-        $satuSatunyaAdmin = $this->satuSatunyaAdmin($komunitas->id_komunitas);
+        $satuSatunyaAdmin = AnggotaKomunitas::jumlahAdmin($komunitas->id_komunitas) === 1;
 
         return response()->json([
             'success' => true,
@@ -187,7 +187,7 @@ class LaporanKontenController extends Controller
 
         $kategoriTerbanyak = $ringkasanKategori->first()?->kategori_laporan;
         $milikSendiri = (int) $konten->id_player === (int) $player->id_player;
-        $satuSatunyaAdmin = $milikSendiri && $this->satuSatunyaAdmin($idKomunitas);
+        $satuSatunyaAdmin = $milikSendiri && AnggotaKomunitas::jumlahAdmin($idKomunitas) === 1;
 
         return response()->json([
             'success' => true,
@@ -277,8 +277,8 @@ class LaporanKontenController extends Controller
             if (!AnggotaKomunitas::isAdmin($idKomunitas, $player->id_player)) {
                 return [403, 'Hanya Admin Komunitas yang dapat meninjau laporan.'];
             }
-            // SD: validasiBukanKontenSendiri(kontenTerlapor) — R15.09 (admin tunggal pun tidak boleh Tolak Laporan)
-            if ($gagal = $this->validasiBukanKontenSendiri($konten, $player->id_player, $idKomunitas, self::TINDAKAN_TOLAK)) {
+            // SD: validasiHakTindakan(kontenTerlapor, 'Tolak Laporan') — R15.09 (admin tunggal pun tidak boleh Tolak Laporan)
+            if ($gagal = $this->validasiHakTindakan($konten, $player->id_player, $idKomunitas, self::TINDAKAN_TOLAK)) {
                 return $gagal;
             }
             $jumlah = $this->jumlahLaporanMenunggu($jenisKonten, $konten->getKey());
@@ -424,10 +424,10 @@ class LaporanKontenController extends Controller
                 return [403, 'Hanya Admin Komunitas yang dapat meninjau laporan.'];
             }
 
-            // SD: validasiBukanKontenSendiri(kontenTerlapor) — R15.09
+            // SD: validasiHakTindakan(kontenTerlapor, 'Hapus Konten' / 'Hapus Konten dan Keluarkan') — R15.09
             // Revisi Sprint 3: admin tunggal boleh Hapus Konten (bukan Hapus dan Keluarkan) atas kontennya sendiri
             $tindakan = $keluarkanPenulis ? self::TINDAKAN_HAPUS_KELUARKAN : self::TINDAKAN_HAPUS;
-            if ($gagal = $this->validasiBukanKontenSendiri($konten, $player->id_player, $idKomunitas, $tindakan)) {
+            if ($gagal = $this->validasiHakTindakan($konten, $player->id_player, $idKomunitas, $tindakan)) {
                 return $gagal;
             }
             $kontenSendiri = (int) $konten->id_player === (int) $player->id_player;
@@ -544,30 +544,23 @@ class LaporanKontenController extends Controller
     }
 
     /**
-     * SD Tinjau Laporan: validasiBukanKontenSendiri(kontenTerlapor) — R15.09.
-     * Laporan atas konten milik admin yang sedang login ditindaklanjuti oleh Admin Komunitas lain.
+     * SD Tinjau Laporan Konten: validasiHakTindakan(kontenTerlapor, tindakan) — R15.09.
+     * Laporan atas konten milik admin yang sedang login ditindaklanjuti oleh Admin Komunitas lain,
+     * kecuali admin tunggal (jumlahAdmin == 1) yang hanya boleh memilih Hapus Konten (revisi Sprint 3, R13.01).
+     * Hapus Konten dan Keluarkan Penulis serta Tolak Laporan tetap ditolak untuk konten sendiri.
      */
-    private function validasiBukanKontenSendiri($konten, int $idPlayer, int $idKomunitas, string $tindakan): ?array
+    private function validasiHakTindakan($konten, int $idPlayer, int $idKomunitas, string $tindakan): ?array
     {
         if ((int) $konten->id_player !== $idPlayer) {
             return null;
         }
 
-        // Revisi Sprint 3 (R13.01, R15.09): satu-satunya Admin Komunitas hanya boleh Hapus Konten
-        if ($this->satuSatunyaAdmin($idKomunitas)) {
+        // SD: jumlahAdmin(id_komunitas)
+        if (AnggotaKomunitas::jumlahAdmin($idKomunitas) === 1) {
             return $tindakan === self::TINDAKAN_HAPUS ? null : [403, self::PESAN_HANYA_HAPUS];
         }
 
         return [403, self::PESAN_KONTEN_SENDIRI];
-    }
-
-    /** Revisi Sprint 3: komunitas hanya punya satu Admin Komunitas aktif. */
-    private function satuSatunyaAdmin(int $idKomunitas): bool
-    {
-        return AnggotaKomunitas::where('id_komunitas', $idKomunitas)
-            ->where('role_komunitas', AnggotaKomunitas::ROLE_ADMIN)
-            ->where('status_anggota', AnggotaKomunitas::STATUS_AKTIF)
-            ->count() === 1;
     }
 
     /** Tombol tindakan yang boleh aktif bagi admin yang sedang login (R15.09). */
