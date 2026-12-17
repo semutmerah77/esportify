@@ -98,8 +98,11 @@ function SearchCommunities() {
   // Badge "Baru" dihitung di CommunityCard dari field "baru" BE (R12.12)
   const badgeOf = (c) => (popularIds.has(c.id) ? "popular" : null);
 
+  // R12.13: komunitas yang sudah diikuti langsung dibuka ke beranda
   const open = (c) =>
-    navigate(`/komunitas/${c.id}`, { state: { communityFrom: "search" } });
+    navigate(`/komunitas/${c.id}${c.joined ? "?tab=beranda" : ""}`, {
+      state: { communityFrom: "search" },
+    });
 
   const current = SORTS.find((s) => s.key === sort) ?? SORTS[0];
   const showPopular = !keyword && popular && popular.length > 0;

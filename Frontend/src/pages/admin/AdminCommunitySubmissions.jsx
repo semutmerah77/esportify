@@ -13,12 +13,14 @@ import { shortDate } from "../../utils/shortDate";
 import "../../styles/komunitas.css";
 
 const ROWS = 7;
-const REASON_MAX = 200;
+const REASON_MAX = 500;
+// R11.06: kategori alasan penolakan (nilai dikirim apa adanya ke BE)
 const REASONS = [
-  "Tujuan belum jelas",
-  "Melanggar Aturan Esportif",
-  "Nama tidak pantas",
-  "Komunitas serupa sudah ada",
+  "Melanggar aturan ESPORTIFY",
+  "Mengarah ke kegiatan ilegal",
+  "Komunitas yang sama persis sudah ada",
+  "Pengajuan spam/tidak serius",
+  "Lainnya",
 ];
 const STATUS_CLASS = { Menunggu: "wait", Disetujui: "ok", Ditolak: "no" };
 
@@ -26,7 +28,6 @@ function AdminCommunitySubmissions() {
   const [items, setItems] = useState(null);
   const [error, setError] = useState("");
   const [query, setQuery] = useState("");
-  const [status, setStatus] = useState("all");
   const [page, setPage] = useState(1);
   const [selectedId, setSelectedId] = useState(null);
 
@@ -38,28 +39,23 @@ function AdminCommunitySubmissions() {
   const [formError, setFormError] = useState("");
   const [success, setSuccess] = useState(null);
 
-  const load = useCallback(
-    async (signal) => {
-      setError("");
-      try {
-        const res = await getAdminSubmissions({
-          status: status === "all" ? "" : status,
-          signal,
-        });
-        setItems(res.items);
-        setSelectedId((cur) =>
-          res.items.some((i) => i.id === cur) ? cur : null,
-        );
-      } catch (err) {
-        if (isAbort(err)) return;
-        setError(err.message || "Pengajuan gagal dimuat.");
-        setItems((cur) => cur ?? []);
-      }
-    },
-    [status],
-  );
+  const load = useCallback(async (signal) => {
+    setError("");
+    try {
+      // R11.05: BE hanya mengirim pengajuan Menunggu (paling lama di atas)
+      const res = await getAdminSubmissions({ signal });
+      setItems(res.items);
+      setSelectedId((cur) =>
+        res.items.some((i) => i.id === cur) ? cur : null,
+      );
+    } catch (err) {
+      if (isAbort(err)) return;
+      setError(err.message || "Pengajuan gagal dimuat.");
+      setItems((cur) => cur ?? []);
+    }
+  }, []);
 
-  // Ganti filter status: muat ulang dari BE (skeleton tampil sebentar)
+  // Muat daftar saat halaman dibuka (skeleton tampil sebentar)
   useEffect(() => {
     const ctrl = new AbortController();
     setItems(null);
@@ -69,14 +65,14 @@ function AdminCommunitySubmissions() {
 
   const filtered = useMemo(() => {
     const k = query.trim().toLowerCase();
-    return (items ?? []).filter(
-      (i) =>
-        (status === "all" || i.status === status) &&
-        (!k || i.name.toLowerCase().includes(k)),
-    );
-  }, [items, query, status]);
+    return (items ?? []).filter((i) => !k || i.name.toLowerCase().includes(k));
+  }, [items, query]);
 
   const lastPage = Math.max(1, Math.ceil(filtered.length / ROWS));
+  // Halaman terakhir bisa kosong setelah pengajuan diputuskan
+  useEffect(() => {
+    if (page > lastPage) setPage(lastPage);
+  }, [page, lastPage]);
   const rows = filtered.slice((page - 1) * ROWS, page * ROWS);
   const index = filtered.findIndex((i) => i.id === selectedId);
   const selected = index >= 0 ? filtered[index] : null;
@@ -103,18 +99,13 @@ function AdminCommunitySubmissions() {
     }
   };
 
-  const reason = chip === "Lainnya" ? other.trim() : chip;
-  const canReject = reason !== "";
+  const note = other.trim();
+  const canReject = chip !== "" && (chip !== "Lainnya" || note !== "");
 
-  // Pengajuan tetap tampil di daftar dengan status barunya (Disetujui / Ditolak)
-  const updateLocal = (id, updated) => {
-    setItems((list) =>
-      (list ?? []).map((i) =>
-        i.id === id
-          ? { ...i, ...updated, submitter: updated.submitter ?? i.submitter }
-          : i,
-      ),
-    );
+  // Daftar hanya berisi Menunggu: pengajuan yang sudah diputuskan dikeluarkan
+  const removeLocal = (id) => {
+    setItems((list) => (list ?? []).filter((i) => i.id !== id));
+    setSelectedId(null);
   };
 
   // 422 "sudah diproses": muat ulang daftar
@@ -129,7 +120,10 @@ function AdminCommunitySubmissions() {
       return;
     }
     setFormError(
-      err.errors?.reason || err.message || "Gagal memproses pengajuan.",
+      err.errors?.reason ||
+        err.errors?.note ||
+        err.message ||
+        "Gagal memproses pengajuan.",
     );
     setConfirmOpen(false);
   };
@@ -139,7 +133,7 @@ function AdminCommunitySubmissions() {
     setBusy(true);
     try {
       const res = await approveSubmission(selected.id);
-      updateLocal(selected.id, { ...res.item, status: "Disetujui" });
+      removeLocal(selected.id);
       resetDecision();
       setSuccess({
         title: "Pengajuan disetujui",
@@ -157,12 +151,8 @@ function AdminCommunitySubmissions() {
     setBusy(true);
     setFormError("");
     try {
-      const res = await rejectSubmission(selected.id, reason);
-      updateLocal(selected.id, {
-        ...res.item,
-        status: "Ditolak",
-        reason: res.item.reason || reason,
-      });
+      const res = await rejectSubmission(selected.id, chip, note);
+      removeLocal(selected.id);
       resetDecision();
       setSuccess({
         title: "Pengajuan ditolak",
@@ -207,21 +197,6 @@ function AdminCommunitySubmissions() {
                   }}
                 />
               </label>
-              <label className="cm-select">
-                <span>Status:</span>
-                <select
-                  value={status}
-                  onChange={(e) => {
-                    setStatus(e.target.value);
-                    setPage(1);
-                  }}
-                >
-                  <option value="all">Semua Status</option>
-                  <option value="Menunggu">Menunggu</option>
-                  <option value="Disetujui">Disetujui</option>
-                  <option value="Ditolak">Ditolak</option>
-                </select>
-              </label>
             </div>
 
             <div className="cm-row head adm">
@@ -244,11 +219,7 @@ function AdminCommunitySubmissions() {
                 <p>
                   {query.trim() && items.length > 0
                     ? "Pengajuan tidak ditemukan."
-                    : status === "all"
-                      ? "Belum ada pengajuan komunitas."
-                      : status === "Menunggu"
-                        ? "Tidak ada pengajuan komunitas yang menunggu."
-                        : `Tidak ada pengajuan komunitas dengan status ${status}.`}
+                    : "Tidak ada pengajuan komunitas yang menunggu."}
                 </p>
               </div>
             )}
@@ -320,25 +291,21 @@ function AdminCommunitySubmissions() {
                 <div className="cm-box">{selected.purpose}</div>
               </div>
 
-              {selected.status === "Ditolak" && selected.reason && (
-                <div className="cm-detail-body bordered">
-                  <label>Alasan penolakan</label>
-                  <div className="cm-box">{selected.reason}</div>
-                </div>
-              )}
-
               {pending && rejecting && (
                 <div className="cm-detail-body bordered">
                   <label>
                     Alasan penolakan <i className="req">*</i>
                   </label>
                   <div className="cm-chips">
-                    {[...REASONS, "Lainnya"].map((r) => (
+                    {REASONS.map((r) => (
                       <button
                         key={r}
                         type="button"
                         className={chip === r ? "on" : ""}
-                        onClick={() => setChip(r)}
+                        onClick={() => {
+                          setChip(r);
+                          setFormError("");
+                        }}
                       >
                         {r}
                       </button>
@@ -346,13 +313,18 @@ function AdminCommunitySubmissions() {
                   </div>
                   {chip === "Lainnya" && (
                     <>
-                      <label>Alasan lainnya</label>
+                      <label>
+                        Keterangan <i className="req">*</i>
+                      </label>
                       <textarea
                         rows={4}
                         maxLength={REASON_MAX}
-                        placeholder="Tulis alasan agar pengirim bisa memperbaiki pengajuannya."
+                        placeholder="Jelaskan alasan penolakan pengajuan ini."
                         value={other}
-                        onChange={(e) => setOther(e.target.value)}
+                        onChange={(e) => {
+                          setOther(e.target.value);
+                          setFormError("");
+                        }}
                       />
                       <em className="cm-count">
                         {other.length}/{REASON_MAX}
@@ -381,7 +353,7 @@ function AdminCommunitySubmissions() {
                         disabled={!canReject || busy}
                         onClick={reject}
                       >
-                        Kirim penolakan
+                        Konfirmasi tolak
                       </button>
                     </>
                   ) : (

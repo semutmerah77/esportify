@@ -38,6 +38,26 @@ function CommunityCard({ community, badge, onOpen }) {
       <p className="cm-card-desc">{community.purpose}</p>
 
       <div className="cm-card-foot">
+        {/* R12.13: komunitas yang sudah diikuti Player */}
+        {community.joined && (
+          <span className="cm-joined-tag">
+            <svg
+              width="14"
+              height="14"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <circle cx="12" cy="12" r="10" />
+              <path d="m9 12 2 2 4-4" />
+            </svg>
+            Sudah bergabung
+          </span>
+        )}
         <span className="cm-members">
           <Icon name="user" size={14} /> {number(community.members)} anggota
         </span>
