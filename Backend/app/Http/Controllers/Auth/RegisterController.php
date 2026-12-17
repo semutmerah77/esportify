@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Auth;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Rules\PasswordKuat;
+use Dedoc\Scramble\Attributes\BodyParameter;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
 
@@ -16,6 +17,11 @@ use Illuminate\Support\Facades\Validator;
 class RegisterController extends Controller
 {
     /** POST /register   body: { username, email, password, password_confirmation, setuju_ketentuan } */
+    #[BodyParameter('username', description: 'Maksimal 50 karakter, unik.', required: true, type: 'string', example: 'player_baru')]
+    #[BodyParameter('email', description: 'Format email, maksimal 255 karakter, unik.', required: true, type: 'string', example: 'player@mail.com')]
+    #[BodyParameter('password', description: 'Minimal 8 karakter, mengandung huruf kapital, angka, dan simbol (aturan PasswordKuat).', required: true, type: 'string', example: 'Rahasia1!')]
+    #[BodyParameter('password_confirmation', description: 'Harus sama dengan password (alternatif nama field: konfirmasi_password).', required: true, type: 'string', example: 'Rahasia1!')]
+    #[BodyParameter('setuju_ketentuan', description: 'Persetujuan Syarat dan Ketentuan (PB-09), wajib true.', required: true, type: 'boolean', example: true)]
     public function register(Request $request)
     {
         $data = $request->only(['username', 'email', 'password', 'password_confirmation', 'konfirmasi_password', 'setuju_ketentuan']);

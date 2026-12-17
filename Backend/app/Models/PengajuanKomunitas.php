@@ -20,6 +20,17 @@ class PengajuanKomunitas extends Model
     public const STATUS_DISETUJUI = 'Disetujui';
     public const STATUS_DITOLAK = 'Ditolak';
 
+    /** Revisi Sprint 3 (R11.06): kategori alasan penolakan; Lainnya wajib keterangan (maks 500). */
+    public const KATEGORI_LAINNYA = 'Lainnya';
+    public const KATEGORI_PENOLAKAN = [
+        'Melanggar aturan ESPORTIFY',
+        'Mengarah ke kegiatan ilegal',
+        'Komunitas yang sama persis sudah ada',
+        'Pengajuan spam/tidak serius',
+        self::KATEGORI_LAINNYA,
+    ];
+    public const MAKS_KETERANGAN = 500;
+
     /** R11.08: maksimal pengajuan berstatus Menunggu per Player. */
     public const MAKS_MENUNGGU = 3;
 

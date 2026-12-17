@@ -148,7 +148,8 @@ class Turnamen extends Model
     // ==========================================
 
     public const STATUS_SELESAI = 'selesai';
-    public const MASA_KOREKSI_MENIT = 30;
+    /** Masa koreksi hasil final sebelum juara ditetapkan (diperpendek dari 30 menjadi 5 menit untuk pengujian). */
+    public const MASA_KOREKSI_MENIT = 5;
     public const PESAN_HASIL_TERKUNCI = 'Turnamen sudah selesai, hasil tidak dapat diubah.';
 
     /** SD: getStatusTurnamen(id_turnamen) — status terbaru langsung dari database. */

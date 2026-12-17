@@ -7,6 +7,7 @@ use App\Mail\KodeResetPasswordMail;
 use App\Models\KodeResetPassword;
 use App\Models\User;
 use App\Rules\PasswordKuat;
+use Dedoc\Scramble\Attributes\BodyParameter;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -36,6 +37,7 @@ class LupaPasswordController extends Controller
      * POST /lupa-password/kirim-kode     body: { email }
      * Class User: mintaKodeResetPassword(email) : boolean — dipakai juga untuk Kirim Ulang.
      */
+    #[BodyParameter('email', description: 'Email akun yang lupa password.', required: true, type: 'string', example: 'player@mail.com')]
     public function mintaKodeResetPassword(Request $request)
     {
         $email = $this->email($request);
@@ -93,6 +95,8 @@ class LupaPasswordController extends Controller
      * POST /lupa-password/verifikasi-kode     body: { email, kode }
      * Class User: verifikasiKodeReset(email, kode) : boolean — dipanggil otomatis setelah 6 digit terisi.
      */
+    #[BodyParameter('email', description: 'Email akun yang lupa password.', required: true, type: 'string', example: 'player@mail.com')]
+    #[BodyParameter('kode', description: 'Kode OTP 6 digit dari email.', required: true, type: 'string', example: '123456')]
     public function verifikasiKodeReset(Request $request)
     {
         $email = $this->email($request);
@@ -116,6 +120,10 @@ class LupaPasswordController extends Controller
      * Kode diperiksa ulang sebelum password disimpan; ubahPassword (termasuk mencabut semua token login)
      * dan tandaiDigunakan dalam satu transaction. Password lama tetap berlaku sampai tersimpan (R19.07).
      */
+    #[BodyParameter('email', description: 'Email akun yang lupa password.', required: true, type: 'string', example: 'player@mail.com')]
+    #[BodyParameter('kode', description: 'Kode OTP 6 digit dari email.', required: true, type: 'string', example: '123456')]
+    #[BodyParameter('password_baru', description: 'Minimal 8 karakter, mengandung huruf kapital, angka, dan simbol (aturan PasswordKuat).', required: true, type: 'string', example: 'Rahasia1!')]
+    #[BodyParameter('konfirmasi_password', description: 'Harus sama dengan password_baru.', required: true, type: 'string', example: 'Rahasia1!')]
     public function resetPassword(Request $request)
     {
         $passwordBaru = (string) $request->input('password_baru', '');

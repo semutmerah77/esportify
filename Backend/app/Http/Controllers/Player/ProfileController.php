@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Player;
 use App\Http\Controllers\Controller;
 use App\Models\PendaftaranTurnamen;
 use App\Rules\PasswordKuat;
+use Dedoc\Scramble\Attributes\BodyParameter;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -48,6 +49,7 @@ class ProfileController extends Controller
     /**
      * Memperbarui profil Player yang sedang login.
      */
+    #[BodyParameter('password', description: 'Opsional, isi jika ingin ganti password. Minimal 8 karakter, mengandung huruf kapital, angka, dan simbol (aturan PasswordKuat). Wajib disertai current_password dan password_confirmation.', type: 'string', example: 'Rahasia1!')]
     public function update(Request $request)
     {
         $user = $request->user();

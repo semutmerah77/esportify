@@ -92,6 +92,13 @@ class KomunitasController extends Controller
             ? Komunitas::komunitasPopuler()->values()
             : null;
 
+        // Revisi Sprint 3 (R12.13): penanda sudah_bergabung untuk Player yang login
+        $daftarKomunitasDiikuti = $this->daftarKomunitasDiikuti();
+        $this->tandaiSudahBergabung($daftarKomunitas->getCollection(), $daftarKomunitasDiikuti);
+        if ($daftarKomunitasPopuler) {
+            $this->tandaiSudahBergabung($daftarKomunitasPopuler, $daftarKomunitasDiikuti);
+        }
+
         return response()->json([
             'success' => true,
             'message' => $daftarKomunitas->total() > 0
@@ -135,6 +142,9 @@ class KomunitasController extends Controller
             ->orderBy('pk.nama_komunitas')
             ->paginate(self::PER_HALAMAN)
             ->withQueryString();
+
+        // Revisi Sprint 3 (R12.13): penanda sudah_bergabung untuk Player yang login
+        $this->tandaiSudahBergabung($hasilPencarian->getCollection(), $this->daftarKomunitasDiikuti());
 
         return response()->json([
             'success' => true,
@@ -528,6 +538,33 @@ class KomunitasController extends Controller
     private function komunitasTidakDitemukan()
     {
         return response()->json(['success' => false, 'message' => 'Komunitas tidak ditemukan.'], 404);
+    }
+
+    /**
+     * Revisi Sprint 3 (R12.13) — SD Jelajahi Komunitas: cekKeanggotaan(id_komunitas, id_player) → daftarKomunitasDiikuti.
+     * Satu query: id komunitas tempat Player yang login menjadi anggota Aktif (tamu → kosong).
+     */
+    private function daftarKomunitasDiikuti(): array
+    {
+        $player = auth('sanctum')->user()?->player;
+        if (!$player) {
+            return [];
+        }
+
+        return AnggotaKomunitas::where('id_player', $player->id_player)
+            ->where('status_anggota', AnggotaKomunitas::STATUS_AKTIF)
+            ->pluck('id_komunitas')
+            ->map(fn ($id) => (int) $id)
+            ->flip()
+            ->all();
+    }
+
+    /** Kartu komunitas: sudah_bergabung = true → FE menampilkan badge "✓ Bergabung" dan tombol Buka Komunitas. */
+    private function tandaiSudahBergabung($daftarKomunitas, array $daftarKomunitasDiikuti): void
+    {
+        foreach ($daftarKomunitas as $komunitas) {
+            $komunitas->setAttribute('sudah_bergabung', isset($daftarKomunitasDiikuti[(int) $komunitas->id_komunitas]));
+        }
     }
 
     private function statusKeanggotaan(?Player $player, ?AnggotaKomunitas $anggota): string
