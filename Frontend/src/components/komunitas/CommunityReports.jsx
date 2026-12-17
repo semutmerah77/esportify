@@ -275,6 +275,16 @@ function CommunityReports({ communityId, myUsername, onCount }) {
               const own =
                 it.own ||
                 (!!myUsername && it.content.author?.username === myUsername);
+              // tindakan_tersedia dari BE (detail lebih baru); cadangan bila belum ada
+              const acts =
+                d?.data?.actions ??
+                it.actions ??
+                (own ? [] : ["hapus", "hapus_keluarkan", "tolak"]);
+              const can = (a) => acts.includes(a);
+              const ownNote =
+                d?.data?.ownNote ||
+                it.ownNote ||
+                "Kamu satu-satunya Admin Komunitas, sehingga atas kontenmu sendiri hanya dapat memilih Hapus Konten.";
               return (
                 <li key={key} className="cm-rp-card">
                   <div className="cm-rp-top">
@@ -287,6 +297,7 @@ function CommunityReports({ communityId, myUsername, onCount }) {
                       size={28}
                     />
                     <b>@{it.content.author?.username ?? "-"}</b>
+                    {own && <span className="cm-tag">Kontenmu</span>}
                     <span className="cm-post-time">
                       {timeAgo(it.content.createdAt)}
                     </span>
@@ -381,16 +392,20 @@ function CommunityReports({ communityId, myUsername, onCount }) {
                   )}
 
                   {own && (
-                    <p className="cm-rp-own">
-                      <Icon name="info" size={14} /> Laporan atas kontenmu
-                      ditindaklanjuti oleh Admin Komunitas lain.
+                    <p
+                      className={`cm-rp-own ${can("hapus") ? "solo" : "locked"}`}
+                    >
+                      <Icon name={can("hapus") ? "info" : "lock"} size={14} />{" "}
+                      {can("hapus")
+                        ? ownNote
+                        : "Laporan atas kontenmu ditindaklanjuti oleh Admin Komunitas lain."}
                     </p>
                   )}
                   <div className="cm-rp-foot">
                     <button
                       type="button"
                       className="cm-rp-reject"
-                      disabled={own}
+                      disabled={!can("tolak")}
                       onClick={() => setAction({ type: "tolak", item: it })}
                     >
                       Tolak Laporan
@@ -398,7 +413,7 @@ function CommunityReports({ communityId, myUsername, onCount }) {
                     <button
                       type="button"
                       className="cm-rp-btn out"
-                      disabled={own}
+                      disabled={!can("hapus_keluarkan")}
                       onClick={() =>
                         setAction({ type: "hapus-keluarkan", item: it })
                       }
@@ -408,7 +423,7 @@ function CommunityReports({ communityId, myUsername, onCount }) {
                     <button
                       type="button"
                       className="cm-rp-btn solid"
-                      disabled={own}
+                      disabled={!can("hapus")}
                       onClick={() => setAction({ type: "hapus", item: it })}
                     >
                       Hapus Konten

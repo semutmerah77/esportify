@@ -2947,6 +2947,33 @@ a.cm-mention:hover {
   background: transparent;
 }
 
+/* PB-03 revisi: tanda sudah bergabung di kartu komunitas */
+.cm-card-foot {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.cm-joined-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-right: auto;
+  font-size: 12px;
+  font-weight: 500;
+  color: #34d399;
+}
+
+/* PB-08: info admin tunggal (biru) & ditindaklanjuti admin lain (abu-abu) */
+.cm-rp-own.solo,
+.cm-rp-own.solo svg {
+  color: #60a5fa;
+}
+.cm-rp-own.locked,
+.cm-rp-own.locked svg {
+  color: #94a3b8;
+}
+
 @media (max-width: 640px) {
   .cm-composer {
     flex-wrap: wrap;

@@ -10,6 +10,7 @@ const FIELD_MAP = {
   nama_komunitas: "name",
   tujuan_komunitas: "purpose",
   alasan_penolakan: "reason",
+  keterangan: "note",
   setuju_ketentuan: "agree",
 };
 
@@ -48,6 +49,7 @@ export function mapCommunity(c) {
     postsLast7Days: Number(c.jumlah_posting_7_hari ?? 0),
     newPosts: Number(c.jumlah_posting_baru ?? 0), // badge "N baru" di Komunitas diikuti
     isNew: c.baru === true, // R12.12: dipublikasikan <= 8 jam (dari BE)
+    joined: c.sudah_bergabung === true, // R12.13: badge "Sudah bergabung" (tamu selalu false)
   };
 }
 
@@ -195,25 +197,25 @@ export async function getCommunityProfile(id, { signal } = {}) {
 
 // ---------- PB-02: Admin Platform ----------
 
-// status: "" (semua) | "Menunggu" | "Disetujui" | "Ditolak". BE: 20 data per halaman,
-// jadi semua halaman diambil (maks 10 halaman) lalu dibagi per 7 baris di FE.
-export async function getAdminSubmissions({ status = "", signal } = {}) {
+// R11.05: BE hanya mengirim pengajuan Menunggu, urut paling lama menunggu.
+// 20 data per halaman: semua halaman diambil (maks 10) lalu dibagi per 7 baris di FE.
+export async function getAdminSubmissions({ signal } = {}) {
   const items = [];
   let page = 1;
   let last = 1;
   let message = "";
+  let pendingCount = 0;
   do {
-    const query = new URLSearchParams({ page: String(page) });
-    if (status) query.set("status", status);
-    const res = await apiRequest(`/admin/pengajuan-komunitas?${query}`, {
+    const res = await apiRequest(`/admin/pengajuan-komunitas?page=${page}`, {
       signal,
     });
     items.push(...(res?.data ?? []).map(mapSubmission));
     last = Number(res?.meta?.halaman_terakhir ?? 1);
+    pendingCount = Number(res?.meta?.jumlah_menunggu ?? items.length);
     message = res?.message || message;
     page += 1;
   } while (page <= last && page <= 10);
-  return { items, message };
+  return { items, message, pendingCount };
 }
 
 export async function approveSubmission(id) {
@@ -223,13 +225,14 @@ export async function approveSubmission(id) {
   return { message: res?.message || "", item: mapSubmission(res.data) };
 }
 
-export async function rejectSubmission(id, reason) {
-  const form = new FormData();
-  form.append("alasan_penolakan", reason.trim());
+// R11.06: alasan_penolakan = kategori; "Lainnya" wajib keterangan (maks 500)
+export async function rejectSubmission(id, category, note = "") {
+  const body = { alasan_penolakan: category };
+  if (category === "Lainnya") body.keterangan = String(note).trim();
   try {
     const res = await apiRequest(`/admin/pengajuan-komunitas/${id}/tolak`, {
       method: "POST",
-      body: form,
+      body,
     });
     return { message: res?.message || "", item: mapSubmission(res.data) };
   } catch (err) {
@@ -552,6 +555,9 @@ const mapReportGroup = (g) => {
     topCategory: g.kategori_terbanyak ?? "",
     topCount: Number(g.jumlah_kategori_terbanyak ?? 0),
     own: g.milik_sendiri === true,
+    // PB-08 revisi: tombol yang boleh aktif ("hapus" | "hapus_keluarkan" | "tolak")
+    actions: Array.isArray(g.tindakan_tersedia) ? g.tindakan_tersedia : null,
+    ownNote: g.keterangan_milik_sendiri ?? "",
     // Kategori terbanyak "Lainnya" → admin wajib isi keterangan saat hapus
     needNote: g.wajib_keterangan === true,
     firstAt: g.laporan_pertama ?? "",
@@ -601,6 +607,8 @@ export async function getReportDetail(
     topCount: Number(d.jumlah_kategori_terbanyak ?? 0),
     needNote: d.wajib_keterangan === true,
     maxNote: Number(d.maks_keterangan ?? 500),
+    actions: Array.isArray(d.tindakan_tersedia) ? d.tindakan_tersedia : null,
+    ownNote: d.keterangan_milik_sendiri ?? "",
     summary: (d.ringkasan_kategori ?? []).map((s) => ({
       category: s.kategori_laporan,
       count: Number(s.jumlah ?? 0),
