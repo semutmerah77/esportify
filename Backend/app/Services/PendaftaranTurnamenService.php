@@ -279,6 +279,11 @@ class PendaftaranTurnamenService
             return $turnamen->pesanBerakhir();
         }
 
+        // Revisi PB-18/PB-19 (R17.15): turnamen dibekukan selama masa banding turnamen
+        if ($turnamen->dalamPeninjauan()) {
+            return Turnamen::PESAN_DALAM_PENINJAUAN;
+        }
+
         if ($jadwalMain && now()->gte(Carbon::parse($jadwalMain))) {
             return 'Turnamen tidak sedang membuka pendaftaran.';
         }
@@ -374,6 +379,11 @@ class PendaftaranTurnamenService
 
         if ($turnamen->sudahBerakhir()) {
             return $turnamen->pesanBerakhir();
+        }
+
+        // Revisi PB-18/PB-19 (R17.15): turnamen dibekukan selama masa banding turnamen
+        if ($turnamen->dalamPeninjauan()) {
+            return Turnamen::PESAN_DALAM_PENINJAUAN;
         }
 
         // Verifikasi tetap dibuka setelah pendaftaran ditutup dan setelah

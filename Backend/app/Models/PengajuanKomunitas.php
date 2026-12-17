@@ -192,6 +192,8 @@ class PengajuanKomunitas extends Model
             $this->update([
                 'status_pengajuan_komunitas' => self::STATUS_PERLU_REVISI,
                 'id_admin' => $admin->id_admin,
+                // Catatan SA PB-02: tanggal diproses (urutan riwayat ORDER BY tanggal_verifikasi DESC)
+                'tanggal_verifikasi' => now(),
                 'revisi_diminta_pada' => now(),
                 'jumlah_revisi' => $revisiKe,
             ]);
@@ -216,6 +218,8 @@ class PengajuanKomunitas extends Model
             'tujuan_komunitas' => trim($tujuanKomunitas),
             'status_pengajuan_komunitas' => self::STATUS_MENUNGGU,
             'diajukan_ulang_pada' => now(),
+            // kembali Menunggu → belum diproses lagi
+            'tanggal_verifikasi' => null,
         ]);
     }
 

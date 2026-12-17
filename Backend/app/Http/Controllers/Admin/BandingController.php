@@ -4,6 +4,8 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Banding;
+use App\Models\BandingKomunitas;
+use App\Models\BandingTurnamen;
 use App\Models\BuktiBanding;
 use App\Models\RiwayatSanksi;
 use App\Models\User;
@@ -12,7 +14,7 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * Fase 3 PB-14 — Tinjau Banding oleh Admin Platform (US51; R18.04–R18.06).
- * SD Tinjau Banding (BandingController).
+ * SD Tinjau Banding Akun (Admin\BandingController). Inbox: tab Akun (bawaan), Komunitas, Turnamen.
  * Tanpa notifikasi: hasil banding terlihat saat akun pengaju login.
  */
 class BandingController extends Controller
@@ -21,15 +23,27 @@ class BandingController extends Controller
 
     /**
      * GET /admin/banding/jumlah-menunggu
-     * Class Admin: lihatJumlahBandingMenunggu() : int — indikator ikon Inbox di halaman Laporan.
+     * Class Admin: lihatJumlahInboxMenunggu() : int — indikator ikon Inbox di halaman Laporan (R18.07).
+     * Menggantikan lihatJumlahBandingMenunggu: COUNT banding akun + banding komunitas + banding turnamen 'Menunggu'.
+     * jumlah_banding_menunggu tetap dikirim (= total) supaya FE lama tidak rusak.
      */
-    public function lihatJumlahBandingMenunggu()
+    public function lihatJumlahInboxMenunggu()
     {
+        $perTab = [
+            'akun' => Banding::hitungBandingMenunggu(),
+            'komunitas' => BandingKomunitas::where('status_banding', BandingKomunitas::STATUS_MENUNGGU)->count(),
+            'turnamen' => BandingTurnamen::where('status_banding', BandingTurnamen::STATUS_MENUNGGU)->count(),
+        ];
+        $total = array_sum($perTab);
+
         return response()->json([
             'success' => true,
             'message' => 'Jumlah banding menunggu berhasil diambil.',
-            // SD: hitungBandingMenunggu()
-            'data' => ['jumlah_banding_menunggu' => Banding::hitungBandingMenunggu()],
+            'data' => [
+                'jumlah_inbox_menunggu' => $total,
+                'jumlah_banding_menunggu' => $total,
+                'jumlah_per_tab' => $perTab,
+            ],
         ]);
     }
 

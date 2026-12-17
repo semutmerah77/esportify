@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\PengajuanTurnamen;
 use App\Models\SumberPendanaan;
 use App\Services\BatasWaktuPengajuan;
+use App\Services\MasaBandingService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -164,6 +165,15 @@ class PengajuanTurnamenController extends Controller
                 'success' => false,
                 'message' => 'Data Player tidak ditemukan.',
             ], 404);
+        }
+
+        // Revisi PB-19 (TSK-265, R17.15): Buat Turnamen ditutup selama masa banding turnamen
+        if (app(MasaBandingService::class)->sedangMasaBanding($request->user()->id_user)) {
+            return response()->json([
+                'success' => false,
+                'message' => MasaBandingService::PESAN_BUAT_TURNAMEN_DITUTUP,
+                'kode' => 'masa_banding_turnamen',
+            ], 423);
         }
 
         $validated = $request->validate([

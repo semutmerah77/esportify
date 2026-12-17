@@ -37,6 +37,13 @@ class LaporanKontenController extends Controller
     private const TINDAKAN_HAPUS_KELUARKAN = 'hapus_keluarkan';
     private const TINDAKAN_TOLAK = 'tolak';
 
+    /** Catatan SA PB-08: label tindakan di respons (field tindakan), urutan tombol FE. */
+    private const LABEL_TINDAKAN = [
+        self::TINDAKAN_HAPUS => 'Hapus Konten',
+        self::TINDAKAN_HAPUS_KELUARKAN => 'Hapus & Keluarkan',
+        self::TINDAKAN_TOLAK => 'Tolak',
+    ];
+
     /** R16.04 (revisi) */
     private const PESAN_KETERANGAN_WAJIB = 'Keterangan wajib diisi karena kategori pelanggaran terbanyak adalah Lainnya.';
 
@@ -126,6 +133,11 @@ class LaporanKontenController extends Controller
                         $konten && (int) $konten->id_player === (int) $player->id_player,
                         $satuSatunyaAdmin
                     ),
+                    // Catatan SA PB-08: ['Hapus Konten', 'Hapus & Keluarkan', 'Tolak'] / ['Hapus Konten'] / []
+                    'tindakan' => $this->labelTindakan($this->tindakanTersedia(
+                        $konten && (int) $konten->id_player === (int) $player->id_player,
+                        $satuSatunyaAdmin
+                    )),
                 ];
             })->values(),
             'meta' => [
@@ -204,6 +216,8 @@ class LaporanKontenController extends Controller
                     : null,
                 // Revisi Sprint 3 (R13.01, R15.09): tombol yang boleh aktif
                 'tindakan_tersedia' => $this->tindakanTersedia($milikSendiri, $satuSatunyaAdmin),
+                // Catatan SA PB-08: ['Hapus Konten', 'Hapus & Keluarkan', 'Tolak'] / ['Hapus Konten'] / []
+                'tindakan' => $this->labelTindakan($this->tindakanTersedia($milikSendiri, $satuSatunyaAdmin)),
                 'jumlah_pelapor' => $detailLaporan->total(),
                 'kategori_terbanyak' => $kategoriTerbanyak,
                 'jumlah_kategori_terbanyak' => (int) ($ringkasanKategori->first()?->jumlah ?? 0),
@@ -571,6 +585,12 @@ class LaporanKontenController extends Controller
         }
 
         return $satuSatunyaAdmin ? [self::TINDAKAN_HAPUS] : [];
+    }
+
+    /** Kode tindakan → label tombol (catatan SA PB-08). */
+    private function labelTindakan(array $daftarTindakan): array
+    {
+        return array_map(fn ($t) => self::LABEL_TINDAKAN[$t], $daftarTindakan);
     }
 
     private function idKomunitas(string $jenisKonten, $konten): int

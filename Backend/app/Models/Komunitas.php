@@ -56,11 +56,14 @@ class Komunitas extends Model
         'logo_komunitas',
         'deskripsi',
         'status_komunitas',
+        'alasan_penghentian',
+        'tanggal_dihentikan',
         'tanggal_publikasi',
     ];
 
     protected $casts = [
         'tanggal_publikasi' => 'datetime',
+        'tanggal_dihentikan' => 'datetime',
         'baru' => 'boolean',
     ];
 
@@ -185,11 +188,26 @@ class Komunitas extends Model
 
     /**
      * SD Tinjau Laporan Komunitas: hentikan() — R17.03, R17.04.
-     * Final dan tidak dapat dipulihkan; komunitas tidak dapat diakses lagi (scope aktif()).
+     * Komunitas langsung tidak dapat diakses (scope aktif()); alasan & tanggal penghentian disimpan untuk
+     * halaman informasi penghentian (R18.08). Hanya dapat dipulihkan lewat banding komunitas (pulihkan()).
      */
-    public function hentikan(): void
+    public function hentikan(?string $alasanPenghentian = null): void
     {
-        $this->update(['status_komunitas' => self::STATUS_DIHENTIKAN]);
+        $this->update([
+            'status_komunitas' => self::STATUS_DIHENTIKAN,
+            'alasan_penghentian' => $alasanPenghentian,
+            'tanggal_dihentikan' => now(),
+        ]);
+    }
+
+    /**
+     * SD Tinjau Banding Komunitas: pulihkan() — R18.10.
+     * Komunitas aktif kembali beserta anggota, posting, dan komentarnya (data tidak pernah dihapus).
+     * alasan_penghentian & tanggal_dihentikan tetap disimpan sebagai riwayat.
+     */
+    public function pulihkan(): void
+    {
+        $this->update(['status_komunitas' => self::STATUS_AKTIF]);
     }
 
     /**

@@ -32,7 +32,7 @@ class TurnamenController extends Controller
         // Status disimpan di turnamen.status (keputusan SA Sprint 2):
         // "berlangsung" diset BracketService::terapkanBerlangsung,
         // "selesai" saat hasil akhir ditetapkan.
-            return in_array($statusTersimpan, ['berlangsung', 'selesai', 'dibatalkan', 'dihentikan'], true)
+            return in_array($statusTersimpan, ['berlangsung', 'selesai', 'dibatalkan', 'dihentikan', 'Dalam Peninjauan'], true)
             ? $statusTersimpan
             : 'pendaftaran';
     }
@@ -67,6 +67,8 @@ class TurnamenController extends Controller
                 return [
                     'id_turnamen' => $item->id_turnamen,
                     'status' => $this->hitungStatus($item->jadwalMainAktif(), $item->status),
+                    // Revisi PB-19 (R17.15): status asal turnamen Dalam Peninjauan (untuk filter status asal)
+                    'status_sebelumnya' => $item->status_sebelumnya,
                     'created_at' => $item->created_at,
 
                     'pengajuan' => [
@@ -206,6 +208,8 @@ class TurnamenController extends Controller
                 return [
                     'id_turnamen' => $item->id_turnamen,
                     'status' => $this->hitungStatus($item->jadwalMainAktif(), $item->status),
+                    // Revisi PB-19 (R17.15): status asal turnamen Dalam Peninjauan (untuk filter status asal)
+                    'status_sebelumnya' => $item->status_sebelumnya,
                     'created_at' => $item->created_at,
                  ] + app(BracketService::class)->infoPersiapan($item) + [
 
@@ -294,6 +298,8 @@ class TurnamenController extends Controller
             'data' => [
                 'id_turnamen' => $turnamen->id_turnamen,
                 'status' => $status,
+                // Revisi PB-19 (R17.15): status asal turnamen Dalam Peninjauan
+                'status_sebelumnya' => $turnamen->status_sebelumnya,
                 // PB-23: untuk membuka profil penyelenggara (GET /players/{id}/profil)
                 'id_player_penyelenggara' => $turnamen->penyelenggara?->id_player,
                 // Indikator "Persiapan tertunda" (tidak disimpan di DB)

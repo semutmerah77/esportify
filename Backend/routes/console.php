@@ -89,3 +89,16 @@ Artisan::command('komunitas:tolak-revisi-kedaluwarsa', function () {
 })->purpose('Menolak otomatis pengajuan komunitas Perlu Revisi yang melewati batas revisi');
 
 Schedule::command('komunitas:tolak-revisi-kedaluwarsa')->everyMinute()->withoutOverlapping();
+
+// ==========================================
+// Revisi PB-18/PB-19 (R17.18): sanksi Menunggu Banding yang batas bandingnya terlewati (asli 7 hari,
+// config banding.masa_banding_menit) tanpa banding turnamen → sanksi berlaku otomatis: akun disuspend,
+// turnamen Dalam Peninjauan dihentikan, laporan ditindaklanjuti, notifikasi pelapor & peserta.
+// ==========================================
+
+Artisan::command('sanksi:berlakukan-kedaluwarsa', function (\App\Services\MasaBandingService $masaBanding) {
+    $jumlah = $masaBanding->berlakukanSanksiKedaluwarsa();
+    $this->info("Sanksi masa banding diberlakukan: {$jumlah}");
+})->purpose('Memberlakukan sanksi yang masa banding turnamennya terlewati tanpa banding (R17.18)');
+
+Schedule::command('sanksi:berlakukan-kedaluwarsa')->everyMinute()->withoutOverlapping();

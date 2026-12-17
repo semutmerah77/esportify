@@ -13,6 +13,7 @@ use App\Http\Middleware\CheckAdminPengajuanDeadline;
 use App\Http\Middleware\CheckAdminPembatalanDeadline;
 use App\Http\Middleware\CekStatusAkun;
 use App\Http\Middleware\UpdateTerakhirAktif;
+use App\Http\Middleware\CekTurnamenDalamPeninjauan;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -45,6 +46,9 @@ return Application::configure(basePath: dirname(__DIR__))
 
             // Revisi Asprak: status online Player di Chat (hanya grup route Player).
             'terakhir.aktif' => UpdateTerakhirAktif::class,
+
+            // Revisi PB-18/PB-19 (R17.15): turnamen Dalam Peninjauan dibekukan (hanya grup route Player).
+            'turnamen.peninjauan' => CekTurnamenDalamPeninjauan::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

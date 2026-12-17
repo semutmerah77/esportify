@@ -426,6 +426,8 @@ class PendaftaranTurnamenController extends Controller
                         'nama_turnamen' => $pengajuan?->nama_turnamen,
                         'jadwal_main' => $turnamen?->jadwalMainAktif(),
                         'status' => $this->statusTurnamen($turnamen?->jadwalMainAktif(), $turnamen?->status),
+                        // Revisi PB-19 (R17.15): status asal turnamen Dalam Peninjauan (untuk filter status asal)
+                        'status_sebelumnya' => $turnamen?->status_sebelumnya,
                         'persiapan_tertunda' => $turnamen
                             ? app(\App\Services\BracketService::class)->infoPersiapan($turnamen)['persiapan_tertunda']
                             : false,
@@ -647,7 +649,7 @@ class PendaftaranTurnamenController extends Controller
         // R4.12: turnamen dibatalkan tetap tampil di Turnamen Saya dengan status Dibatalkan
         
         // Fase 3 PB-11/PB-12: turnamen dihentikan Admin Platform tampil dengan status Dihentikan
-        return in_array($statusTersimpan, ['berlangsung', 'selesai', 'dibatalkan', 'dihentikan'], true)
+        return in_array($statusTersimpan, ['berlangsung', 'selesai', 'dibatalkan', 'dihentikan', 'Dalam Peninjauan'], true)
             ? $statusTersimpan
             : 'pendaftaran';
     }

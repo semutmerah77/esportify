@@ -74,6 +74,10 @@ use App\Http\Controllers\Player\LaporanObjekController;
 use App\Http\Controllers\Admin\TinjauLaporanController;
 use App\Http\Controllers\Player\BandingController;
 use App\Http\Controllers\Admin\BandingController as AdminBandingController;
+use App\Http\Controllers\Player\BandingTurnamenController as PlayerBandingTurnamenController;
+use App\Http\Controllers\Player\BandingKomunitasController as PlayerBandingKomunitasController;
+use App\Http\Controllers\Admin\AdminBandingTurnamenController;
+use App\Http\Controllers\Admin\AdminBandingKomunitasController;
 use App\Http\Controllers\Admin\DashboardAdminController;
 use App\Http\Controllers\Auth\LupaPasswordController;
 
@@ -193,7 +197,25 @@ Route::middleware('auth:sanctum')->group(function () {
     // ==========================================
 
     // Revisi Asprak: terakhir.aktif memperbarui players.terakhir_aktif (status online di Chat)
-    Route::middleware(['role:player', 'terakhir.aktif'])->group(function () {
+    // Revisi PB-18/PB-19: turnamen.peninjauan menolak aksi pada turnamen Dalam Peninjauan (R17.15)
+    Route::middleware(['role:player', 'terakhir.aktif', 'turnamen.peninjauan'])->group(function () {
+
+        // ==========================================
+        // REVISI PB-18: BANDING TURNAMEN (penyelenggara, masa banding 7 hari)
+        // ==========================================
+
+        Route::get('/banding-turnamen', [PlayerBandingTurnamenController::class, 'lihatInformasiBandingTurnamen']);
+        Route::post('/banding-turnamen/{id_riwayat_sanksi}', [PlayerBandingTurnamenController::class, 'ajukanBandingTurnamen'])
+            ->whereNumber('id_riwayat_sanksi');
+
+        // ==========================================
+        // REVISI PB-19: INFORMASI PENGHENTIAN & BANDING KOMUNITAS
+        // ==========================================
+
+        Route::get('/komunitas/{id}/penghentian', [PlayerBandingKomunitasController::class, 'lihatInformasiPenghentian'])
+            ->whereNumber('id');
+        Route::post('/komunitas/{id}/banding', [PlayerBandingKomunitasController::class, 'ajukanBandingKomunitas'])
+            ->whereNumber('id');
 
         // ==========================================
         // TURNAMEN KELOLAAN PLAYER
@@ -1151,7 +1173,10 @@ Route::middleware(['auth:sanctum', 'role:admin'])
             ->whereNumber('id');
         Route::post('/turnamen/{id}/hentikan', [TinjauLaporanController::class, 'hentikanTurnamen'])
             ->whereNumber('id');
-        Route::get('/akun/{id_user}/form-sanksi', [TinjauLaporanController::class, 'lihatFormSanksi'])
+        // Revisi PB-18: cekTurnamenAktifAkun menggantikan lihatFormSanksi (path lama /form-sanksi tetap dilayani)
+        Route::get('/akun/{id_user}/turnamen-aktif', [TinjauLaporanController::class, 'cekTurnamenAktifAkun'])
+            ->whereNumber('id_user');
+        Route::get('/akun/{id_user}/form-sanksi', [TinjauLaporanController::class, 'cekTurnamenAktifAkun'])
             ->whereNumber('id_user');
         Route::post('/akun/{id_user}/sanksi', [TinjauLaporanController::class, 'jatuhkanSanksiLaporan'])
             ->whereNumber('id_user');
@@ -1175,11 +1200,30 @@ Route::middleware(['auth:sanctum', 'role:admin'])
     // ==========================================
 
     Route::middleware('permission:tinjau_banding')->prefix('banding')->group(function () {
-        Route::get('/jumlah-menunggu', [AdminBandingController::class, 'lihatJumlahBandingMenunggu']);
+        Route::get('/jumlah-menunggu', [AdminBandingController::class, 'lihatJumlahInboxMenunggu']);
         Route::get('/', [AdminBandingController::class, 'lihatDaftarBanding']);
         Route::get('/{id_banding}', [AdminBandingController::class, 'lihatDetailBanding'])->whereNumber('id_banding');
         Route::post('/{id_banding}/terima', [AdminBandingController::class, 'terimaBanding'])->whereNumber('id_banding');
         Route::post('/{id_banding}/tolak', [AdminBandingController::class, 'tolakBanding'])->whereNumber('id_banding');
+    });
+
+    // ==========================================
+    // REVISI PB-18 & PB-19: INBOX TAB TURNAMEN & KOMUNITAS (paling lama diajukan di atas)
+    // TETAP BISA DIAKSES MESKIPUN TENGGAT HABIS
+    // ==========================================
+
+    Route::middleware('permission:tinjau_banding')->prefix('banding-turnamen')->group(function () {
+        Route::get('/', [AdminBandingTurnamenController::class, 'lihatDaftarBandingTurnamen']);
+        Route::get('/{id}', [AdminBandingTurnamenController::class, 'lihatDetailBandingTurnamen'])->whereNumber('id');
+        Route::post('/{id}/terima', [AdminBandingTurnamenController::class, 'terimaBandingTurnamen'])->whereNumber('id');
+        Route::post('/{id}/tolak', [AdminBandingTurnamenController::class, 'tolakBandingTurnamen'])->whereNumber('id');
+    });
+
+    Route::middleware('permission:tinjau_banding')->prefix('banding-komunitas')->group(function () {
+        Route::get('/', [AdminBandingKomunitasController::class, 'lihatDaftarBandingKomunitas']);
+        Route::get('/{id}', [AdminBandingKomunitasController::class, 'lihatDetailBandingKomunitas'])->whereNumber('id');
+        Route::post('/{id}/terima', [AdminBandingKomunitasController::class, 'terimaBandingKomunitas'])->whereNumber('id');
+        Route::post('/{id}/tolak', [AdminBandingKomunitasController::class, 'tolakBandingKomunitas'])->whereNumber('id');
     });
 
     // ==========================================

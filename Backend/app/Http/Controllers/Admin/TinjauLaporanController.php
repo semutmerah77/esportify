@@ -16,6 +16,7 @@ use App\Models\RiwayatSanksi;
 use App\Models\Squad;
 use App\Models\Turnamen;
 use App\Models\User;
+use App\Services\MasaBandingService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -28,9 +29,16 @@ use Illuminate\Support\Facades\DB;
  * Revisi (US v6 R17.03, R17.07): alasan penghentian & sanksi = kategori laporan terbanyak;
  * jika kategori terbanyak Lainnya, Admin Platform wajib mengisi keterangan_pelanggaran (maks 500).
  * Revisi SD 25/26: turnamen aktif milik akun yang di-suspend ikut dihentikan (tanpa konfirmasi tambahan).
+ * Revisi PB-18/PB-19 (R17.04, R17.14–R17.18): Suspend bagi akun yang menyelenggarakan turnamen aktif mengikuti
+ * masa banding turnamen 7 hari (MasaBandingService); hentikan komunitas memilih Admin yang disuspend.
+ * SD Tinjau Laporan Turnamen/Komunitas/Akun memakai nama TinjauLaporanController.
  */
 class TinjauLaporanController extends Controller
 {
+    public function __construct(private MasaBandingService $masaBanding)
+    {
+    }
+
     private const STATUS_TURNAMEN_DAPAT_DIHENTIKAN = ['pendaftaran', 'berlangsung', 'selesai'];
 
     private const PESAN_KETERANGAN_WAJIB = 'Keterangan pelanggaran wajib diisi';
@@ -121,9 +129,32 @@ class TinjauLaporanController extends Controller
             $data['turnamen_aktif_ikut_dihentikan'] = $this->turnamenAktifMilik(
                 collect($objek['admin_komunitas'] ?? [])->pluck('id_user')->filter()->all()
             );
+            // SD: getAdminKomunitas(id_komunitas) — dialog Hentikan: kotak centang, bawaan tercentang semua (R17.04)
+            $data['daftar_admin'] = collect($objek['admin_komunitas'] ?? [])
+                ->filter(fn ($a) => $a['id_user'])
+                ->map(function ($a) {
+                    $turnamenAktif = $this->turnamenAktifMilik([(int) $a['id_user']]);
+
+                    return $a + [
+                        'tercentang' => true,
+                        'jumlah_turnamen_aktif' => count($turnamenAktif),
+                        // true → disuspend lewat masa banding turnamen 7 hari
+                        'masa_banding' => count($turnamenAktif) > 0,
+                        // true → sudah dalam masa banding lain, tidak diberi sanksi kedua
+                        'sedang_masa_banding' => $this->masaBanding->sedangMasaBanding((int) $a['id_user']),
+                    ];
+                })
+                ->values();
         } elseif ($jenisObjek === LaporanObjek::JENIS_TURNAMEN) {
             $idPenyelenggara = $objek['penyelenggara']['id_user'] ?? null;
             $data['turnamen_aktif_ikut_dihentikan'] = $this->turnamenAktifMilik($idPenyelenggara ? [$idPenyelenggara] : [], $idObjek);
+            // true → penyelenggara masih menyelenggarakan turnamen aktif → masa banding turnamen 7 hari
+            $data['masa_banding'] = $idPenyelenggara
+                ? Turnamen::getTurnamenAktifByPenyelenggara((int) $idPenyelenggara)->isNotEmpty()
+                : false;
+            $data['sedang_masa_banding'] = $idPenyelenggara
+                ? $this->masaBanding->sedangMasaBanding((int) $idPenyelenggara)
+                : false;
         }
 
         if ($jenisObjek === LaporanObjek::JENIS_AKUN) {
@@ -169,18 +200,30 @@ class TinjauLaporanController extends Controller
     }
 
     /**
-     * POST /admin/laporan-objek/komunitas/{id_komunitas}/hentikan     body: { keterangan_pelanggaran? }
-     * Class Admin: hentikanKomunitas(id_komunitas, keterangan_pelanggaran) — R17.03, R17.04.
+     * POST /admin/laporan-objek/komunitas/{id_komunitas}/hentikan
+     * body: { keterangan_pelanggaran?, daftar_id_admin_disuspend?: int[] (id_user) }
+     * Class Admin: hentikanKomunitas(id_komunitas, keterangan_pelanggaran, daftar_id_admin_disuspend) — R17.03, R17.04.
      * Alasan = kategori terbanyak; jika Lainnya, keterangan_pelanggaran wajib (maks 500).
-     * Final: komunitas Dihentikan, seluruh Admin Komunitas aktif mendapat Suspend Selamanya,
-     * turnamen aktif yang mereka selenggarakan ikut dihentikan + notifikasi peserta (SD 25),
-     * laporan ditindaklanjuti dan pelapor diberi notifikasi.
+     * Komunitas langsung Dihentikan (alasan & tanggal disimpan). Hanya Admin Komunitas yang dicentang
+     * yang mendapat Suspend Selamanya (sumber Penghentian Komunitas):
+     *   - menyelenggarakan turnamen aktif → masa banding turnamen 7 hari (Menunggu Banding, R17.14)
+     *   - tidak → sanksi langsung berlaku + suspend.
+     * daftar_id_admin_disuspend tidak dikirim → semua Admin Komunitas dicentang (bawaan); [] → tidak ada.
+     * Laporan ditindaklanjuti, pelapor & seluruh anggota diberi notifikasi.
      */
     public function hentikanKomunitas(Request $request, $idKomunitas)
     {
         $keteranganPelanggaran = $this->keteranganPelanggaran($request);
+        $daftarIdAdminDisuspend = $request->has('daftar_id_admin_disuspend')
+            ? $request->input('daftar_id_admin_disuspend')
+            : null;
+        if ($daftarIdAdminDisuspend !== null
+            && (!is_array($daftarIdAdminDisuspend) || collect($daftarIdAdminDisuspend)->contains(fn ($id) => !is_numeric($id)))) {
+            return $this->gagalTindakan([422, 'Daftar Admin Komunitas tidak valid.',
+                ['daftar_id_admin_disuspend' => ['Daftar Admin Komunitas tidak valid.']]]);
+        }
 
-        $hasil = DB::transaction(function () use ($idKomunitas, $keteranganPelanggaran) {
+        $hasil = DB::transaction(function () use ($idKomunitas, $keteranganPelanggaran, $daftarIdAdminDisuspend) {
             $komunitas = Komunitas::with('pengajuan:id_pengajuan_komunitas,nama_komunitas')
                 ->lockForUpdate()
                 ->find($idKomunitas);
@@ -197,42 +240,86 @@ class TinjauLaporanController extends Controller
                 return [422, 'Laporan untuk komunitas ini sudah ditinjau.'];
             }
 
-            // SD: validasiKeteranganPelanggaran(kategoriTerbanyak, keterangan_pelanggaran)
+            // SD: validasiKeterangan(kategoriTerbanyak, keterangan_pelanggaran)
             if (!$this->validasiKeteranganPelanggaran($kategoriTerbanyak, $keteranganPelanggaran)) {
                 return [422, self::PESAN_KETERANGAN_WAJIB, ['keterangan_pelanggaran' => [self::PESAN_KETERANGAN_WAJIB]]];
             }
             $alasan = $this->alasanSanksi($kategoriTerbanyak, $keteranganPelanggaran);
 
-            // SD: hentikan()
-            $komunitas->hentikan();
+            // Admin Komunitas yang dicentang (harus Admin aktif komunitas ini)
+            $daftarAdmin = AnggotaKomunitas::getAdminKomunitas($komunitas->id_komunitas)
+                ->filter(fn ($a) => $a->player?->id_user);
+            $idAdminValid = $daftarAdmin->pluck('player.id_user')->map(fn ($id) => (int) $id);
+            $idDipilih = $daftarIdAdminDisuspend === null
+                ? $idAdminValid
+                : collect($daftarIdAdminDisuspend)->map(fn ($id) => (int) $id)->unique()->values();
+            if ($idDipilih->diff($idAdminValid)->isNotEmpty()) {
+                return [422, 'Hanya Admin Komunitas dari komunitas ini yang dapat dipilih.',
+                    ['daftar_id_admin_disuspend' => ['Hanya Admin Komunitas dari komunitas ini yang dapat dipilih.']]];
+            }
 
-            // SD: getAdminKomunitas(id_komunitas) → loop: create riwayat_sanksi, suspend(id_user, Suspend Selamanya)
+            // SD: hentikan() — status Dihentikan, alasan_penghentian, tanggal_dihentikan
+            $komunitas->hentikan($alasan);
+
+            // SD: loop [Untuk setiap Admin Komunitas yang dipilih] — Suspend Selamanya, sumber Penghentian Komunitas
             $adminDisuspend = [];
+            $adminMasaBanding = [];
+            $adminDilewati = [];
             $turnamenDihentikan = [];
-            foreach (AnggotaKomunitas::getAdminKomunitas($komunitas->id_komunitas) as $admin) {
-                $idUser = $admin->player?->id_user;
-                if (!$idUser) {
+            foreach ($daftarAdmin as $admin) {
+                $idUser = (int) $admin->player->id_user;
+                if (!$idDipilih->contains($idUser)) {
                     continue;
                 }
-                $this->catatSanksi($idUser, RiwayatSanksi::SUSPEND_SELAMANYA, $alasan);
-                User::suspend($idUser, RiwayatSanksi::SUSPEND_SELAMANYA);
-                $adminDisuspend[] = ['id_user' => (int) $idUser, 'username' => $admin->player?->user?->username];
+                $ringkas = ['id_user' => $idUser, 'username' => $admin->player->user?->username];
 
-                // SD: hentikanTurnamenAktif(id_user) → loop buatNotifikasiTurnamenDihentikan(turnamen, daftarPeserta)
-                $turnamenDihentikan = array_merge($turnamenDihentikan, $this->hentikanTurnamenAktifAkun($idUser));
+                // Akun yang sudah dalam masa banding turnamen tidak diberi sanksi kedua
+                if ($this->masaBanding->sedangMasaBanding($idUser)) {
+                    $adminDilewati[] = $ringkas;
+                    continue;
+                }
+
+                $tindakan = $this->masaBanding->jatuhkanSuspend(
+                    $idUser,
+                    RiwayatSanksi::SUSPEND_SELAMANYA,
+                    $alasan,
+                    RiwayatSanksi::SUMBER_PENGHENTIAN_KOMUNITAS
+                );
+                if ($tindakan['masa_banding']) {
+                    $adminMasaBanding[] = $ringkas + [
+                        'batas_banding' => $tindakan['sanksi']['batas_banding'],
+                        'turnamen_dalam_peninjauan' => $tindakan['turnamen_dalam_peninjauan'],
+                    ];
+                } else {
+                    $adminDisuspend[] = $ringkas;
+                    $turnamenDihentikan = array_merge($turnamenDihentikan, $tindakan['turnamen_dihentikan']);
+                }
             }
 
             // SD: tindakLanjuti('komunitas', id_objek) → buatNotifikasiLaporanDitindaklanjuti(daftarPelapor)
             $daftarPelapor = LaporanObjek::tindakLanjuti(LaporanObjek::JENIS_KOMUNITAS, $komunitas->id_komunitas);
             Notification::buatNotifikasiLaporanDitindaklanjuti($daftarPelapor);
 
+            // SD: buatNotifikasiKomunitasDihentikan(komunitas, daftarAnggota) — seluruh anggota (R16.10)
+            $daftarAnggota = AnggotaKomunitas::with('player:id_player,id_user')
+                ->where('id_komunitas', $komunitas->id_komunitas)
+                ->where('status_anggota', AnggotaKomunitas::STATUS_AKTIF)
+                ->get()
+                ->pluck('player.id_user')
+                ->filter();
+            Notification::buatNotifikasiKomunitasDihentikan($komunitas, $daftarAnggota);
+
             return [
                 'id_komunitas' => $komunitas->id_komunitas,
                 'status_komunitas' => $komunitas->status_komunitas,
                 'alasan' => $alasan,
+                'tanggal_dihentikan' => $komunitas->tanggal_dihentikan?->toDateTimeString(),
                 'admin_disuspend' => $adminDisuspend,
+                'admin_masa_banding' => $adminMasaBanding,
+                'admin_dilewati' => $adminDilewati,
                 'turnamen_dihentikan' => $turnamenDihentikan,
                 'jumlah_laporan_ditindaklanjuti' => $daftarPelapor->count(),
+                'jumlah_anggota_diberi_tahu' => $daftarAnggota->count(),
             ];
         });
 
@@ -249,11 +336,14 @@ class TinjauLaporanController extends Controller
 
     /**
      * POST /admin/laporan-objek/turnamen/{id_turnamen}/hentikan     body: { keterangan_pelanggaran? }
-     * Class Admin: hentikanTurnamen(id_turnamen, keterangan_pelanggaran) — R17.03, R17.05.
+     * Class Admin: hentikanTurnamen(id_turnamen, keterangan_pelanggaran) — R17.03, R17.05, R17.14.
      * Alasan = kategori terbanyak; jika Lainnya, keterangan_pelanggaran wajib (maks 500).
-     * Final: turnamen dihentikan tanpa pengembalian dana melalui sistem, penyelenggara Suspend Selamanya,
-     * turnamen aktif lain milik penyelenggara ikut dihentikan (SD 26), pelapor diberi notifikasi,
-     * seluruh peserta mendapat notifikasi berisi kontak penanggung jawab.
+     * Penyelenggara mendapat Suspend Selamanya (sumber Laporan Turnamen):
+     *   - masih menyelenggarakan turnamen aktif → masa banding turnamen 7 hari: sanksi Menunggu Banding,
+     *     turnamen aktif Dalam Peninjauan, laporan Menunggu Banding, notifikasi form banding (popup
+     *     "Turnamen masuk masa banding 7 hari");
+     *   - tidak (turnamen yang dilaporkan sudah selesai) → langsung berlaku: turnamen dihentikan, suspend,
+     *     laporan ditindaklanjuti, notifikasi pelapor & peserta.
      */
     public function hentikanTurnamen(Request $request, $idTurnamen)
     {
@@ -270,7 +360,9 @@ class TinjauLaporanController extends Controller
                 return [404, 'Turnamen tidak ditemukan.'];
             }
             if (!in_array($turnamen->status, self::STATUS_TURNAMEN_DAPAT_DIHENTIKAN, true)) {
-                return [422, 'Turnamen sudah dibatalkan atau dihentikan.'];
+                return [422, $turnamen->dalamPeninjauan()
+                    ? 'Turnamen sedang dalam masa banding turnamen.'
+                    : 'Turnamen sudah dibatalkan atau dihentikan.'];
             }
 
             // SD: getKategoriTerbanyak('turnamen', id_turnamen) — dihitung ulang di server
@@ -279,45 +371,42 @@ class TinjauLaporanController extends Controller
                 return [422, 'Laporan untuk turnamen ini sudah ditinjau.'];
             }
 
-            // SD: validasiKeteranganPelanggaran(kategoriTerbanyak, keterangan_pelanggaran)
+            // SD: validasiKeterangan(kategoriTerbanyak, keterangan_pelanggaran)
             if (!$this->validasiKeteranganPelanggaran($kategoriTerbanyak, $keteranganPelanggaran)) {
                 return [422, self::PESAN_KETERANGAN_WAJIB, ['keterangan_pelanggaran' => [self::PESAN_KETERANGAN_WAJIB]]];
             }
             $alasan = $this->alasanSanksi($kategoriTerbanyak, $keteranganPelanggaran);
 
-            // SD: hentikan()
-            $turnamen->hentikan();
-
-            // SD: create riwayat_sanksi + suspend(id_user penyelenggara, Suspend Selamanya)
             $penyelenggara = $turnamen->penyelenggara?->player?->user;
-            $turnamenLainDihentikan = [];
-            if ($penyelenggara) {
-                $this->catatSanksi($penyelenggara->id_user, RiwayatSanksi::SUSPEND_SELAMANYA, $alasan);
-                User::suspend($penyelenggara->id_user, RiwayatSanksi::SUSPEND_SELAMANYA);
-
-                // SD: hentikanTurnamenAktif(id_user) — turnamen aktif lain milik penyelenggara ikut dihentikan
-                $turnamenLainDihentikan = $this->hentikanTurnamenAktifAkun($penyelenggara->id_user);
+            if (!$penyelenggara) {
+                return [422, 'Penyelenggara turnamen tidak ditemukan.'];
+            }
+            if ($this->masaBanding->sedangMasaBanding($penyelenggara->id_user)) {
+                return [422, MasaBandingService::PESAN_SEDANG_MASA_BANDING];
             }
 
-            // SD: tindakLanjuti('turnamen', id_objek) → buatNotifikasiLaporanDitindaklanjuti(daftarPelapor)
-            $daftarPelapor = LaporanObjek::tindakLanjuti(LaporanObjek::JENIS_TURNAMEN, $turnamen->id_turnamen);
-            Notification::buatNotifikasiLaporanDitindaklanjuti($daftarPelapor);
-
-            // SD: where(id_turnamen, status_pendaftaran = 'Diterima') → buatNotifikasiTurnamenDihentikan(turnamen, daftarPeserta)
-            $daftarPeserta = $this->daftarPeserta($turnamen->id_turnamen);
-            Notification::buatNotifikasiTurnamenDihentikan($turnamen, $daftarPeserta);
+            // SD: create(id_user, 'Suspend Selamanya', alasan, sumber = 'Laporan Turnamen') → masa banding / berlaku
+            $tindakan = $this->masaBanding->jatuhkanSuspend(
+                $penyelenggara->id_user,
+                RiwayatSanksi::SUSPEND_SELAMANYA,
+                $alasan,
+                RiwayatSanksi::SUMBER_LAPORAN_TURNAMEN,
+                [['jenis_objek' => LaporanObjek::JENIS_TURNAMEN, 'id_objek' => $turnamen->id_turnamen]]
+            );
 
             return [
                 'id_turnamen' => $turnamen->id_turnamen,
-                'status' => $turnamen->status,
+                'status' => $turnamen->fresh()->status,
                 'alasan' => $alasan,
-                'penyelenggara_disuspend' => $penyelenggara ? [
+                'masa_banding' => $tindakan['masa_banding'],
+                'penyelenggara' => [
                     'id_user' => (int) $penyelenggara->id_user,
                     'username' => $penyelenggara->username,
-                ] : null,
-                'turnamen_lain_dihentikan' => $turnamenLainDihentikan,
-                'jumlah_laporan_ditindaklanjuti' => $daftarPelapor->count(),
-                'jumlah_peserta_diberi_tahu' => $daftarPeserta->count(),
+                ],
+                'sanksi' => $tindakan['sanksi'],
+                'turnamen_dalam_peninjauan' => $tindakan['turnamen_dalam_peninjauan'],
+                'turnamen_dihentikan' => $tindakan['turnamen_dihentikan'],
+                'jumlah_laporan_ditindaklanjuti' => $tindakan['jumlah_laporan_ditindaklanjuti'],
             ];
         });
 
@@ -327,7 +416,7 @@ class TinjauLaporanController extends Controller
 
         return response()->json([
             'success' => true,
-            'message' => 'Turnamen berhasil dihentikan',
+            'message' => $hasil['masa_banding'] ? 'Turnamen masuk masa banding 7 hari' : 'Turnamen berhasil dihentikan',
             'data' => $hasil,
         ]);
     }
@@ -358,28 +447,28 @@ class TinjauLaporanController extends Controller
     }
 
     /**
-     * GET /admin/laporan-objek/akun/{id_user}/form-sanksi
-     * Class Admin: lihatFormSanksi(id_user) — 4 tingkat sanksi tanpa batasan jumlah pelapor (R17.07),
-     * beserta jumlah turnamen aktif yang akan ikut dihentikan bila memilih Suspend (R17.11).
+     * GET /admin/laporan-objek/akun/{id_user}/turnamen-aktif   (alias lama: /form-sanksi)
+     * Class Admin: cekTurnamenAktifAkun(id_user) — R17.07, R17.11, R17.14.
+     * Menggantikan lihatFormSanksi: 4 tingkat sanksi + daftar turnamen aktif yang diselenggarakan akun.
+     * Jika ada turnamen aktif dan Admin memilih Suspend, FE menampilkan konfirmasi kedua
+     * (turnamen ikut dihentikan setelah masa banding turnamen 7 hari).
      */
-    public function lihatFormSanksi(Request $request, $idUser)
+    public function cekTurnamenAktifAkun(Request $request, $idUser)
     {
         $akun = User::whereKey($idUser)->whereHas('player')->first();
         if (!$akun) {
             return $this->tidakDitemukan('Akun tidak ditemukan.');
         }
 
-        // SD: where(id_penyelenggara = id_user, status IN ('pendaftaran','berlangsung'))->count()
-        $daftarTurnamenAktif = $this->queryTurnamenAktif($akun->id_user)
-            ->with('pengajuan:id_pengajuan,nama_turnamen')
-            ->get();
+        // SD: getTurnamenAktifByPenyelenggara(id_user)
+        $daftarTurnamenAktif = Turnamen::getTurnamenAktifByPenyelenggara($akun->id_user);
 
         // Alasan sanksi = kategori terbanyak (R17.07)
         $kategoriTerbanyak = LaporanObjek::getKategoriTerbanyak(LaporanObjek::JENIS_AKUN, $akun->id_user);
 
         return response()->json([
             'success' => true,
-            'message' => 'Form sanksi berhasil diambil.',
+            'message' => 'Turnamen aktif akun berhasil diambil.',
             'data' => [
                 'id_user' => $akun->id_user,
                 'username' => $akun->username,
@@ -389,6 +478,8 @@ class TinjauLaporanController extends Controller
                 'kategori_terbanyak' => $kategoriTerbanyak,
                 'wajib_keterangan' => $kategoriTerbanyak === LaporanObjek::KATEGORI_LAINNYA,
                 'maks_keterangan' => LaporanObjek::MAKS_KETERANGAN,
+                // true → Suspend tidak dapat dijatuhkan sampai banding turnamen diputuskan
+                'sedang_masa_banding' => $this->masaBanding->sedangMasaBanding($akun->id_user),
                 'jumlah_turnamen_aktif' => $daftarTurnamenAktif->count(),
                 'turnamen_aktif' => $daftarTurnamenAktif->map(fn (Turnamen $t) => [
                     'id_turnamen' => $t->id_turnamen,
@@ -396,7 +487,7 @@ class TinjauLaporanController extends Controller
                     'status' => $t->status,
                 ])->values(),
                 'peringatan_turnamen' => $daftarTurnamenAktif->isNotEmpty()
-                    ? 'Turnamen yang diselenggarakan akan ikut Dihentikan'
+                    ? 'Turnamen yang diselenggarakan akan ikut dihentikan setelah masa banding turnamen 7 hari'
                     : null,
             ],
         ]);
@@ -405,10 +496,13 @@ class TinjauLaporanController extends Controller
     /**
      * POST /admin/laporan-objek/akun/{id_user}/sanksi
      * body: { tingkat_sanksi, keterangan_pelanggaran?, konfirmasi_hentikan_turnamen? }
-     * Class Admin: jatuhkanSanksiLaporan(id_user, tingkat_sanksi, keterangan_pelanggaran) — R16.05, R17.06–R17.11.
+     * Class Admin: jatuhkanSanksiLaporan(id_user, tingkat_sanksi, keterangan_pelanggaran) — R16.05, R17.06–R17.14.
      * Alasan = kategori terbanyak; jika Lainnya, keterangan_pelanggaran wajib (maks 500).
-     * Peringatan: notifikasi alasan saja. Suspend: akun tidak dapat login selama masa suspend,
-     * turnamen aktif yang diselenggarakan dihentikan + notifikasi peserta. Jabatan Admin Komunitas tidak dicabut.
+     * Peringatan: sanksi Berlaku + notifikasi alasan.
+     * Suspend + turnamen aktif (konfirmasi kedua wajib): masa banding turnamen 7 hari — sanksi Menunggu Banding,
+     *   turnamen Dalam Peninjauan, laporan Menunggu Banding, notifikasi form banding; akun tetap bisa login.
+     * Suspend tanpa turnamen aktif: sanksi Berlaku, akun disuspend, laporan ditindaklanjuti.
+     * Jabatan Admin Komunitas tidak dicabut.
      */
     public function jatuhkanSanksiLaporan(Request $request, $idUser)
     {
@@ -428,49 +522,72 @@ class TinjauLaporanController extends Controller
                 return [422, 'Laporan untuk akun ini sudah ditinjau.'];
             }
 
-            // SD: validasiSanksi(tingkat_sanksi, kategoriTerbanyak, keterangan_pelanggaran)
+            // SD: validasiKeterangan(kategoriTerbanyak, keterangan_pelanggaran) + tingkat sanksi valid
             if ($gagal = $this->validasiSanksi($tingkatSanksi, $kategoriTerbanyak, $keteranganPelanggaran)) {
                 return $gagal;
             }
             $alasan = $this->alasanSanksi($kategoriTerbanyak, $keteranganPelanggaran);
-            $suspend = RiwayatSanksi::isSuspend($tingkatSanksi);
 
-            $jumlahTurnamenAktif = $suspend ? $this->queryTurnamenAktif($akun->id_user)->count() : 0;
-            // Konfirmasi tambahan "Turnamen yang diselenggarakan akan ikut Dihentikan" wajib dikirim FE
+            if (!RiwayatSanksi::isSuspend($tingkatSanksi)) {
+                // SD: alt [Peringatan] create(id_user, 'Peringatan', alasan) → status Berlaku
+                $sanksi = RiwayatSanksi::create([
+                    'id_user' => $akun->id_user,
+                    'tingkat_sanksi' => $tingkatSanksi,
+                    'alasan' => $alasan,
+                    'tanggal_mulai' => now(),
+                    'status_sanksi' => RiwayatSanksi::STATUS_BERLAKU,
+                    'sumber' => RiwayatSanksi::SUMBER_LAPORAN_AKUN,
+                ]);
+
+                // SD: tindakLanjuti('akun', id_user) → buatNotifikasiPeringatan, buatNotifikasiLaporanDitindaklanjuti
+                $daftarPelapor = LaporanObjek::tindakLanjuti(LaporanObjek::JENIS_AKUN, $akun->id_user);
+                Notification::buatNotifikasiPeringatan($akun->id_user, $alasan);
+                Notification::buatNotifikasiLaporanDitindaklanjuti($daftarPelapor);
+
+                return [
+                    'id_user' => $akun->id_user,
+                    'username' => $akun->username,
+                    'status_akun' => $akun->status_akun,
+                    'suspend_berakhir' => $akun->suspend_berakhir?->toDateTimeString(),
+                    'masa_banding' => false,
+                    'sanksi' => $sanksi->format(),
+                    'turnamen_dalam_peninjauan' => [],
+                    'turnamen_dihentikan' => [],
+                    'jumlah_laporan_ditindaklanjuti' => $daftarPelapor->count(),
+                ];
+            }
+
+            if ($this->masaBanding->sedangMasaBanding($akun->id_user)) {
+                return [422, MasaBandingService::PESAN_SEDANG_MASA_BANDING];
+            }
+
+            // SD: cekTurnamenAktifAkun(id_user) — konfirmasi kedua wajib dikirim FE bila ada turnamen aktif
+            $jumlahTurnamenAktif = Turnamen::getTurnamenAktifByPenyelenggara($akun->id_user)->count();
             if ($jumlahTurnamenAktif > 0 && !$konfirmasiTurnamen) {
-                return [409, 'Turnamen yang diselenggarakan akan ikut Dihentikan. Konfirmasi terlebih dahulu.',
+                return [409, 'Turnamen yang diselenggarakan akan ikut dihentikan setelah masa banding turnamen. Konfirmasi terlebih dahulu.',
                     null, ['jumlah_turnamen_aktif' => $jumlahTurnamenAktif]];
             }
 
-            $turnamenDihentikan = [];
-            if (!$suspend) {
-                // SD: alt [Peringatan] buatNotifikasiPeringatan(id_user, alasan)
-                Notification::buatNotifikasiPeringatan($akun->id_user, $alasan);
-            } else {
-                // SD: suspend(id_user, tingkat_sanksi)
-                $akun = User::suspend($akun->id_user, $tingkatSanksi);
-
-                // SD: opt [akun memiliki turnamen aktif] hentikanTurnamenAktif(id_user) → loop notifikasi peserta
-                if ($jumlahTurnamenAktif > 0) {
-                    $turnamenDihentikan = $this->hentikanTurnamenAktifAkun($akun->id_user);
-                }
-            }
-
-            // SD: tindakLanjuti('akun', id_objek) → buatNotifikasiLaporanDitindaklanjuti(daftarPelapor)
-            $daftarPelapor = LaporanObjek::tindakLanjuti(LaporanObjek::JENIS_AKUN, $akun->id_user);
-            Notification::buatNotifikasiLaporanDitindaklanjuti($daftarPelapor);
-
-            // SD: create(id_user, tingkat_sanksi, alasan) → riwayat_sanksi
-            $sanksi = $this->catatSanksi($akun->id_user, $tingkatSanksi, $alasan, $suspend ? $akun->suspend_berakhir : null);
+            // SD: create(id_user, tingkat_sanksi, alasan, sumber = 'Laporan Akun') → masa banding / berlaku
+            $tindakan = $this->masaBanding->jatuhkanSuspend(
+                $akun->id_user,
+                $tingkatSanksi,
+                $alasan,
+                RiwayatSanksi::SUMBER_LAPORAN_AKUN,
+                [['jenis_objek' => LaporanObjek::JENIS_AKUN, 'id_objek' => $akun->id_user]]
+            );
+            $akun->refresh();
 
             return [
                 'id_user' => $akun->id_user,
                 'username' => $akun->username,
                 'status_akun' => $akun->status_akun,
                 'suspend_berakhir' => $akun->suspend_berakhir?->toDateTimeString(),
-                'sanksi' => $sanksi->format(),
-                'turnamen_dihentikan' => $turnamenDihentikan,
-                'jumlah_laporan_ditindaklanjuti' => $daftarPelapor->count(),
+                'masa_banding' => $tindakan['masa_banding'],
+                'sanksi' => $tindakan['sanksi'],
+                'turnamen_dalam_peninjauan' => $tindakan['turnamen_dalam_peninjauan'],
+                'turnamen_dihentikan' => $tindakan['turnamen_dihentikan'],
+                'jumlah_laporan_ditindaklanjuti' => $tindakan['jumlah_laporan_ditindaklanjuti'],
             ];
         });
 
@@ -480,7 +597,7 @@ class TinjauLaporanController extends Controller
 
         return response()->json([
             'success' => true,
-            'message' => 'Sanksi berhasil dijatuhkan',
+            'message' => $hasil['masa_banding'] ? 'Akun masuk masa banding 7 hari' : 'Sanksi berhasil dijatuhkan',
             'data' => $hasil,
         ]);
     }
@@ -692,32 +809,6 @@ class TinjauLaporanController extends Controller
             ->all();
     }
 
-    /** Turnamen aktif (pendaftaran/berlangsung) yang diselenggarakan user (R17.11). */
-    private function queryTurnamenAktif(int $idUser)
-    {
-        return Turnamen::whereIn('status', Turnamen::STATUS_AKTIF)
-            ->whereHas('penyelenggara.player', fn ($q) => $q->where('id_user', $idUser));
-    }
-
-    /**
-     * SD: hentikanTurnamenAktif(id_user) → loop buatNotifikasiTurnamenDihentikan(turnamen, daftarPeserta).
-     * Dipakai bersama oleh hentikan komunitas, hentikan turnamen, dan sanksi Suspend (R17.04, R17.05, R17.11).
-     * Tanpa pengembalian dana melalui sistem.
-     */
-    private function hentikanTurnamenAktifAkun(int $idUser): array
-    {
-        $hasil = [];
-        foreach (Turnamen::hentikanTurnamenAktif($idUser) as $turnamen) {
-            Notification::buatNotifikasiTurnamenDihentikan($turnamen, $this->daftarPeserta($turnamen->id_turnamen));
-            $hasil[] = [
-                'id_turnamen' => $turnamen->id_turnamen,
-                'nama_turnamen' => $turnamen->pengajuan?->nama_turnamen,
-            ];
-        }
-
-        return $hasil;
-    }
-
     /** Turnamen aktif milik beberapa akun (info popup Hentikan), tanpa turnamen yang sedang ditinjau. */
     private function turnamenAktifMilik(array $daftarIdUser, ?int $kecualiIdTurnamen = null): array
     {
@@ -737,31 +828,6 @@ class TinjauLaporanController extends Controller
             ])
             ->values()
             ->all();
-    }
-
-    /** id_user anggota roster Squad peserta yang pendaftarannya diterima. */
-    private function daftarPeserta(int $idTurnamen)
-    {
-        return PendaftaranTurnamen::where('id_turnamen', $idTurnamen)
-            ->where('status_pendaftaran', 'diterima')
-            ->with('anggota.player:id_player,id_user')
-            ->get()
-            ->flatMap(fn ($p) => $p->anggota->pluck('player.id_user'))
-            ->filter()
-            ->unique()
-            ->values();
-    }
-
-    /** SD: create(id_user, tingkat_sanksi, alasan) → INSERT riwayat_sanksi. */
-    private function catatSanksi(int $idUser, string $tingkatSanksi, string $alasan, $tanggalBerakhir = null): RiwayatSanksi
-    {
-        return RiwayatSanksi::create([
-            'id_user' => $idUser,
-            'tingkat_sanksi' => $tingkatSanksi,
-            'alasan' => $alasan,
-            'tanggal_mulai' => now(),
-            'tanggal_berakhir' => $tanggalBerakhir,
-        ]);
     }
 
     /** keterangan_pelanggaran dari body (dirapikan); kosong → null. */
