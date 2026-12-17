@@ -76,3 +76,16 @@ Artisan::command('notifikasi:cek-otomatis', function () {
 })->purpose('Membuat notifikasi otomatis yang dipicu sistem (R10.16)');
 
 Schedule::command('notifikasi:cek-otomatis')->everyMinute()->withoutOverlapping();
+
+// ==========================================
+// Revisi Sprint 3 PB-17 (R11.11): pengajuan komunitas berstatus Perlu Revisi yang tidak dikirim ulang
+// sampai batas revisi (asli 30 hari, config pengajuan_komunitas.batas_revisi_menit) otomatis Ditolak
+// dengan alasan "Batas waktu revisi terlewati" + notifikasi ke pengaju.
+// ==========================================
+
+Artisan::command('komunitas:tolak-revisi-kedaluwarsa', function () {
+    $jumlah = \App\Models\PengajuanKomunitas::tolakOtomatisKedaluwarsa();
+    $this->info("Pengajuan komunitas ditolak otomatis: {$jumlah}");
+})->purpose('Menolak otomatis pengajuan komunitas Perlu Revisi yang melewati batas revisi');
+
+Schedule::command('komunitas:tolak-revisi-kedaluwarsa')->everyMinute()->withoutOverlapping();

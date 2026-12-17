@@ -428,6 +428,12 @@ Route::middleware('auth:sanctum')->group(function () {
             Route::get('/pengajuan-komunitas', [PengajuanKomunitasController::class, 'lihatStatusPengajuanKomunitas']);
             Route::get('/pengajuan-komunitas/form', [PengajuanKomunitasController::class, 'lihatFormPengajuanKomunitas']);
             Route::post('/pengajuan-komunitas', [PengajuanKomunitasController::class, 'ajukanKomunitas']);
+
+            // Revisi Sprint 3 PB-17: form revisi & kirim ulang revisi (F3-US59)
+            Route::get('/pengajuan-komunitas/{id}/revisi', [PengajuanKomunitasController::class, 'lihatFormRevisiPengajuanKomunitas'])
+                ->whereNumber('id');
+            Route::put('/pengajuan-komunitas/{id}/revisi', [PengajuanKomunitasController::class, 'revisiPengajuanKomunitas'])
+                ->whereNumber('id');
         });
 
         
@@ -1427,9 +1433,13 @@ Route::middleware(['auth:sanctum', 'role:admin'])
                 ->prefix('pengajuan-komunitas')
                 ->group(function () {
                     Route::get('/', [VerifikasiKomunitasController::class, 'lihatDaftarPengajuanKomunitas']);
+                    // Revisi Sprint 3 PB-17: riwayat (F3-US66) — didaftarkan sebelum /{id}
+                    Route::get('/riwayat', [VerifikasiKomunitasController::class, 'lihatRiwayatPengajuanKomunitas']);
                     Route::get('/{id}', [VerifikasiKomunitasController::class, 'lihatDetailPengajuanKomunitas'])->whereNumber('id');
                     Route::post('/{id}/setujui', [VerifikasiKomunitasController::class, 'setujuiPengajuanKomunitas'])->whereNumber('id');
                     Route::post('/{id}/tolak', [VerifikasiKomunitasController::class, 'tolakPengajuanKomunitas'])->whereNumber('id');
+                    // Revisi Sprint 3 PB-17: minta revisi (F3-US60)
+                    Route::post('/{id}/revisi', [VerifikasiKomunitasController::class, 'mintaRevisiPengajuanKomunitas'])->whereNumber('id');
                 });
 
         });
