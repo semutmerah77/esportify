@@ -75,7 +75,14 @@ class Player extends Model
      */
     public static function lihatKomunitasDiikuti(int $idPlayer, ?int $batas = self::BATAS_HOME): array
     {
-        $query = Komunitas::aktif()
+        // Revisi PB-19 (R18.08): komunitas Dihentikan tetap tampil di Komunitas Saya (tanpa batas),
+        // supaya anggota bisa membuka halaman informasi penghentian. Home Player tetap komunitas Aktif saja.
+        $query = Komunitas::query()
+            ->when(
+                $batas === null,
+                fn ($q) => $q->whereIn('komunitas.status_komunitas', [Komunitas::STATUS_AKTIF, Komunitas::STATUS_DIHENTIKAN]),
+                fn ($q) => $q->aktif()
+            )
             ->join('anggota_komunitas as ak', 'ak.id_komunitas', '=', 'komunitas.id_komunitas')
             ->where('ak.id_player', $idPlayer)
             ->where('ak.status_anggota', AnggotaKomunitas::STATUS_AKTIF);

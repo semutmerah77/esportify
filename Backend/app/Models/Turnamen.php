@@ -18,6 +18,7 @@ class Turnamen extends Model
         'id_pengajuan',
         'id_penyelenggara',
         'status',
+        'status_sebelumnya',
         'jadwal_pendaftaran_tutup',
         'jadwal_main',
         'jadwal_pendaftaran_tutup_baru',
@@ -90,6 +91,85 @@ class Turnamen extends Model
     public const STATUS_AKTIF = ['pendaftaran', 'berlangsung'];
 
     /**
+     * Revisi PB-18/PB-19 (R17.14, R17.15): turnamen aktif milik akun yang sedang dalam masa banding turnamen.
+     * Dibekukan: pendaftaran, verifikasi pendaftar, dan seluruh pengelolaan turnamen tidak dapat dilakukan.
+     */
+    public const STATUS_DALAM_PENINJAUAN = 'Dalam Peninjauan';
+    public const PESAN_DALAM_PENINJAUAN = 'Turnamen sedang ditinjau Admin Platform. Pendaftaran dan pengelolaan turnamen ditutup sementara.';
+
+    /** Turnamen sedang dibekukan karena masa banding turnamen (R17.15). */
+    public function dalamPeninjauan(): bool
+    {
+        return $this->status === self::STATUS_DALAM_PENINJAUAN;
+    }
+
+    /** Query turnamen yang diselenggarakan user (lewat penyelenggara → player → id_user). */
+    public function scopeMilikUser($query, int $idUser)
+    {
+        return $query->whereHas('penyelenggara.player', fn ($q) => $q->where('id_user', $idUser));
+    }
+
+    /**
+     * SD Tinjau Laporan Turnamen/Komunitas/Akun: getTurnamenAktifByPenyelenggara(id_user) — R17.11, R17.14.
+     * Turnamen berstatus pendaftaran/berlangsung yang diselenggarakan user.
+     */
+    public static function getTurnamenAktifByPenyelenggara(int $idUser)
+    {
+        return static::with('pengajuan:id_pengajuan,nama_turnamen,nama_penyelenggara,nomor_telepon_penyelenggara')
+            ->whereIn('status', self::STATUS_AKTIF)
+            ->milikUser($idUser)
+            ->orderBy('id_turnamen')
+            ->get();
+    }
+
+    /**
+     * SD Tinjau Laporan: tandaiDalamPeninjauan(id_user) — R17.14.
+     * status_sebelumnya = status, status = 'Dalam Peninjauan' untuk seluruh turnamen aktif milik user.
+     * Mengembalikan daftar turnamen yang dibekukan.
+     */
+    public static function tandaiDalamPeninjauan(int $idUser): array
+    {
+        $daftarTurnamen = static::with('pengajuan:id_pengajuan,nama_turnamen')
+            ->whereIn('status', self::STATUS_AKTIF)
+            ->milikUser($idUser)
+            ->lockForUpdate()
+            ->get();
+
+        foreach ($daftarTurnamen as $turnamen) {
+            $turnamen->update([
+                'status_sebelumnya' => $turnamen->status,
+                'status' => self::STATUS_DALAM_PENINJAUAN,
+            ]);
+        }
+
+        return $daftarTurnamen->all();
+    }
+
+    /**
+     * SD Tinjau Banding Turnamen: pulihkanStatus(id_user) — R17.17.
+     * Turnamen Dalam Peninjauan milik user kembali ke status sebelumnya.
+     * Jika batas pendaftaran sudah terlewati, pendaftaran otomatis tertutup (alasanTurnamenTertutup
+     * membaca jadwal tutup, dan scheduler turnamen:mulai memulai turnamen sesuai jadwal main).
+     */
+    public static function pulihkanStatus(int $idUser): array
+    {
+        $daftarTurnamen = static::with('pengajuan:id_pengajuan,nama_turnamen')
+            ->where('status', self::STATUS_DALAM_PENINJAUAN)
+            ->milikUser($idUser)
+            ->lockForUpdate()
+            ->get();
+
+        foreach ($daftarTurnamen as $turnamen) {
+            $turnamen->update([
+                'status' => $turnamen->status_sebelumnya ?? 'pendaftaran',
+                'status_sebelumnya' => null,
+            ]);
+        }
+
+        return $daftarTurnamen->all();
+    }
+
+    /**
      * Revisi Asprak PB-15 — SD Melihat Dashboard Admin: hitungTurnamenAktif().
      * WAJIB NOT IN ('dibatalkan','dihentikan','selesai') (catatan SA), bukan IN ('pendaftaran','berlangsung'),
      * supaya turnamen yang pendaftarannya sudah ditutup tetapi belum berlangsung tetap terhitung aktif.
@@ -120,19 +200,20 @@ class Turnamen extends Model
      */
     public function hentikan(): void
     {
-        $this->update(['status' => self::STATUS_DIHENTIKAN]);
+        $this->update(['status' => self::STATUS_DIHENTIKAN, 'status_sebelumnya' => null]);
     }
 
     /**
      * SD Tinjau Laporan Akun: hentikanTurnamenAktif(id_user) : array — R17.11.
-     * Menghentikan semua turnamen aktif (pendaftaran/berlangsung) yang diselenggarakan user tersebut.
+     * Menghentikan semua turnamen aktif (pendaftaran/berlangsung/Dalam Peninjauan) yang diselenggarakan user tersebut.
      * Mengembalikan daftar turnamen yang dihentikan (untuk notifikasi peserta).
      */
     public static function hentikanTurnamenAktif(int $idUser): array
     {
+        // Revisi PB-18/PB-19: termasuk turnamen yang sedang Dalam Peninjauan (masa banding turnamen)
         $daftarTurnamen = static::with('pengajuan:id_pengajuan,nama_turnamen,nama_penyelenggara,nomor_telepon_penyelenggara')
-            ->whereIn('status', self::STATUS_AKTIF)
-            ->whereHas('penyelenggara.player', fn ($q) => $q->where('id_user', $idUser))
+            ->whereIn('status', [...self::STATUS_AKTIF, self::STATUS_DALAM_PENINJAUAN])
+            ->milikUser($idUser)
             ->lockForUpdate()
             ->get();
 

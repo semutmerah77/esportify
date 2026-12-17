@@ -199,6 +199,9 @@ class User extends Authenticatable
         // SD: getSanksiAktif(id_user) → getBandingBySanksi(id_riwayat_sanksi)
         $sanksi = RiwayatSanksi::getSanksiAktif($this->id_user);
         $banding = $sanksi ? Banding::getBandingBySanksi($sanksi->id_riwayat_sanksi) : null;
+        // Revisi PB-18 (R17.13, R18.01): sanksi yang berlaku karena banding turnamen ditolak
+        // → tampilkan alasan penolakan banding turnamen, tanpa tombol Ajukan Banding
+        $bandingTurnamen = $sanksi?->bandingTurnamen;
 
         return [
             'id_riwayat_sanksi' => $sanksi?->id_riwayat_sanksi,
@@ -209,7 +212,8 @@ class User extends Authenticatable
             'selamanya' => $this->suspend_berakhir === null,
             // null → tampilkan tombol Ajukan Banding; Menunggu / Ditolak → tanpa tombol
             'banding' => $banding?->formatStatus(),
-            'boleh_banding' => $sanksi !== null && $banding === null,
+            'banding_turnamen' => $bandingTurnamen?->formatStatus(),
+            'boleh_banding' => $sanksi !== null && $banding === null && $bandingTurnamen === null,
         ];
     }
 

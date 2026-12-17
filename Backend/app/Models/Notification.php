@@ -84,6 +84,11 @@ class Notification extends DatabaseNotification
     // Fase 3 PB-11 & PB-12 (R16.05, R17.05, R17.11)
     public const JENIS_TURNAMEN_DIHENTIKAN = 'turnamen_dihentikan';
     public const JENIS_PERINGATAN_AKUN = 'peringatan_akun';
+    // Revisi PB-18/PB-19 (R16.08–R16.10)
+    public const JENIS_TURNAMEN_AKAN_DIHENTIKAN = 'turnamen_akan_dihentikan';
+    public const JENIS_BANDING_TURNAMEN_DITERIMA = 'banding_turnamen_diterima';
+    public const JENIS_KOMUNITAS_DIHENTIKAN = 'komunitas_dihentikan';
+    public const JENIS_HASIL_BANDING_KOMUNITAS = 'hasil_banding_komunitas';
 
     /** R10.15: peran pengirim. */
     public const PENGIRIM_PENYELENGGARA = 'Penyelenggara';
@@ -631,7 +636,8 @@ class Notification extends DatabaseNotification
             . ($pengajuan?->nomor_telepon_penyelenggara ? " di {$pengajuan->nomor_telepon_penyelenggara}" : '');
 
         static::kirim(
-            $daftarPeserta ?? static::penerimaRosterPeserta($id),
+            // R16.06: roster Squad peserta + Squad pendaftar yang masih menunggu verifikasi
+            $daftarPeserta ?? static::penerimaPesertaDanPendaftar($id),
             self::JENIS_TURNAMEN_DIHENTIKAN,
             [
                 'judul' => 'Turnamen dihentikan',
@@ -663,6 +669,96 @@ class Notification extends DatabaseNotification
             'terkait' => ['tipe' => 'akun', 'id' => $idUser, 'nama' => null],
             'tautan' => null,
         ], 'peringatan_akun:' . $idUser . ':' . Str::uuid());
+    }
+
+    /**
+     * Revisi PB-18/PB-19 — SD Tinjau Laporan Turnamen/Komunitas/Akun: buatNotifikasiFormBanding(id_user, sanksi) — R16.08.
+     * "Turnamen akan dihentikan": memuat tindakan, alasan, dan batas pengajuan banding turnamen,
+     * mengarah ke halaman Turnamen Kelolaan yang berisi tombol Ajukan Banding Turnamen.
+     */
+    public static function buatNotifikasiFormBanding(int $idUser, RiwayatSanksi $sanksi): void
+    {
+        $batas = $sanksi->batas_banding?->format('d-m-Y H:i');
+
+        static::kirim([$idUser], self::JENIS_TURNAMEN_AKAN_DIHENTIKAN, [
+            'judul' => 'Turnamen akan dihentikan',
+            'pesan' => "Akunmu akan mendapat sanksi {$sanksi->tingkat_sanksi} karena {$sanksi->alasan}, "
+                . 'dan seluruh turnamen aktif yang kamu selenggarakan akan dihentikan. '
+                . "Ajukan banding turnamen sebelum {$batas}.",
+            'pengirim' => ['peran' => self::PENGIRIM_ADMIN, 'nama' => 'Admin ESPORTIFY'],
+            'terkait' => [
+                'tipe' => 'sanksi',
+                'id' => $sanksi->id_riwayat_sanksi,
+                'nama' => $sanksi->tingkat_sanksi,
+                'alasan' => $sanksi->alasan,
+                'batas_banding' => $sanksi->batas_banding?->toDateTimeString(),
+            ],
+            'tautan' => '/turnamen/kelola?banding=1',
+        ], "turnamen_akan_dihentikan:{$sanksi->id_riwayat_sanksi}");
+    }
+
+    /**
+     * Revisi PB-18 — SD Tinjau Banding Turnamen: buatNotifikasiBandingTurnamenDiterima(id_user) — R16.08.
+     * Sanksi dibatalkan dan turnamen kembali ke status sebelumnya.
+     */
+    public static function buatNotifikasiBandingTurnamenDiterima(int $idUser, ?int $idBandingTurnamen = null): void
+    {
+        static::kirim([$idUser], self::JENIS_BANDING_TURNAMEN_DITERIMA, [
+            'judul' => 'Banding turnamen diterima',
+            'pesan' => 'Banding turnamenmu diterima. Sanksi dibatalkan dan turnamen yang kamu selenggarakan dapat dikelola kembali.',
+            'pengirim' => ['peran' => self::PENGIRIM_ADMIN, 'nama' => 'Admin ESPORTIFY'],
+            'terkait' => ['tipe' => 'banding_turnamen', 'id' => $idBandingTurnamen, 'nama' => null],
+            'tautan' => '/turnamen/kelola',
+        ], 'banding_turnamen_diterima:' . ($idBandingTurnamen ?? Str::uuid()));
+    }
+
+    /**
+     * Revisi PB-19 — SD Tinjau Laporan Komunitas: buatNotifikasiKomunitasDihentikan(komunitas, daftarAnggota) — R16.10.
+     * Dikirim ke seluruh anggota komunitas, mengarah ke halaman informasi penghentian.
+     */
+    public static function buatNotifikasiKomunitasDihentikan(Komunitas $komunitas, iterable $daftarAnggota): void
+    {
+        $nama = $komunitas->nama_komunitas
+            ?? $komunitas->pengajuan?->nama_komunitas
+            ?? PengajuanKomunitas::whereKey($komunitas->id_pengajuan_komunitas)->value('nama_komunitas');
+        $id = $komunitas->id_komunitas;
+
+        static::kirim($daftarAnggota, self::JENIS_KOMUNITAS_DIHENTIKAN, [
+            'judul' => 'Komunitas dihentikan',
+            'pesan' => "Komunitas \"{$nama}\" dihentikan oleh Admin Platform karena {$komunitas->alasan_penghentian}.",
+            'pengirim' => ['peran' => self::PENGIRIM_ADMIN, 'nama' => 'Admin ESPORTIFY'],
+            'terkait' => ['tipe' => 'komunitas', 'id' => $id, 'nama' => $nama],
+            'tautan' => "/komunitas/{$id}/penghentian",
+        ], "komunitas_dihentikan:{$id}:" . $komunitas->tanggal_dihentikan?->timestamp);
+    }
+
+    /**
+     * Revisi PB-19 — SD Tinjau Banding Komunitas: buatNotifikasiHasilBandingKomunitas(banding) — R16.09.
+     * Dikirim ke Admin Komunitas yang mengajukan banding. Diterima → beranda komunitas;
+     * Ditolak → memuat alasan penolakan, mengarah ke halaman informasi penghentian.
+     */
+    public static function buatNotifikasiHasilBandingKomunitas(BandingKomunitas $banding): void
+    {
+        $idUser = Player::whereKey($banding->id_player)->value('id_user');
+        $komunitas = Komunitas::with('pengajuan:id_pengajuan_komunitas,nama_komunitas')->find($banding->id_komunitas);
+        $nama = $komunitas?->pengajuan?->nama_komunitas;
+        $diterima = $banding->status_banding === BandingKomunitas::STATUS_DITERIMA;
+
+        static::kirim([$idUser], self::JENIS_HASIL_BANDING_KOMUNITAS, [
+            'judul' => $diterima ? 'Banding komunitas diterima' : 'Banding komunitas ditolak',
+            'pesan' => $diterima
+                ? "Banding penghentian komunitas \"{$nama}\" diterima. Komunitas aktif kembali."
+                : "Banding penghentian komunitas \"{$nama}\" ditolak karena {$banding->alasan_penolakan}.",
+            'pengirim' => ['peran' => self::PENGIRIM_ADMIN, 'nama' => 'Admin ESPORTIFY'],
+            'terkait' => [
+                'tipe' => 'komunitas',
+                'id' => $banding->id_komunitas,
+                'nama' => $nama,
+                'status_banding' => $banding->status_banding,
+                'alasan_penolakan' => $diterima ? null : $banding->alasan_penolakan,
+            ],
+            'tautan' => $diterima ? "/komunitas/{$banding->id_komunitas}" : "/komunitas/{$banding->id_komunitas}/penghentian",
+        ], "hasil_banding_komunitas:{$banding->id_banding_komunitas}");
     }
 
     /** Posting dari konten (memakai relasi yang sudah dimuat jika ada). */
@@ -839,6 +935,18 @@ class Notification extends DatabaseNotification
             ->join('players as pl', 'pl.id_player', '=', 'a.id_player')
             ->where('p.id_turnamen', $idTurnamen)
             ->where('p.status_pendaftaran', 'diterima')
+            ->distinct()
+            ->pluck('pl.id_user');
+    }
+
+    /** R16.06: id_user roster Squad peserta (diterima) + Squad pendaftar yang belum diverifikasi (menunggu). */
+    protected static function penerimaPesertaDanPendaftar(int $idTurnamen)
+    {
+        return DB::table('anggota_pendaftaran_turnamen as a')
+            ->join('pendaftaran_turnamen as p', 'p.id_pendaftaran', '=', 'a.id_pendaftaran')
+            ->join('players as pl', 'pl.id_player', '=', 'a.id_player')
+            ->where('p.id_turnamen', $idTurnamen)
+            ->whereIn('p.status_pendaftaran', ['diterima', 'menunggu'])
             ->distinct()
             ->pluck('pl.id_user');
     }

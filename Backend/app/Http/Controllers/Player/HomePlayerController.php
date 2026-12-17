@@ -74,6 +74,7 @@ class HomePlayerController extends Controller
             'tipe_turnamen' => $pengajuan?->tipe_turnamen,
             'jadwal_main' => $turnamen?->jadwalMainAktif()?->toIso8601String(),
             'status_turnamen' => $this->statusTurnamen($turnamen?->status),
+            'status_turnamen_sebelumnya' => $turnamen?->status_sebelumnya,
             'squad' => [
                 'id_squad' => $p->id_squad,
                 'nama_squad' => $p->squad?->nama_squad,
@@ -111,8 +112,10 @@ class HomePlayerController extends Controller
             'biaya_pendaftaran' => (int) ($pengajuan?->pendanaan?->biaya_pendaftaran ?? 0),
             'jadwal_pendaftaran_tutup' => $tutup?->toIso8601String(),
             'jadwal_main' => $t->jadwalMainAktif()?->toIso8601String(),
-            'pendaftaran_terbuka' => $tutup ? now()->lt($tutup) : true,
+            // Revisi PB-19 (R17.15): pendaftaran ditutup selama turnamen Dalam Peninjauan
+            'pendaftaran_terbuka' => ($tutup ? now()->lt($tutup) : true) && $t->status !== 'Dalam Peninjauan',
             'status_turnamen' => $this->statusTurnamen($t->status),
+            'status_turnamen_sebelumnya' => $t->status_sebelumnya,
             'dibuat_pada' => $t->created_at?->toIso8601String(),
         ];
     }
@@ -120,7 +123,7 @@ class HomePlayerController extends Controller
     /** Sama dengan status di daftar & detail turnamen. */
     private function statusTurnamen(?string $status): string
     {
-        return in_array($status, ['berlangsung', 'selesai', 'dibatalkan', 'dihentikan'], true) ? $status : 'pendaftaran';
+        return in_array($status, ['berlangsung', 'selesai', 'dibatalkan', 'dihentikan', 'Dalam Peninjauan'], true) ? $status : 'pendaftaran';
     }
 
     private function fileUrl(?string $path): ?string

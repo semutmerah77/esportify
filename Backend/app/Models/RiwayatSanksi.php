@@ -6,11 +6,14 @@ use DateTimeInterface;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 /**
  * Fase 3 PB-12 — Riwayat Sanksi (R16.05, R17.06–R17.09, R17.11).
  * Setiap sanksi yang dijatuhkan Admin Platform dicatat, termasuk Peringatan.
  * Fase 3 PB-14: sanksi yang bandingnya diterima ditandai Dibatalkan, tidak dihapus (R18.05).
+ * Revisi PB-18/PB-19: sanksi Suspend bagi akun yang menyelenggarakan turnamen aktif berstatus
+ * Menunggu Banding selama masa banding turnamen (R17.14), lalu berlaku lewat berlakukan().
  */
 class RiwayatSanksi extends Model
 {
@@ -23,8 +26,14 @@ class RiwayatSanksi extends Model
     public const SUSPEND_30_HARI = 'Suspend 30 Hari';
     public const SUSPEND_SELAMANYA = 'Suspend Selamanya';
 
+    public const STATUS_MENUNGGU_BANDING = 'Menunggu Banding';
     public const STATUS_BERLAKU = 'Berlaku';
     public const STATUS_DIBATALKAN = 'Dibatalkan';
+
+    /** Revisi PB-18/PB-19: asal tindakan Admin Platform. */
+    public const SUMBER_LAPORAN_AKUN = 'Laporan Akun';
+    public const SUMBER_LAPORAN_TURNAMEN = 'Laporan Turnamen';
+    public const SUMBER_PENGHENTIAN_KOMUNITAS = 'Penghentian Komunitas';
 
     /** R17.07: empat tingkat sanksi, tanpa batasan jumlah pelapor. */
     public const TINGKAT_SANKSI = [
@@ -48,16 +57,34 @@ class RiwayatSanksi extends Model
         'tanggal_mulai',
         'tanggal_berakhir',
         'status_sanksi',
+        'sumber',
+        'batas_banding',
     ];
 
     protected $casts = [
         'tanggal_mulai' => 'datetime',
         'tanggal_berakhir' => 'datetime',
+        'batas_banding' => 'datetime',
     ];
 
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class, 'id_user', 'id_user');
+    }
+
+    /** Revisi PB-18: banding turnamen atas sanksi ini (satu banding per sanksi). */
+    public function bandingTurnamen(): HasOne
+    {
+        return $this->hasOne(BandingTurnamen::class, 'id_riwayat_sanksi', 'id_riwayat_sanksi');
+    }
+
+    /**
+     * Masa banding turnamen dalam menit (R17.14): asli 7 hari (10080 menit),
+     * diatur lewat config/banding.php (masa_banding_menit) supaya bisa diuji dengan angka kecil.
+     */
+    public static function menitMasaBanding(): int
+    {
+        return (int) config('banding.masa_banding_menit', 10080);
     }
 
     public static function isSuspend(string $tingkatSanksi): bool
@@ -79,6 +106,34 @@ class RiwayatSanksi extends Model
             ->first();
     }
 
+    /**
+     * SD Ajukan Banding Turnamen: getSanksiMenungguBanding(id_user) — R17.14.
+     * Sanksi yang sedang dalam masa banding turnamen (paling baru), atau null.
+     */
+    public static function getSanksiMenungguBanding(int $idUser): ?self
+    {
+        return static::where('id_user', $idUser)
+            ->where('status_sanksi', self::STATUS_MENUNGGU_BANDING)
+            ->orderByDesc('id_riwayat_sanksi')
+            ->first();
+    }
+
+    /**
+     * SD Tinjau Laporan / Tinjau Banding Turnamen: berlakukan() — R17.17, R17.18.
+     * status_sanksi = 'Berlaku', tanggal_mulai = sekarang, tanggal_berakhir sesuai tingkat
+     * (masa suspend 7/30 hari dihitung sejak sanksi berlaku).
+     */
+    public function berlakukan(): bool
+    {
+        $lamaHari = self::LAMA_SUSPEND_HARI[$this->tingkat_sanksi] ?? null;
+
+        return $this->update([
+            'status_sanksi' => self::STATUS_BERLAKU,
+            'tanggal_mulai' => now(),
+            'tanggal_berakhir' => $lamaHari === null ? null : now()->addDays($lamaHari),
+        ]);
+    }
+
     /** SD Tinjau Banding: batalkan() — status_sanksi = 'Dibatalkan' (banding diterima). */
     public function batalkan(): bool
     {
@@ -88,8 +143,9 @@ class RiwayatSanksi extends Model
     /** SD Tinjau Laporan Akun: getRiwayatSanksi(id_user) — terbaru di atas (R17.09). */
     public static function getRiwayatSanksi(int $idUser): Collection
     {
+        // Sanksi Menunggu Banding belum punya tanggal_mulai → urut dari yang paling baru dibuat
         return static::where('id_user', $idUser)
-            ->orderByDesc('tanggal_mulai')
+            ->orderByDesc('created_at')
             ->orderByDesc('id_riwayat_sanksi')
             ->get();
     }
@@ -102,8 +158,10 @@ class RiwayatSanksi extends Model
             'alasan' => $this->alasan,
             'tanggal_mulai' => $this->tanggal_mulai?->toDateTimeString(),
             'tanggal_berakhir' => $this->tanggal_berakhir?->toDateTimeString(),
-            // Dibatalkan → tampilkan label "Dibatalkan (banding diterima)" (R17.09)
+            // Menunggu Banding / Berlaku / Dibatalkan (R17.09)
             'status_sanksi' => $this->status_sanksi ?? self::STATUS_BERLAKU,
+            'sumber' => $this->sumber,
+            'batas_banding' => $this->batas_banding?->toDateTimeString(),
         ];
     }
 

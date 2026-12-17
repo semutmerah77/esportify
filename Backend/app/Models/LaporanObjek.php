@@ -28,6 +28,8 @@ class LaporanObjek extends Model
     public const JENIS_OBJEK = [self::JENIS_KOMUNITAS, self::JENIS_TURNAMEN, self::JENIS_AKUN];
 
     public const STATUS_MENUNGGU = 'Menunggu';
+    /** Revisi PB-18/PB-19 (R17.14): tindakan sedang dalam masa banding turnamen, tidak tampil di daftar tinjauan. */
+    public const STATUS_MENUNGGU_BANDING = 'Menunggu Banding';
     public const STATUS_DITINDAKLANJUTI = 'Ditindaklanjuti';
     public const STATUS_DITOLAK = 'Ditolak';
 
@@ -231,13 +233,18 @@ class LaporanObjek extends Model
      * Semua laporan Menunggu untuk objek itu menjadi Ditindaklanjuti.
      * Mengembalikan daftar pelapor (id_user, jenis_objek, id_objek) untuk notifikasi.
      */
-    public static function tindakLanjuti(string $jenisObjek, int $idObjek): Collection
+    public static function tindakLanjuti(string $jenisObjek, int $idObjek, bool $termasukMenungguBanding = false): Collection
     {
+        // Revisi PB-18/PB-19: saat sanksi masa banding berlaku, laporan Menunggu Banding ikut ditindaklanjuti
+        $status = $termasukMenungguBanding
+            ? [self::STATUS_MENUNGGU, self::STATUS_MENUNGGU_BANDING]
+            : [self::STATUS_MENUNGGU];
+
         $daftarPelapor = DB::table('laporan_objek as lo')
             ->join('players as p', 'p.id_player', '=', 'lo.id_pelapor')
             ->where('lo.jenis_objek', $jenisObjek)
             ->where('lo.id_objek', $idObjek)
-            ->where('lo.status_laporan', self::STATUS_MENUNGGU)
+            ->whereIn('lo.status_laporan', $status)
             ->lockForUpdate()
             ->get(['lo.id_laporan_objek', 'lo.id_pelapor', 'p.id_user', 'lo.jenis_objek', 'lo.id_objek']);
 
@@ -252,19 +259,53 @@ class LaporanObjek extends Model
     }
 
     /**
-     * SD Tinjau Laporan: tolak(jenis_objek, id_objek) — R15.07.
+     * SD Tinjau Laporan / Tinjau Banding Turnamen: tolak(jenis_objek, id_objek) — R15.07, R17.17.
      * Semua laporan Menunggu untuk objek itu menjadi Ditolak, tanpa notifikasi.
      * Mengembalikan jumlah laporan yang ditolak.
      */
-    public static function tolak(string $jenisObjek, int $idObjek): int
+    public static function tolak(string $jenisObjek, int $idObjek, string $status = self::STATUS_MENUNGGU): int
     {
+        // Revisi PB-18: banding turnamen diterima → laporan Menunggu Banding menjadi Ditolak (status = Menunggu Banding)
         return static::where('jenis_objek', $jenisObjek)
             ->where('id_objek', $idObjek)
-            ->where('status_laporan', self::STATUS_MENUNGGU)
+            ->where('status_laporan', $status)
             ->update([
                 'status_laporan' => self::STATUS_DITOLAK,
                 'tanggal_tindakan' => now(),
             ]);
+    }
+
+    /**
+     * SD Tinjau Laporan Turnamen/Akun: tandaiMenungguBanding(jenis_objek, id_objek) — R17.14.
+     * Laporan Menunggu untuk objek itu menjadi 'Menunggu Banding' (keluar dari daftar tinjauan laporan).
+     */
+    public static function tandaiMenungguBanding(string $jenisObjek, int $idObjek): int
+    {
+        return static::where('jenis_objek', $jenisObjek)
+            ->where('id_objek', $idObjek)
+            ->where('status_laporan', self::STATUS_MENUNGGU)
+            ->update(['status_laporan' => self::STATUS_MENUNGGU_BANDING]);
+    }
+
+    /**
+     * Objek terkait sanksi masa banding milik user: laporan Menunggu Banding atas akun itu sendiri
+     * atau atas turnamen yang diselenggarakannya. Satu akun hanya punya satu sanksi Menunggu Banding,
+     * jadi seluruh objek ini milik sanksi tersebut. Hasil: [['jenis_objek' => …, 'id_objek' => …], …].
+     */
+    public static function getObjekMenungguBanding(int $idUser): array
+    {
+        $idTurnamen = Turnamen::milikUser($idUser)->pluck('id_turnamen');
+
+        return DB::table('laporan_objek')
+            ->where('status_laporan', self::STATUS_MENUNGGU_BANDING)
+            ->where(fn ($q) => $q
+                ->where(fn ($a) => $a->where('jenis_objek', self::JENIS_AKUN)->where('id_objek', $idUser))
+                ->orWhere(fn ($t) => $t->where('jenis_objek', self::JENIS_TURNAMEN)->whereIn('id_objek', $idTurnamen)))
+            ->select('jenis_objek', 'id_objek')
+            ->distinct()
+            ->get()
+            ->map(fn ($o) => ['jenis_objek' => $o->jenis_objek, 'id_objek' => (int) $o->id_objek])
+            ->all();
     }
 
     /**

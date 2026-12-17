@@ -95,6 +95,8 @@ class LoginController extends Controller
                 'roles' => $user->getRoleNames(),
                 'token' => $token,
                 'token_type' => 'Bearer',
+                // Revisi PB-19 (TSK-264, R17.19): FE menampilkan pop up masa banding turnamen bila tampilkan_popup = true
+                'masa_banding_turnamen' => app(\App\Services\MasaBandingService::class)->ringkasanMasaBanding($user->id_user),
             ],
         ], 200);
     }

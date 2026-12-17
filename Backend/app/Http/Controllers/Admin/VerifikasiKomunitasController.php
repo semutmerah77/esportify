@@ -58,17 +58,19 @@ class VerifikasiKomunitasController extends Controller
     }
 
     /**
-     * GET /admin/pengajuan-komunitas/riwayat?status=&page=
-     * Revisi Sprint 3 PB-17 — Riwayat Pengajuan Komunitas (F3-US66, R11.12).
-     * Status Disetujui, Ditolak, Perlu Revisi; filter status opsional; urut keputusan paling baru.
-     * Tanggal keputusan = revisi_diminta_pada untuk Perlu Revisi, tanggal_verifikasi untuk Disetujui/Ditolak.
+     * GET /admin/pengajuan-komunitas/riwayat?status=&keyword=&page=
+     * Class Admin: lihatRiwayatPengajuanKomunitas(status, keyword) — PB-02 / PB-17 (F3-US66, R11.12).
+     * Status Disetujui, Ditolak, Perlu Revisi; status & keyword opsional (keyword LIKE nama_komunitas, dicari di BE);
+     * dipaginasi, urut tanggal_verifikasi DESC (tanggal diproses, termasuk saat Revisi diminta).
      */
     public function lihatRiwayatPengajuanKomunitas(Request $request)
     {
         $validator = Validator::make($request->query(), [
             'status' => ['nullable', 'string', Rule::in(PengajuanKomunitas::STATUS_RIWAYAT)],
+            'keyword' => ['nullable', 'string', 'max:100'],
         ], [
             'status.in' => 'Filter status hanya Disetujui, Ditolak, atau Perlu Revisi.',
+            'keyword.max' => 'Kata kunci maksimal 100 karakter.',
         ]);
         if ($validator->fails()) {
             return response()->json([
@@ -82,6 +84,8 @@ class VerifikasiKomunitasController extends Controller
         PengajuanKomunitas::tolakOtomatisKedaluwarsa();
 
         $status = $request->query('status');
+        $keyword = trim((string) $request->query('keyword', ''));
+        // SD: where(status sesuai filter, nama_komunitas LIKE keyword)->paginate()
         $daftarPengajuan = PengajuanKomunitas::with([
                 'player.user:id_user,username',
                 'komunitas:id_komunitas,id_pengajuan_komunitas',
@@ -91,10 +95,9 @@ class VerifikasiKomunitasController extends Controller
                 fn ($q) => $q->where('status_pengajuan_komunitas', $status),
                 fn ($q) => $q->whereIn('status_pengajuan_komunitas', PengajuanKomunitas::STATUS_RIWAYAT)
             )
-            ->orderByRaw(
-                'CASE WHEN status_pengajuan_komunitas = ? THEN revisi_diminta_pada ELSE tanggal_verifikasi END DESC',
-                [PengajuanKomunitas::STATUS_PERLU_REVISI]
-            )
+            ->when($keyword !== '', fn ($q) => $q->where('nama_komunitas', 'like', '%' . $keyword . '%'))
+            // ORDER BY tanggal_verifikasi DESC (data Perlu Revisi lama tanpa tanggal_verifikasi memakai revisi_diminta_pada)
+            ->orderByRaw('COALESCE(tanggal_verifikasi, revisi_diminta_pada) DESC')
             ->orderByDesc('id_pengajuan_komunitas')
             ->paginate(self::PER_HALAMAN)
             ->withQueryString();
@@ -111,6 +114,9 @@ class VerifikasiKomunitasController extends Controller
                 'total' => $daftarPengajuan->total(),
                 'halaman_terakhir' => $daftarPengajuan->lastPage(),
                 'status' => $status,
+                'keyword' => $keyword !== '' ? $keyword : null,
+                // badge tab Pengajuan
+                'jumlah_menunggu' => PengajuanKomunitas::hitungPengajuanKomunitasMenunggu(),
             ],
         ]);
     }
@@ -137,6 +143,13 @@ class VerifikasiKomunitasController extends Controller
             'data' => $this->format($pengajuan) + [
                 // R11.10: label "Revisi ke-n" + alasan revisi sebelumnya; R11.12: detail riwayat mode lihat saja
                 'riwayat_revisi' => $this->formatRiwayatRevisi($pengajuan),
+                // Panel detail riwayat (catatan SA PB-02): alasan revisi terakhir / alasan penolakan, kosong jika Disetujui
+                'alasan_revisi_terakhir' => $pengajuan->riwayatRevisi->sortByDesc('revisi_ke')->first()?->alasan_revisi,
+                'alasan' => match ($pengajuan->status_pengajuan_komunitas) {
+                    PengajuanKomunitas::STATUS_DITOLAK => $pengajuan->alasan_penolakan,
+                    PengajuanKomunitas::STATUS_PERLU_REVISI => $pengajuan->riwayatRevisi->sortByDesc('revisi_ke')->first()?->alasan_revisi,
+                    default => null,
+                },
                 'bisa_diproses' => $pengajuan->status_pengajuan_komunitas === PengajuanKomunitas::STATUS_MENUNGGU,
             ],
         ]);
