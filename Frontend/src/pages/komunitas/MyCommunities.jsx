@@ -282,9 +282,13 @@ function MyCommunities() {
                     key={c.id}
                     community={c}
                     onOpen={() =>
-                      navigate(`/komunitas/${c.id}`, {
-                        state: { communityFrom: "mine" },
-                      })
+                      c.status === "Dihentikan"
+                        ? navigate(`/komunitas/${c.id}/penghentian`, {
+                            state: { community: c },
+                          })
+                        : navigate(`/komunitas/${c.id}`, {
+                            state: { communityFrom: "mine" },
+                          })
                     }
                   />
                 ))}

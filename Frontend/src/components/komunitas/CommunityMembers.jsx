@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import Icon from "../icon";
 import PlayerAvatarLink from "../user/PlayerAvatarLink";
+import Avatar from "../user/Avatar";
 import PageNumbers from "./PageNumbers";
 import CommunitySuccessDialog from "./CommunitySuccessDialog";
 import MemberActionDialog from "./MemberActionDialog";
@@ -18,17 +19,21 @@ const number = (n) => Number(n || 0).toLocaleString("id-ID");
 
 // Baris milik sendiri diberi sorotan (tanpa label), sesuai desain.
 // Menu ⋮ hanya untuk Admin Komunitas dan tidak tampil di baris milik sendiri.
-function MemberRow({ person, me, canManage, onMenu }) {
+function MemberRow({ person, me, canManage, onMenu, linkAvatar = true }) {
   const isAdmin = person.role === "Admin";
   return (
     <li className={`cm-member ${me ? "me" : ""}`}>
-      <PlayerAvatarLink
-        id={person.id}
-        area="komunitas"
-        src={person.avatar}
-        name={person.username}
-        size={40}
-      />
+      {linkAvatar ? (
+        <PlayerAvatarLink
+          id={person.id}
+          area="komunitas"
+          src={person.avatar}
+          name={person.username}
+          size={40}
+        />
+      ) : (
+        <Avatar src={person.avatar} name={person.username} size={40} />
+      )}
       <b>
         @{person.username}
         {isAdmin && <span className="cm-tag">Admin Komunitas</span>}
@@ -89,7 +94,14 @@ function DemoteDialog({ person, busy, onConfirm, onClose }) {
 }
 
 // Tab "Anggota": dimuat saat tab dibuka. Pencarian username (debounce 450 ms).
-function CommunityMembers({ communityId, myUsername, onChanged }) {
+// loader: sumber data (bawaan versi Player). readOnly: mode lihat saja Admin Platform.
+function CommunityMembers({
+  communityId,
+  myUsername,
+  onChanged,
+  loader = getCommunityMembers,
+  readOnly = false,
+}) {
   const [input, setInput] = useState("");
   const [keyword, setKeyword] = useState("");
   const [page, setPage] = useState(1);
@@ -119,7 +131,7 @@ function CommunityMembers({ communityId, myUsername, onChanged }) {
     const ctrl = new AbortController();
     setLoading(true);
     setError("");
-    getCommunityMembers(communityId, { keyword, page, signal: ctrl.signal })
+    loader(communityId, { keyword, page, signal: ctrl.signal })
       .then((res) => {
         setData(res);
         if (!keyword) {
@@ -136,7 +148,7 @@ function CommunityMembers({ communityId, myUsername, onChanged }) {
         setLoading(false);
       });
     return () => ctrl.abort();
-  }, [communityId, keyword, page, reload]);
+  }, [communityId, keyword, page, reload, loader]);
 
   // Menu ⋮ tertutup saat klik di luar, scroll, atau ukuran layar berubah
   useEffect(() => {
@@ -161,7 +173,7 @@ function CommunityMembers({ communityId, myUsername, onChanged }) {
   const members = items.filter((i) => i.role !== "Admin");
   const memberCount = Math.max(0, (data?.total ?? 0) - adminTotal);
   const searching = keyword !== "";
-  const canManage = data?.myRole === "Admin";
+  const canManage = !readOnly && data?.myRole === "Admin";
   const adminMax = data?.adminMax ?? 5;
 
   const openMenu = (person, rect) =>
@@ -258,6 +270,7 @@ function CommunityMembers({ communityId, myUsername, onChanged }) {
       me={p.username === myUsername}
       canManage={canManage}
       onMenu={openMenu}
+      linkAvatar={!readOnly}
     />
   );
 
