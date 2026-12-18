@@ -61,7 +61,12 @@ function SanctionDialog({ detail, onDone, onFail, onClose }) {
         note: askNote ? note : "",
         confirm,
       });
-      onDone({ level: res.level, username: res.username || o.username });
+      onDone({
+        level: res.level,
+        username: res.username || o.username,
+        appealPeriod: res.appealPeriod,
+        message: res.message,
+      });
     } catch (err) {
       setBusy(false);
       if (err.status === 409) {
@@ -177,25 +182,37 @@ function SanctionDialog({ detail, onDone, onFail, onClose }) {
           </div>
         ) : (
           <div className="lp-levels" role="radiogroup">
-            {(form.levels.length ? form.levels : SANCTION_LEVELS).map((lv) => (
-              <label
-                key={lv}
-                className={`lp-level ${level === lv ? "on" : ""}`}
-              >
-                <input
-                  type="radio"
-                  name="tingkat-sanksi"
-                  checked={level === lv}
-                  onChange={() => setLevel(lv)}
-                />
-                <span className="lp-level-top">
-                  <i aria-hidden="true" />
-                  <span className={`lp-lv ${LEVEL_CLASS[lv] ?? ""}`}>{lv}</span>
-                </span>
-                <small>{LEVEL_TEXT[lv] ?? ""}</small>
-              </label>
-            ))}
+            {(form.levels.length ? form.levels : SANCTION_LEVELS).map((lv) => {
+              const locked = form.inAppeal && lv !== "Peringatan";
+              return (
+                <label
+                  key={lv}
+                  className={`lp-level ${level === lv ? "on" : ""} ${locked ? "locked" : ""}`}
+                >
+                  <input
+                    type="radio"
+                    name="tingkat-sanksi"
+                    checked={level === lv}
+                    disabled={locked}
+                    onChange={() => setLevel(lv)}
+                  />
+                  <span className="lp-level-top">
+                    <i aria-hidden="true" />
+                    <span className={`lp-lv ${LEVEL_CLASS[lv] ?? ""}`}>
+                      {lv}
+                    </span>
+                  </span>
+                  <small>{LEVEL_TEXT[lv] ?? ""}</small>
+                </label>
+              );
+            })}
           </div>
+        )}
+        {form?.inAppeal && (
+          <p className="lp-hint">
+            Akun sedang dalam masa banding turnamen. Sanksi Suspend tidak dapat
+            dijatuhkan sampai banding selesai.
+          </p>
         )}
 
         <div className="lp-reason">

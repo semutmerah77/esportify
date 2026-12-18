@@ -21,7 +21,11 @@ function SuspendInfo() {
   const forever = info.selamanya === true || !info.tanggal_berakhir;
   const appeal = info.banding ?? null;
   const appealStatus = String(appeal?.status_banding ?? "").toLowerCase();
-  const canAppeal = !appeal && info.boleh_banding === true;
+  // PB-19: banding turnamen ditolak -> tampilkan alasan, tanpa tombol banding
+  const tourAppeal = info.banding_turnamen ?? null;
+  const tourRejected =
+    String(tourAppeal?.status_banding ?? "").toLowerCase() === "ditolak";
+  const canAppeal = !appeal && !tourRejected && info.boleh_banding === true;
 
   const backToLogin = () => {
     clearSuspendInfo();
@@ -81,7 +85,18 @@ function SuspendInfo() {
 
         <div className="sp-appeal">
           <b>Status banding</b>
-          {!appeal && <p className="sp-muted">Belum mengajukan banding</p>}
+          {!appeal && !tourRejected && (
+            <p className="sp-muted">Belum mengajukan banding</p>
+          )}
+
+          {!appeal && tourRejected && (
+            <>
+              <span className="sp-chip red">Banding turnamen ditolak</span>
+              <small className="sp-label">Alasan penolakan</small>
+              <p className="sp-reason">{tourAppeal.alasan_penolakan || "-"}</p>
+              <p className="sp-small">Keputusan ini bersifat final.</p>
+            </>
+          )}
 
           {appealStatus === "menunggu" && (
             <>
