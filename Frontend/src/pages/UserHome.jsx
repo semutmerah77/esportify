@@ -4,12 +4,15 @@ import Icon from "../components/icon";
 import { useAuth } from "../context/AuthContext";
 import { getCachedHome, getHome } from "../services/homeApi";
 import "../styles/home.css";
+import "../styles/tournament-appeal.css";
 
 const TOURNAMENT_STATUS = {
   pendaftaran: { label: "Pendaftaran", tone: "green" },
   berlangsung: { label: "Berlangsung", tone: "amber" },
   selesai: { label: "Selesai", tone: "gray" },
   dibatalkan: { label: "Dibatalkan", tone: "red" },
+  dihentikan: { label: "Dihentikan", tone: "red" },
+  "dalam peninjauan": { label: "Dalam Peninjauan", tone: "blue" }, // PB-19
 };
 
 const dateText = (iso, options) => {
@@ -202,7 +205,8 @@ function UserHome() {
           {home && home.joined.items.length > 0 && (
             <div className="hm-grid joined">
               {home.joined.items.map((t) => {
-                const st = TOURNAMENT_STATUS[t.status];
+                const st =
+                  TOURNAMENT_STATUS[String(t.status ?? "").toLowerCase()];
                 return (
                   <article
                     key={t.registrationId}

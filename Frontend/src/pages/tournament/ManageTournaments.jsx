@@ -1,9 +1,15 @@
-import { useCallback, useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
 import Icon from "../../components/icon";
 import TournamentTabs from "../../components/tournament/TournamentTabs";
 import ManagedTournamentCard from "../../components/tournament/ManagedTournamentCard";
+import TournamentAppealBox from "../../components/tournament/TournamentAppealBox";
+import TournamentAppealModal from "../../components/tournament/TournamentAppealModal";
+import CommunitySuccessDialog from "../../components/komunitas/CommunitySuccessDialog";
 import { getManagedTournaments } from "../../services/tournamentApi";
+import { getMyAppealPeriod } from "../../services/tournamentAppealApi";
+import "../../styles/komunitas.css";
+import "../../styles/tournament-appeal.css";
 
 const FILTERS = [
   { value: "", label: "Semua" },
@@ -12,6 +18,7 @@ const FILTERS = [
   { value: "selesai", label: "Selesai" },
   { value: "dibatalkan", label: "Dibatalkan" },
 ];
+const REVIEW = "dalam peninjauan";
 
 function CardSkeleton() {
   return (
@@ -36,6 +43,11 @@ function ManageTournaments() {
   const [filter, setFilter] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [appeal, setAppeal] = useState(null); // PB-19: data masa banding
+  const [appealing, setAppealing] = useState(false);
+  const [result, setResult] = useState(null);
+  const [params] = useSearchParams();
+  const boxRef = useRef(null);
 
   const reload = useCallback(
     () =>
@@ -45,9 +57,34 @@ function ManageTournaments() {
     [],
   );
 
+  const loadAppeal = useCallback(
+    () =>
+      getMyAppealPeriod()
+        .then(setAppeal)
+        .catch(() => setAppeal(null)), // gagal dimuat tidak menghalangi halaman
+    [],
+  );
+
   useEffect(() => {
     reload().finally(() => setLoading(false));
-  }, [reload]);
+    loadAppeal();
+  }, [reload, loadAppeal]);
+
+  // Dari notifikasi (/turnamen/kelola?banding=1): gulir ke kotak banding
+  useEffect(() => {
+    if (appeal && params.get("banding") === "1") {
+      boxRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  }, [appeal, params]);
+
+  // status_sebelumnya dari turnamen terdampak (Dalam Peninjauan ikut filter status asalnya)
+  const prevOf = (t) => {
+    if (t.prevStatus) return t.prevStatus;
+    const hit = (appeal?.tours ?? []).find((x) => x.id === Number(t.id));
+    return hit?.prevStatus ?? "";
+  };
+
+  const canCreate = appeal ? appeal.canCreate : true;
 
   // Pencarian dan filter dikerjakan di klien, sementara.
   // Filter memakai status asli turnamen (Tertunda & Pendaftaran ditutup tetap termasuk "Pendaftaran").
@@ -56,10 +93,16 @@ function ManageTournaments() {
     (t) =>
       (!filter ||
         t.status === filter ||
-        (filter === "dibatalkan" && t.status === "dihentikan")) &&
+        (filter === "dibatalkan" && t.status === "dihentikan") ||
+        (t.status === REVIEW && prevOf(t) === filter)) &&
       (t.name.toLowerCase().includes(keyword) ||
         t.game.toLowerCase().includes(keyword)),
   );
+
+  const refreshAll = () => {
+    reload();
+    loadAppeal();
+  };
 
   return (
     <>
@@ -68,6 +111,14 @@ function ManageTournaments() {
 
       <section className="admin-panel">
         <h2 className="t-section-title">Turnamen Kelolaan</h2>
+
+        <div ref={boxRef}>
+          <TournamentAppealBox
+            data={appeal}
+            onAppeal={() => setAppealing(true)}
+            onExpired={refreshAll}
+          />
+        </div>
 
         <div className="admin-filters">
           <div className="admin-search">
@@ -79,10 +130,19 @@ function ManageTournaments() {
               onChange={(e) => setSearch(e.target.value)}
             />
           </div>
-          {/* Halaman buat turnamen belum ada */}
-          <Link to="/turnamen/buat" className="admin-outline-btn">
-            <Icon name="plus" size={16} /> Buat Turnamen
-          </Link>
+          {canCreate ? (
+            <Link to="/turnamen/buat" className="admin-outline-btn">
+              <Icon name="plus" size={16} /> Buat Turnamen
+            </Link>
+          ) : (
+            <span
+              className="admin-outline-btn ta-disabled"
+              aria-disabled="true"
+              title="Tidak dapat membuat turnamen selama masa banding"
+            >
+              <Icon name="plus" size={16} /> Buat Turnamen
+            </span>
+          )}
         </div>
 
         <div className="t-filters" role="group" aria-label="Filter status">
@@ -124,6 +184,41 @@ function ManageTournaments() {
           </p>
         )}
       </section>
+
+      {appealing && appeal && (
+        <TournamentAppealModal
+          data={appeal}
+          onClose={() => setAppealing(false)}
+          onSent={(res) => {
+            setAppealing(false);
+            setResult({
+              title: "Banding terkirim",
+              message:
+                res.message ||
+                "Banding turnamen berhasil dikirim dan akan ditinjau Admin Platform.",
+            });
+            refreshAll();
+          }}
+          onFail={(message) => {
+            setAppealing(false);
+            setResult({
+              title: "Gagal mengirim banding",
+              message,
+              tone: "error",
+            });
+            refreshAll();
+          }}
+        />
+      )}
+
+      {result && (
+        <CommunitySuccessDialog
+          title={result.title}
+          message={result.message}
+          tone={result.tone}
+          onClose={() => setResult(null)}
+        />
+      )}
     </>
   );
 }

@@ -7,6 +7,7 @@ import CancellationIcon from "../kelola/CancellationIcon";
 import ManagedTournamentMenu from "./ManagedTournamentMenu";
 import { formatShortDate } from "../../services/tournamentCancellationApi";
 import "../../styles/tournament-cancellation.css";
+import "../../styles/tournament-appeal.css";
 
 const STATUS_LABEL = {
   pendaftaran: "Pendaftaran",
@@ -15,6 +16,7 @@ const STATUS_LABEL = {
   berlangsung: "Berlangsung",
   selesai: "Selesai",
   pembatalan: "Pembatalan Diajukan",
+  peninjauan: "Dalam Peninjauan",
   dibatalkan: "Dibatalkan",
   dihentikan: "Dihentikan",
 };
@@ -64,23 +66,26 @@ function ManagedTournamentCard({ tournament: t, onChanged }) {
   // "Pendaftaran ditutup" hanya untuk status pendaftaran.
   const cancelRequest = t.cancellation ?? null; // pengajuan pembatalan terakhir (kalau BE mengirim)
   const stopped = t.status === "dihentikan"; // PB-11/12: dihentikan Admin Platform
+  const reviewing = t.status === "dalam peninjauan"; // PB-19: masa banding / banding ditinjau
   const cancelled = t.status === "dibatalkan";
   const cancelPending =
     !cancelled && !stopped && cancelRequest?.status === "menunggu";
   const cancelRejected =
     !cancelled && !stopped && cancelRequest?.status === "ditolak";
 
-  const phase = stopped
-    ? "dihentikan"
-    : cancelled
-      ? "dibatalkan"
-      : cancelPending
-        ? "pembatalan"
-        : t.delayed
-          ? "tertunda"
-          : t.status === "pendaftaran" && t.closed
-            ? "ditutup"
-            : t.status;
+  const phase = reviewing
+    ? "peninjauan"
+    : stopped
+      ? "dihentikan"
+      : cancelled
+        ? "dibatalkan"
+        : cancelPending
+          ? "pembatalan"
+          : t.delayed
+            ? "tertunda"
+            : t.status === "pendaftaran" && t.closed
+              ? "ditutup"
+              : t.status;
 
   const hasPending = pending !== null && pending > 0;
   const pendingText =
@@ -207,6 +212,20 @@ function ManagedTournamentCard({ tournament: t, onChanged }) {
         </div>
       )}
 
+      {reviewing && (
+        <div className="t-strip ta-review" role="status">
+          <Icon name="info" size={18} />
+          <div>
+            <b>Dalam Peninjauan</b>
+            <p>
+              Turnamen sedang ditinjau Admin Platform. Kelola turnamen
+              dinonaktifkan sampai keputusan banding keluar. Detail tetap bisa
+              dilihat.
+            </p>
+          </div>
+        </div>
+      )}
+
       {phase === "tertunda" && (
         <div className="t-alert danger" role="alert">
           <strong>
@@ -218,6 +237,7 @@ function ManagedTournamentCard({ tournament: t, onChanged }) {
       )}
 
       {phase !== "tertunda" &&
+        !reviewing &&
         !cancelled &&
         !stopped &&
         !cancelPending &&
@@ -232,20 +252,32 @@ function ManagedTournamentCard({ tournament: t, onChanged }) {
         )}
 
       <div className="t-card-actions">
-        <Link to={`/turnamen/${t.id}/kelola`} className="t-btn-primary">
-          <Icon name="manage" size={18} /> Kelola Turnamen
-        </Link>
+        {reviewing ? (
+          <span
+            className="t-btn-primary ta-disabled"
+            aria-disabled="true"
+            title="Tidak dapat dikelola selama Dalam Peninjauan"
+          >
+            <Icon name="manage" size={18} /> Kelola Turnamen
+          </span>
+        ) : (
+          <Link to={`/turnamen/${t.id}/kelola`} className="t-btn-primary">
+            <Icon name="manage" size={18} /> Kelola Turnamen
+          </Link>
+        )}
         <Link to={`/turnamen/detail/${t.id}`} className="t-btn-outline">
           Detail
         </Link>
-        <ManagedTournamentMenu
-          id={t.id}
-          name={t.name}
-          status={t.status}
-          cancellation={cancelRequest}
-          pendingVerify={pending}
-          onChanged={onChanged}
-        />
+        {!reviewing && (
+          <ManagedTournamentMenu
+            id={t.id}
+            name={t.name}
+            status={t.status}
+            cancellation={cancelRequest}
+            pendingVerify={pending}
+            onChanged={onChanged}
+          />
+        )}
       </div>
     </article>
   );

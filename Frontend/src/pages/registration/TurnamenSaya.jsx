@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import Icon from "../../components/icon";
 import { getMyTournaments } from "../../services/myTournamentsApi";
 import "../../styles/turnamen-daftar.css";
+import "../../styles/tournament-appeal.css";
 
 const CARD_PAGE_SIZE = 4;
 const TABLE_PAGE_SIZE = 6;
@@ -30,12 +31,16 @@ const TOURNAMENT_STATUS = {
   tertunda: { label: "Tertunda", tone: "orange" },
   dibatalkan: { label: "Dibatalkan", tone: "red" },
   dihentikan: { label: "Dihentikan", tone: "red" },
+  "dalam peninjauan": { label: "Dalam Peninjauan", tone: "review" },
 };
 const REGISTRATION_STATUS = {
   menunggu: { label: "Menunggu", tone: "yellow" },
   diterima: { label: "Diterima", tone: "green" },
   ditolak: { label: "Ditolak", tone: "red" },
+  peninjauan: { label: "Dalam Peninjauan", tone: "review" },
 };
+// PB-19: turnamen sedang ditinjau Admin Platform
+const isReview = (s) => String(s ?? "").toLowerCase() === "dalam peninjauan";
 const TYPE_INFO = {
   online: { label: "Online", icon: "globe" },
   offline: { label: "Offline", icon: "pin" },
@@ -147,7 +152,8 @@ function TurnamenSaya() {
         t.status === "diterima" &&
         (!filter ||
           t.tournamentStatus === filter ||
-          (filter === "dibatalkan" && t.tournamentStatus === "dihentikan")) &&
+          (filter === "dibatalkan" && t.tournamentStatus === "dihentikan") ||
+          (isReview(t.tournamentStatus) && t.prevStatus === filter)) &&
         (!keyword ||
           t.name.toLowerCase().includes(keyword) ||
           t.game.toLowerCase().includes(keyword)),
@@ -231,30 +237,31 @@ function TurnamenSaya() {
           <div className="mytour-list">
             {cardRows.map((t) => {
               const type = TYPE_INFO[t.type];
-              return (
-                <Link
-                  key={t.id}
-                  to={`/turnamen/ikut/${t.tournamentId}`}
-                  className="mytour-card"
-                >
+              const reviewing = isReview(t.tournamentStatus);
+              const body = (
+                <>
                   <div className="mytour-card-top">
                     <h3>{t.name}</h3>
                     <span className="mytour-card-side">
                       <StatusPill
                         status={
-                          ["dibatalkan", "dihentikan"].includes(
-                            t.tournamentStatus,
-                          )
-                            ? t.tournamentStatus
-                            : t.delayed
-                              ? "tertunda"
-                              : t.tournamentStatus
+                          reviewing
+                            ? "dalam peninjauan"
+                            : ["dibatalkan", "dihentikan"].includes(
+                                  t.tournamentStatus,
+                                )
+                              ? t.tournamentStatus
+                              : t.delayed
+                                ? "tertunda"
+                                : t.tournamentStatus
                         }
                         map={TOURNAMENT_STATUS}
                       />
-                      <span className="mytour-chevron">
-                        <Icon name="chevron-left" size={16} />
-                      </span>
+                      {!reviewing && (
+                        <span className="mytour-chevron">
+                          <Icon name="chevron-left" size={16} />
+                        </span>
+                      )}
                     </span>
                   </div>
                   <p className="mytour-card-sub">
@@ -284,6 +291,26 @@ function TurnamenSaya() {
                       </span>
                     )}
                   </div>
+                  {reviewing && (
+                    <p className="ta-card-note">
+                      <Icon name="info" size={13} /> Turnamen sedang ditinjau
+                      Admin Platform.
+                    </p>
+                  )}
+                </>
+              );
+              // Dalam Peninjauan: kartu tidak bisa dibuka
+              return reviewing ? (
+                <div key={t.id} className="mytour-card ta-locked">
+                  {body}
+                </div>
+              ) : (
+                <Link
+                  key={t.id}
+                  to={`/turnamen/ikut/${t.tournamentId}`}
+                  className="mytour-card"
+                >
+                  {body}
                 </Link>
               );
             })}
@@ -348,9 +375,21 @@ function TurnamenSaya() {
                         </td>
                         <td>
                           <StatusPill
-                            status={t.status}
+                            status={
+                              t.status === "menunggu" &&
+                              isReview(t.tournamentStatus)
+                                ? "peninjauan"
+                                : t.status
+                            }
                             map={REGISTRATION_STATUS}
                           />
+                          {t.status === "menunggu" &&
+                            isReview(t.tournamentStatus) && (
+                              <small className="tr-reason">
+                                Verifikasi ditunda, turnamen sedang ditinjau
+                                Admin Platform.
+                              </small>
+                            )}
                           {t.status === "ditolak" && t.reason && (
                             <small className="tr-reason">{t.reason}</small>
                           )}

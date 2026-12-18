@@ -19,7 +19,11 @@ export async function getMyTournaments() {
     game: r.turnamen?.nama_game ?? "",
     tournamentStatus: String(r.turnamen?.status ?? "")
       .trim()
-      .toLowerCase(), // pendaftaran | berlangsung | selesai
+      .toLowerCase(), // pendaftaran | berlangsung | selesai | dalam peninjauan
+    // PB-19: status asal turnamen Dalam Peninjauan (untuk filter status asalnya)
+    prevStatus: String(r.turnamen?.status_sebelumnya ?? "")
+      .trim()
+      .toLowerCase(),
     type: String(r.turnamen?.tipe_turnamen ?? "").toLowerCase(),
     slot: r.turnamen?.slot ?? null,
     filled: r.turnamen?.slot_terisi ?? null,

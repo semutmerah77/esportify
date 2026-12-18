@@ -5,6 +5,7 @@ import TournamentInfo from "../../components/tournament/TournamentInfo";
 import { getTournamentDetail } from "../../services/tournamentApi";
 import { getRegistrationInfo } from "../../services/tournamentRegApi";
 import "../../styles/turnamen-daftar.css";
+import "../../styles/tournament-appeal.css";
 
 function TournamentDetail() {
   const { id } = useParams();
@@ -52,6 +53,9 @@ function TournamentDetail() {
     };
   }, [id, here, navigate]);
 
+  // PB-19: turnamen sedang ditinjau Admin Platform (lihat saja)
+  const reviewing = state.data?.status === "dalam peninjauan";
+
   const registerAction = () => {
     // Turnamen dibatalkan: tombol Daftar diganti keterangan
     if (["dibatalkan", "dihentikan"].includes(state.data?.status)) {
@@ -70,6 +74,20 @@ function TournamentDetail() {
         <button type="button" className="td-register" disabled>
           <Icon name="user-plus" size={18} /> Daftar Sekarang
         </button>
+      );
+    }
+
+    // Dalam Peninjauan: pendaftaran ditahan (BE juga menolak dengan 423)
+    if (reviewing && reg.state !== "penyelenggara" && reg.state !== "status") {
+      return (
+        <div className="tr-detail-action">
+          <button type="button" className="td-register" disabled>
+            <Icon name="user-plus" size={18} /> Daftar Sekarang
+          </button>
+          <small className="tr-muted">
+            Pendaftaran ditunda selama turnamen ditinjau Admin Platform.
+          </small>
+        </div>
       );
     }
 
@@ -123,6 +141,15 @@ function TournamentDetail() {
         <p className="admin-message error" role="alert">
           {state.message}
         </p>
+      )}
+      {state.status === "ok" && reviewing && reg?.state !== "penyelenggara" && (
+        <div className="ta-banner" role="status">
+          <Icon name="alert" size={18} />
+          <span>
+            Turnamen ini sedang ditinjau Admin Platform. Pendaftaran dan
+            aktivitas turnamen ditunda sampai peninjauan selesai.
+          </span>
+        </div>
       )}
       {state.status === "ok" && (
         <TournamentInfo
