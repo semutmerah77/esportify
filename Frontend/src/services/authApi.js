@@ -2,6 +2,7 @@ import { USE_MOCK } from "../config/env";
 import { ApiError, apiRequest } from "./httpClient";
 import { mockRegister } from "./mock/authMock";
 import { getToken, setToken, clearToken } from "./tokenStorage";
+import { clearLoginAppeal, saveLoginAppeal } from "./tournamentAppealApi";
 
 // POST /api/register (nama field: konfirmasikan dengan backend)
 export async function register({
@@ -47,6 +48,8 @@ export async function login({ email, password }) {
     );
   }
   setToken(token);
+  // PB-19 (R17.19): pop up masa banding turnamen ditampilkan halaman login
+  saveLoginAppeal(response?.data?.masa_banding_turnamen ?? null);
   return response;
 }
 
@@ -58,6 +61,7 @@ export async function logout() {
     }
   } finally {
     clearToken();
+    clearLoginAppeal();
   }
 }
 

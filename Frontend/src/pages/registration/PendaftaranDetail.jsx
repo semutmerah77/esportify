@@ -16,6 +16,7 @@ function PendaftaranDetail() {
   const [missing, setMissing] = useState(false);
   const [error, setError] = useState("");
   const [game, setGame] = useState("");
+  const [tourStatus, setTourStatus] = useState(""); // PB-19: Dalam Peninjauan
 
   useEffect(() => {
     let off = false;
@@ -34,7 +35,11 @@ function PendaftaranDetail() {
     if (!reg?.tournament?.id) return undefined;
     let off = false;
     getTournamentDetail(reg.tournament.id)
-      .then((d) => !off && setGame(d.game || ""))
+      .then((d) => {
+        if (off) return;
+        setGame(d.game || "");
+        setTourStatus(d.status || "");
+      })
       .catch(() => {});
     return () => {
       off = true;
@@ -93,6 +98,12 @@ function PendaftaranDetail() {
             </span>
           )}
         </div>
+        {reg.status === "menunggu" && tourStatus === "dalam peninjauan" && (
+          <p className="tr-warn">
+            Turnamen sedang Dalam Peninjauan Admin Platform. Verifikasi
+            pendaftaran ditunda sampai peninjauan selesai.
+          </p>
+        )}
         {reg.status === "ditolak" && reg.reason && (
           <p className="tr-warn">Alasan penolakan: {reg.reason}</p>
         )}

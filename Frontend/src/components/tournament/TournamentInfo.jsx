@@ -5,6 +5,7 @@ import { formatWibDate } from "../../services/scheduleExtensionApi";
 import ScheduleIcon from "../kelola/ScheduleIcon";
 import "../../styles/schedule-extension.css";
 import "../../styles/tournament-cancellation.css";
+import "../../styles/tournament-appeal.css";
 import Avatar from "../user/Avatar";
 
 const STATUS_LABEL = {
@@ -13,6 +14,8 @@ const STATUS_LABEL = {
   berlangsung: "Berlangsung",
   selesai: "Selesai",
   dibatalkan: "Dibatalkan",
+  dihentikan: "Dihentikan",
+  peninjauan: "Dalam Peninjauan",
 };
 const PAYMENT_ITEMS = {
   qris: [{ icon: "qr", label: "QRIS" }],
@@ -58,7 +61,13 @@ function TournamentInfo({ d, action, registered = null }) {
   const navigate = useNavigate();
 
   // "Pendaftaran Ditutup" hanya label tampilan (bukan status di database)
-  const phase = d.status === "pendaftaran" && d.closed ? "ditutup" : d.status;
+  // PB-19: "Dalam Peninjauan" (masa banding turnamen)
+  const phase =
+    d.status === "dalam peninjauan"
+      ? "peninjauan"
+      : d.status === "pendaftaran" && d.closed
+        ? "ditutup"
+        : d.status;
 
   const offline = d.type === "offline";
   const place = offline

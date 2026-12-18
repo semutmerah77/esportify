@@ -49,6 +49,7 @@ import ForgotPassword from "./pages/ForgotPassword";
 import AdminAppeals from "./pages/admin/AdminAppeals";
 import AdminAppealDetail from "./pages/admin/AdminAppealDetail";
 import AdminCommunityAppealDetail from "./pages/admin/AdminCommunityAppealDetail";
+import AdminTournamentAppealDetail from "./pages/admin/AdminTournamentAppealDetail";
 import CommunityStopped from "./pages/komunitas/CommunityStopped";
 import AdminReports from "./pages/admin/AdminReports";
 import AdminDashboard from "./pages/admin/AdminDashboard";
@@ -161,6 +162,10 @@ function App() {
             <Route
               path="laporan/banding/komunitas/:id"
               element={<AdminCommunityAppealDetail />}
+            />
+            <Route
+              path="laporan/banding/turnamen/:id"
+              element={<AdminTournamentAppealDetail />}
             />
             <Route path="laporan/:jenis/:id" element={<AdminReportDetail />} />
             <Route

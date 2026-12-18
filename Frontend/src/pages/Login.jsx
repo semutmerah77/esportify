@@ -7,6 +7,11 @@ import FormField from "../components/auth/FormField";
 import Icon from "../components/icon";
 import { useAuth } from "../context/AuthContext";
 import { homePathFor } from "../utils/role";
+import { AppealPeriodPopup } from "../components/tournament/TournamentAppealBox";
+import {
+  clearLoginAppeal,
+  readLoginAppeal,
+} from "../services/tournamentAppealApi";
 
 function Login() {
   const navigate = useNavigate();
@@ -35,8 +40,12 @@ function Login() {
       : home;
   };
 
+  // PB-19 (R17.19): pop up masa banding turnamen setelah login
+  const appealPopup = !checking && user ? readLoginAppeal() : null;
+
   // Sudah login? Tidak perlu lihat halaman login
-  if (!checking && user) return <Navigate to={targetFor(user)} replace />;
+  if (!checking && user && !appealPopup)
+    return <Navigate to={targetFor(user)} replace />;
 
   const handleChange = (e) => {
     setForm({ ...form, [e.target.name]: e.target.value });
@@ -57,7 +66,9 @@ function Login() {
     setMessage("");
     try {
       const currentUser = await signIn(form);
-      navigate(targetFor(currentUser), { replace: true });
+      // Ada pop up masa banding: tetap di halaman ini sampai pop up ditutup
+      if (!readLoginAppeal())
+        navigate(targetFor(currentUser), { replace: true });
     } catch (err) {
       // PB-12 (R17.13): akun disuspend -> halaman informasi suspend, tidak masuk aplikasi
       if (err.code === "akun_disuspend") {
@@ -160,6 +171,20 @@ function Login() {
           Buat Akun <Icon name="external-link" size={12} />
         </Link>
       </p>
+
+      {appealPopup && (
+        <AppealPeriodPopup
+          info={appealPopup}
+          onView={() => {
+            clearLoginAppeal();
+            navigate("/turnamen/kelola?banding=1", { replace: true });
+          }}
+          onLater={() => {
+            clearLoginAppeal();
+            navigate(targetFor(user), { replace: true });
+          }}
+        />
+      )}
     </AuthShell>
   );
 }
