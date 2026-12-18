@@ -1,11 +1,15 @@
 import { useEffect, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import Icon from "../../components/icon";
 import Avatar from "../../components/user/Avatar";
 import CommunityLogo from "../../components/komunitas/CommunityLogo";
 import PostCard from "../../components/komunitas/PostCard";
+import CommunityMembers from "../../components/komunitas/CommunityMembers";
 import TrophyCards from "../../components/player/TrophyCards";
-import { mapPost as mapPostBase } from "../../services/komunitasApi";
+import {
+  mapPost as mapPostBase,
+  getAdminCommunityMembers,
+} from "../../services/komunitasApi";
 import { mapAdminSubmissionDetail } from "../../services/adminApi";
 import { getReportedObjectView, isAbort } from "../../services/reportApi";
 import { rosterLabel } from "../../utils/roster";
@@ -66,11 +70,19 @@ function Field({ label, children }) {
 
 function CommunityView({ data, posts, more, onMore }) {
   const k = data.komunitas ?? {};
+  const [params, setParams] = useSearchParams();
+  const tabParam = params.get("tab");
+  const tab =
+    tabParam === "anggota" || tabParam === "tentang" ? tabParam : "beranda";
+  const admins = k.admin_komunitas ?? [];
   const community = {
     id: k.id_komunitas,
     name: k.nama_komunitas ?? "-",
     logo: k.logo_url || null,
   };
+  const go = (key) =>
+    setParams(key === "beranda" ? {} : { tab: key }, { replace: true });
+
   return (
     <>
       <section className="cm-hero is-member">
@@ -88,44 +100,101 @@ function CommunityView({ data, posts, more, onMore }) {
           </div>
         </div>
         <nav className="cm-hero-tabs" aria-label="Menu komunitas">
-          <button type="button" className="on">
+          <button
+            type="button"
+            className={tab === "beranda" ? "on" : ""}
+            onClick={() => go("beranda")}
+          >
             Beranda
           </button>
           <button
             type="button"
-            disabled
-            title="Tidak tersedia di mode lihat saja"
+            className={tab === "anggota" ? "on" : ""}
+            onClick={() => go("anggota")}
           >
             Anggota
           </button>
           <button
             type="button"
-            disabled
-            title="Tidak tersedia di mode lihat saja"
+            className={tab === "tentang" ? "on" : ""}
+            onClick={() => go("tentang")}
           >
             Tentang
           </button>
         </nav>
       </section>
 
-      {posts.length === 0 ? (
-        <section className="cm-panel">
-          <p className="cm-empty-text">Belum ada posting di komunitas ini.</p>
-        </section>
-      ) : (
-        posts.map((p) => <PostCard key={p.id} post={p} detail />)
+      {tab === "anggota" && (
+        <CommunityMembers
+          communityId={k.id_komunitas}
+          loader={getAdminCommunityMembers}
+          readOnly
+        />
       )}
-      {onMore && (
-        <div className="cm-more-wrap">
-          <button
-            type="button"
-            className="cm-btn"
-            disabled={more}
-            onClick={onMore}
-          >
-            {more ? "Memuat..." : "Muat lebih banyak"}
-          </button>
-        </div>
+
+      {tab === "tentang" && (
+        <section className="cm-panel cm-about-panel">
+          <div className="cm-panel-head">
+            <h3>Tentang Komunitas</h3>
+          </div>
+          {k.deskripsi ? (
+            <p className="cm-about">{k.deskripsi}</p>
+          ) : (
+            <p className="cm-about muted">Admin belum menambahkan deskripsi.</p>
+          )}
+          <div className="cm-about-meta">
+            <span>
+              <Icon name="calendar" size={15} /> Dibuat{" "}
+              <b>{longDate(k.tanggal_dibuat)}</b>
+            </span>
+            <span>
+              <Icon name="user" size={15} /> Dibuat oleh{" "}
+              <b>{k.pembuat?.username ? `@${k.pembuat.username}` : "-"}</b>
+            </span>
+          </div>
+          <h4 className="cm-list-title">
+            ADMIN KOMUNITAS{" "}
+            <i className="cm-count">
+              {k.maks_admin
+                ? `${admins.length}/${k.maks_admin}`
+                : admins.length}
+            </i>
+          </h4>
+          <ul className="cm-admin-chips">
+            {admins.map((a) => (
+              <li key={a.id_user ?? a.username}>
+                <Avatar src={a.avatar_url} name={a.username} size={28} />@
+                {a.username}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {tab === "beranda" && (
+        <>
+          {posts.length === 0 ? (
+            <section className="cm-panel">
+              <p className="cm-empty-text">
+                Belum ada posting di komunitas ini.
+              </p>
+            </section>
+          ) : (
+            posts.map((p) => <PostCard key={p.id} post={p} detail />)
+          )}
+          {onMore && (
+            <div className="cm-more-wrap">
+              <button
+                type="button"
+                className="cm-btn"
+                disabled={more}
+                onClick={onMore}
+              >
+                {more ? "Memuat..." : "Muat lebih banyak"}
+              </button>
+            </div>
+          )}
+        </>
       )}
     </>
   );

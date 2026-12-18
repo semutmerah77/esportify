@@ -112,3 +112,104 @@ export async function rejectAppeal(id, reason) {
   );
   return { message: res?.message || "" };
 }
+
+// GET /admin/banding/jumlah-menunggu -> jumlah per tab Inbox Banding
+export async function getPendingAppealCounts({ signal } = {}) {
+  const res = await apiRequest("/admin/banding/jumlah-menunggu", { signal });
+  const d = res?.data ?? {};
+  const t = d.jumlah_per_tab ?? {};
+  return {
+    total: Number(d.jumlah_inbox_menunggu ?? d.jumlah_banding_menunggu ?? 0),
+    akun: Number(t.akun ?? 0),
+    komunitas: Number(t.komunitas ?? 0),
+    turnamen: Number(t.turnamen ?? 0),
+  };
+}
+
+// ---------- PB-18: Banding komunitas (Admin Platform) ----------
+
+// GET /admin/banding-komunitas?page= (paling lama diajukan di atas)
+export async function getCommunityAppeals({ page = 1, signal } = {}) {
+  const res = await apiRequest(`/admin/banding-komunitas?page=${page}`, {
+    signal,
+  });
+  return {
+    items: (res?.data ?? []).map((b) => ({
+      id: b.id_banding_komunitas,
+      communityId: b.id_komunitas,
+      communityName: b.nama_komunitas ?? "-",
+      userId: b.id_user,
+      username: b.username ?? "-",
+      submittedAt: b.tanggal_banding ?? "",
+    })),
+    message: res?.message || "",
+    ...mapPage(res, page),
+  };
+}
+
+// GET /admin/banding-komunitas/{id}
+export async function getCommunityAppealDetail(id, { signal } = {}) {
+  const res = await apiRequest(
+    `/admin/banding-komunitas/${encodeURIComponent(id)}`,
+    { signal },
+  );
+  const d = res?.data ?? {};
+  const k = d.komunitas ?? {};
+  return {
+    id: d.id_banding_komunitas ?? id,
+    status: d.status_banding ?? "",
+    username: d.username ?? "-",
+    email: d.email ?? "",
+    note: d.keterangan ?? "",
+    proofs: (d.bukti ?? []).map((b, i) => ({ id: b.id ?? i, url: b.url })),
+    submittedAt: d.tanggal_banding ?? "",
+    rejectReason: d.alasan_penolakan ?? "",
+    community: {
+      id: k.id_komunitas ?? null,
+      name: k.nama_komunitas ?? "-",
+      logo: k.logo_url || null,
+      status: k.status_komunitas ?? "",
+      reason: k.alasan_penghentian ?? "",
+      stoppedAt: k.tanggal_dihentikan ?? "",
+    },
+  };
+}
+
+// POST /admin/banding-komunitas/{id}/terima (Pulihkan Komunitas)
+export async function restoreCommunityAppeal(id) {
+  const res = await apiRequest(
+    `/admin/banding-komunitas/${encodeURIComponent(id)}/terima`,
+    { method: "POST" },
+  );
+  return { message: res?.message || "" };
+}
+
+// POST /admin/banding-komunitas/{id}/tolak  body { alasan_penolakan }
+export async function rejectCommunityAppeal(id, reason) {
+  const res = await apiRequest(
+    `/admin/banding-komunitas/${encodeURIComponent(id)}/tolak`,
+    { method: "POST", body: { alasan_penolakan: reason.trim() } },
+  );
+  return { message: res?.message || "" };
+}
+
+// ---------- PB-19: Banding turnamen (Admin Platform) — daftar tab Turnamen ----------
+
+// GET /admin/banding-turnamen?page= (paling lama diajukan di atas)
+export async function getTournamentAppeals({ page = 1, signal } = {}) {
+  const res = await apiRequest(`/admin/banding-turnamen?page=${page}`, {
+    signal,
+  });
+  return {
+    items: (res?.data ?? []).map((b) => ({
+      id: b.id_banding_turnamen,
+      userId: b.id_user,
+      username: b.username ?? "-",
+      level: b.tingkat_sanksi ?? "",
+      source: b.sumber ?? "",
+      submittedAt: b.tanggal_banding ?? "",
+    })),
+    message: res?.message || "",
+    ...mapPage(res, page),
+  };
+}

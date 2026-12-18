@@ -7,13 +7,15 @@ const number = (n) => Number(n || 0).toLocaleString("id-ID");
 function MyCommunityCard({ community, onOpen }) {
   const isAdmin = community.role === "Admin";
   const fresh = community.newPosts;
+  const stopped = community.status === "Dihentikan";
 
   return (
-    <article className="cm-card mine">
+    <article className={`cm-card mine ${stopped ? "stopped" : ""}`}>
       <div className="cm-card-head">
         <CommunityLogo community={community} size={48} />
         <h3>{community.name}</h3>
-        {fresh > 0 && (
+        {stopped && <span className="cm-stop-chip">Dihentikan</span>}
+        {!stopped && fresh > 0 && (
           <span className="cm-new">{fresh > 99 ? "99+" : fresh} baru</span>
         )}
       </div>

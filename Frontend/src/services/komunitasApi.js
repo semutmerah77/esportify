@@ -70,7 +70,13 @@ export function mapSubmission(s) {
     purpose: s.tujuan_komunitas ?? "",
     // Menunggu | Perlu Revisi | Disetujui | Ditolak
     status: s.status_pengajuan_komunitas ?? s.status ?? "",
-    reason: s.alasan_penolakan ?? "",
+    // Detail riwayat: "alasan" = alasan penolakan (Ditolak) / alasan revisi terakhir (Perlu Revisi)
+    reason:
+      s.alasan_penolakan ??
+      ((s.status_pengajuan_komunitas ?? s.status) === "Ditolak"
+        ? s.alasan
+        : null) ??
+      "",
     submittedAt: s.tanggal_pengajuan ?? "",
     reviewedAt: s.tanggal_verifikasi ?? "",
     decidedAt: s.tanggal_keputusan ?? s.tanggal_verifikasi ?? "",
@@ -80,7 +86,7 @@ export function mapSubmission(s) {
     // PB-17: revisi pengajuan
     canRevise: s.bisa_revisi === true,
     canProcess: s.bisa_diproses !== false,
-    revisionReason: s.alasan_revisi ?? "",
+    revisionReason: s.alasan_revisi ?? s.alasan_revisi_terakhir ?? "",
     revisionDeadline: s.batas_revisi ?? "",
     revisionCount: Number(s.jumlah_revisi ?? 0),
     revisionLabel: s.label_revisi ?? null, // "Revisi ke-n" | null
@@ -291,18 +297,15 @@ export async function leaveCommunity(id) {
   };
 }
 
-// GET /komunitas/{id}/anggota?keyword=&page= (hanya anggota aktif, 20 per halaman)
-export async function getCommunityMembers(
-  id,
-  { keyword = "", page = 1, signal } = {},
-) {
+// Format respons daftar anggota sama untuk versi Player & Admin Platform
+const memberQuery = (keyword, page) => {
   const query = new URLSearchParams({ page: String(page) });
   const k = String(keyword).trim().slice(0, 50);
   if (k) query.set("keyword", k);
-  const res = await apiRequest(
-    `/komunitas/${encodeURIComponent(id)}/anggota?${query}`,
-    { signal },
-  );
+  return query;
+};
+
+const mapMembers = (res, page) => {
   const m = res?.meta ?? {};
   return {
     items: (res?.data ?? []).map((p) => ({
@@ -321,6 +324,30 @@ export async function getCommunityMembers(
     adminMax: Number(m.maks_admin ?? 5),
     message: res?.message || "",
   };
+};
+
+// GET /komunitas/{id}/anggota?keyword=&page= (hanya anggota aktif, 20 per halaman)
+export async function getCommunityMembers(
+  id,
+  { keyword = "", page = 1, signal } = {},
+) {
+  const res = await apiRequest(
+    `/komunitas/${encodeURIComponent(id)}/anggota?${memberQuery(keyword, page)}`,
+    { signal },
+  );
+  return mapMembers(res, page);
+}
+
+// PB-11: GET /admin/laporan-objek/komunitas/{id}/anggota (read-only, role_saya selalu null)
+export async function getAdminCommunityMembers(
+  id,
+  { keyword = "", page = 1, signal } = {},
+) {
+  const res = await apiRequest(
+    `/admin/laporan-objek/komunitas/${encodeURIComponent(id)}/anggota?${memberQuery(keyword, page)}`,
+    { signal },
+  );
+  return mapMembers(res, page);
 }
 
 // ---------- PB-05: Posting & Komentar (hanya anggota aktif) ----------
@@ -755,4 +782,57 @@ export async function resubmitRevision(id, { name, purpose, agree }) {
   } catch (err) {
     throw toFormError(err);
   }
+}
+
+// ---------- PB-18: Komunitas dihentikan & banding komunitas (Player) ----------
+
+const mapCommunityAppeal = (b) =>
+  b
+    ? {
+        id: b.id_banding_komunitas ?? null,
+        status: b.status_banding ?? "",
+        submittedAt: b.tanggal_banding ?? b.tanggal_pengajuan ?? "",
+        by: b.username_pengaju ?? b.username ?? b.pengaju?.username ?? "",
+        rejectReason: b.alasan_penolakan ?? "",
+      }
+    : null;
+
+// GET /komunitas/{id}/penghentian (403 bila bukan anggota aktif)
+export async function getCommunityStop(id, { signal } = {}) {
+  const res = await apiRequest(
+    `/komunitas/${encodeURIComponent(id)}/penghentian`,
+    { signal },
+  );
+  const d = res?.data ?? {};
+  return {
+    id: d.id_komunitas ?? id,
+    name: d.nama_komunitas ?? "",
+    purpose: d.tujuan_komunitas ?? "",
+    members: d.jumlah_anggota != null ? Number(d.jumlah_anggota) : null,
+    logo: d.logo_url || null,
+    status: d.status_komunitas ?? "",
+    stopped: d.dihentikan !== false,
+    reason: d.alasan_penghentian ?? "",
+    stoppedAt: d.tanggal_dihentikan ?? "",
+    role: d.peran ?? "anggota", // "admin" | "anggota"
+    appeal: mapCommunityAppeal(d.banding),
+    canAppeal: d.boleh_banding === true,
+    maxNote: Number(d.maks_keterangan ?? 1000),
+    maxFiles: Number(d.maks_bukti ?? 3),
+  };
+}
+
+// POST /komunitas/{id}/banding (multipart: keterangan, bukti[])
+export async function submitCommunityAppeal(id, { note, files = [] }) {
+  const form = new FormData();
+  form.append("keterangan", note.trim());
+  files.forEach((f) => form.append("bukti[]", f));
+  const res = await apiRequest(`/komunitas/${encodeURIComponent(id)}/banding`, {
+    method: "POST",
+    body: form,
+  });
+  return {
+    message: res?.message || "",
+    appeal: mapCommunityAppeal(res?.data),
+  };
 }

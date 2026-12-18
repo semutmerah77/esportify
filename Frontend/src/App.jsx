@@ -48,6 +48,8 @@ import AppealForm from "./pages/AppealForm";
 import ForgotPassword from "./pages/ForgotPassword";
 import AdminAppeals from "./pages/admin/AdminAppeals";
 import AdminAppealDetail from "./pages/admin/AdminAppealDetail";
+import AdminCommunityAppealDetail from "./pages/admin/AdminCommunityAppealDetail";
+import CommunityStopped from "./pages/komunitas/CommunityStopped";
 import AdminReports from "./pages/admin/AdminReports";
 import AdminDashboard from "./pages/admin/AdminDashboard";
 import AdminReportDetail from "./pages/admin/AdminReportDetail";
@@ -119,6 +121,10 @@ function App() {
               path="/komunitas/:id/posting/:postId"
               element={<PostDetail />}
             />
+            <Route
+              path="/komunitas/:id/penghentian"
+              element={<CommunityStopped />}
+            />
           </Route>
         </Route>
 
@@ -152,6 +158,10 @@ function App() {
             <Route path="laporan" element={<AdminReports />} />
             <Route path="laporan/banding" element={<AdminAppeals />} />
             <Route path="laporan/banding/:id" element={<AdminAppealDetail />} />
+            <Route
+              path="laporan/banding/komunitas/:id"
+              element={<AdminCommunityAppealDetail />}
+            />
             <Route path="laporan/:jenis/:id" element={<AdminReportDetail />} />
             <Route
               path="laporan/:jenis/:id/objek"
