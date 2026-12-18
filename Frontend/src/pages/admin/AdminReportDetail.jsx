@@ -159,28 +159,47 @@ function AdminReportDetail() {
     }
   };
 
-  const stop = async (note) => {
+  const stop = async (note, adminIds) => {
     if (busy) return;
     setBusy(true);
     setDlgError("");
     try {
-      await stopObject(jenis, id, note);
+      const res = await stopObject(jenis, id, note, adminIds);
+      const d = res.data ?? {};
       setDialog(null);
-      setResult(
-        jenis === "komunitas"
-          ? {
-              tone: "success",
-              title: "Komunitas berhasil dihentikan",
-              text: "Seluruh Admin Komunitas telah disuspend dan pelapor telah menerima notifikasi.",
-              back: true,
-            }
-          : {
-              tone: "success",
-              title: "Turnamen berhasil dihentikan",
-              text: "Penyelenggara telah disuspend. Pelapor dan seluruh peserta telah menerima notifikasi.",
-              back: true,
-            },
-      );
+      if (jenis === "komunitas") {
+        const suspended = (d.admin_disuspend ?? []).length;
+        const appeal = (d.admin_masa_banding ?? []).length;
+        const parts = [];
+        if (!Array.isArray(d.admin_disuspend)) {
+          parts.push("Seluruh Admin Komunitas telah disuspend.");
+        } else {
+          if (suspended > 0)
+            parts.push(`${suspended} Admin Komunitas telah disuspend.`);
+          if (appeal > 0)
+            parts.push(
+              `${appeal} Admin Komunitas masuk masa banding 7 hari karena menyelenggarakan turnamen aktif.`,
+            );
+          if (!suspended && !appeal)
+            parts.push("Tidak ada Admin Komunitas yang disuspend.");
+        }
+        parts.push("Pelapor dan anggota komunitas telah menerima notifikasi.");
+        setResult({
+          tone: "success",
+          title: res.message || "Komunitas berhasil dihentikan",
+          text: parts.join(" "),
+          back: true,
+        });
+      } else {
+        setResult({
+          tone: d.masa_banding ? "info" : "success",
+          title: res.message || "Turnamen berhasil dihentikan",
+          text: d.masa_banding
+            ? "Turnamen berstatus Dalam Peninjauan. Penyelenggara diberi waktu 7 hari untuk mengajukan banding. Jika tidak diajukan atau ditolak, akun disuspend dan turnamen dihentikan."
+            : "Penyelenggara telah disuspend. Pelapor dan peserta telah menerima notifikasi.",
+          back: true,
+        });
+      }
     } catch (err) {
       const f = err.fields?.keterangan_pelanggaran;
       if (err.status === 422 && f) {
@@ -195,14 +214,18 @@ function AdminReportDetail() {
     }
   };
 
-  const sanctioned = ({ level, username }) => {
+  const sanctioned = ({ level, username, appealPeriod, message }) => {
     setDialog(null);
     setResult({
-      tone: "success",
-      title:
-        level === "Peringatan"
+      tone: appealPeriod ? "info" : "success",
+      title: appealPeriod
+        ? message || "Akun masuk masa banding 7 hari"
+        : level === "Peringatan"
           ? "Peringatan berhasil dikirim"
           : "Sanksi berhasil dijatuhkan",
+      text: appealPeriod
+        ? "Turnamen aktif akun ini berstatus Dalam Peninjauan. Sanksi berlaku jika banding tidak diajukan dalam 7 hari atau ditolak."
+        : undefined,
       chips: [
         { label: level, cls: `lv ${LEVEL_CLASS[level] ?? ""}` },
         { label: `@${username}`, cls: "user" },
@@ -338,8 +361,26 @@ function AdminReportDetail() {
                       </small>
                     )}
                   </td>
-                  <td>{s.reason || "-"}</td>
-                  <td>{shortDate(s.start)}</td>
+                  <td>
+                    {s.reason || "-"}
+                    {s.source && <small className="lp-src">{s.source}</small>}
+                  </td>
+                  <td>
+                    {s.status === "Menunggu Banding" ? (
+                      <>
+                        <span className="lp-wait">Menunggu Banding</span>
+                        {s.appealDeadline && (
+                          <small className="lp-src">
+                            Batas {shortDate(s.appealDeadline)}
+                          </small>
+                        )}
+                      </>
+                    ) : s.start ? (
+                      shortDate(s.start)
+                    ) : (
+                      "-"
+                    )}
+                  </td>
                   <td className="right">Admin Platform</td>
                 </tr>
               ))}

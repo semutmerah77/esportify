@@ -161,6 +161,7 @@ const mapTournament = (t) => ({
   game: t.nama_game ?? "",
   teams: t.jumlah_peserta ?? null,
   host: t.penyelenggara?.username ?? t.username ?? "",
+  hostId: t.penyelenggara?.id_user ?? null,
 });
 
 // GET /admin/laporan-objek/{jenis}?page= (20 per halaman)
@@ -227,8 +228,23 @@ export async function getObjectReportDetail(
       reason: s.alasan ?? "",
       start: s.tanggal_mulai ?? "",
       end: s.tanggal_berakhir ?? null,
-      status: s.status_sanksi ?? "Berlaku", // "Berlaku" | "Dibatalkan"
+      status: s.status_sanksi ?? "Berlaku", // "Berlaku" | "Dibatalkan" | "Menunggu Banding"
+      source: s.sumber ?? "", // "Laporan Akun" | "Laporan Turnamen" | "Penghentian Komunitas"
+      appealDeadline: s.batas_banding ?? null,
     })),
+    // Komunitas: Admin Komunitas yang bisa dipilih untuk disuspend
+    admins: (d.daftar_admin ?? []).map((a) => ({
+      id: a.id_user,
+      username: a.username ?? "",
+      checked: a.tercentang !== false,
+      activeCount: Number(a.jumlah_turnamen_aktif ?? 0),
+      appealPeriod: a.masa_banding === true,
+      inAppeal: a.sedang_masa_banding === true,
+    })),
+    hasAdminList: Array.isArray(d.daftar_admin),
+    // Turnamen: masa_banding = penghentian masuk masa banding 7 hari; sedang = penyelenggara sedang masa banding
+    appealPeriod: d.masa_banding === true,
+    inAppeal: d.sedang_masa_banding === true,
     previousReports: (d.laporan_sebelumnya ?? []).map(mapReport),
     ...mapPage(res, page),
   };
@@ -257,13 +273,17 @@ export async function rejectObjectReports(jenis, id) {
 }
 
 // POST /admin/laporan-objek/{komunitas|turnamen}/{id}/hentikan
-export async function stopObject(jenis, id, note = "") {
+// adminIds (komunitas): undefined = tidak dikirim (semua admin), [] = tidak ada yang disuspend
+export async function stopObject(jenis, id, note = "", adminIds) {
+  const body = {};
   const text = String(note).trim();
+  if (text) body.keterangan_pelanggaran = text;
+  if (jenis === "komunitas" && Array.isArray(adminIds)) {
+    body.daftar_id_admin_disuspend = adminIds;
+  }
   const res = await apiRequest(
     `/admin/laporan-objek/${jenis}/${encodeURIComponent(id)}/hentikan`,
-    text
-      ? { method: "POST", body: { keterangan_pelanggaran: text } }
-      : { method: "POST" },
+    Object.keys(body).length ? { method: "POST", body } : { method: "POST" },
   );
   return { message: res?.message || "", data: res?.data ?? {} };
 }
@@ -273,7 +293,7 @@ export async function stopObject(jenis, id, note = "") {
 // GET /admin/laporan-objek/akun/{id_user}/form-sanksi
 export async function getSanctionForm(userId, { signal } = {}) {
   const res = await apiRequest(
-    `/admin/laporan-objek/akun/${encodeURIComponent(userId)}/form-sanksi`,
+    `/admin/laporan-objek/akun/${encodeURIComponent(userId)}/turnamen-aktif`,
     { signal },
   );
   const d = res?.data ?? {};
@@ -288,6 +308,7 @@ export async function getSanctionForm(userId, { signal } = {}) {
     activeCount: Number(d.jumlah_turnamen_aktif ?? 0),
     activeTournaments: (d.turnamen_aktif ?? []).map(mapTournament),
     warning: d.peringatan_turnamen ?? null,
+    inAppeal: d.sedang_masa_banding === true, // Suspend ditolak BE (422) selama masa banding
   };
 }
 
@@ -309,5 +330,6 @@ export async function applySanction(
     message: res?.message || "",
     username: d.username ?? "",
     level: d.sanksi?.tingkat_sanksi ?? level,
+    appealPeriod: d.masa_banding === true, // "Akun masuk masa banding 7 hari"
   };
 }
