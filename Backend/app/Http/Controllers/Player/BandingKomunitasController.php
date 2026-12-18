@@ -34,7 +34,10 @@ class BandingKomunitasController extends Controller
         }
 
         // SD: find(id_komunitas)
-        $komunitas = Komunitas::with('pengajuan:id_pengajuan_komunitas,nama_komunitas')->find($idKomunitas);
+        // + tujuan & jumlah anggota aktif agar halaman lengkap walau dibuka dari notifikasi
+        $komunitas = Komunitas::with('pengajuan:id_pengajuan_komunitas,nama_komunitas,tujuan_komunitas')
+            ->withCount(['anggotaAktif as jumlah_anggota'])
+            ->find($idKomunitas);
         if (!$komunitas) {
             return $this->gagal('Komunitas tidak ditemukan.', 404);
         }
@@ -56,7 +59,9 @@ class BandingKomunitasController extends Controller
             'data' => [
                 'id_komunitas' => $komunitas->id_komunitas,
                 'nama_komunitas' => $komunitas->pengajuan?->nama_komunitas,
+                'tujuan_komunitas' => $komunitas->pengajuan?->tujuan_komunitas,
                 'logo_url' => $komunitas->logo_url,
+                'jumlah_anggota' => (int) $komunitas->jumlah_anggota,
                 'status_komunitas' => $komunitas->status_komunitas,
                 'dihentikan' => $dihentikan,
                 'alasan_penghentian' => $dihentikan ? $komunitas->alasan_penghentian : null,

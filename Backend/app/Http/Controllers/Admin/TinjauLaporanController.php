@@ -19,6 +19,7 @@ use App\Models\User;
 use App\Services\MasaBandingService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Validator;
 
 /**
  * Fase 3 PB-11 — Tinjauan Laporan oleh Admin Platform (US37–US40, US42; R15.07, R17.01–R17.05).
@@ -342,8 +343,9 @@ class TinjauLaporanController extends Controller
      *   - masih menyelenggarakan turnamen aktif → masa banding turnamen 7 hari: sanksi Menunggu Banding,
      *     turnamen aktif Dalam Peninjauan, laporan Menunggu Banding, notifikasi form banding (popup
      *     "Turnamen masuk masa banding 7 hari");
-     *   - tidak (turnamen yang dilaporkan sudah selesai) → langsung berlaku: turnamen dihentikan, suspend,
-     *     laporan ditindaklanjuti, notifikasi pelapor & peserta.
+     *   - tidak (turnamen yang dilaporkan sudah selesai) → langsung berlaku tanpa masa banding (R17.14):
+     *     suspend, laporan ditindaklanjuti, notifikasi pelapor. Turnamen yang dilaporkan tetap 'selesai'
+     *     (tidak diubah menjadi 'dihentikan', R17.05).
      */
     public function hentikanTurnamen(Request $request, $idTurnamen)
     {
@@ -416,7 +418,8 @@ class TinjauLaporanController extends Controller
 
         return response()->json([
             'success' => true,
-            'message' => $hasil['masa_banding'] ? 'Turnamen masuk masa banding 7 hari' : 'Turnamen berhasil dihentikan',
+            // Tanpa masa banding = turnamen yang dilaporkan sudah selesai: turnamen tetap selesai, akun langsung disuspend
+            'message' => $hasil['masa_banding'] ? 'Turnamen masuk masa banding 7 hari' : 'Akun penyelenggara berhasil disuspend',
             'data' => $hasil,
         ]);
     }
@@ -636,6 +639,64 @@ class TinjauLaporanController extends Controller
         ]);
     }
 
+    /**
+     * GET /admin/laporan-objek/komunitas/{id_komunitas}/anggota?keyword=&page=
+     * Class Admin: lihatDaftarAnggotaKomunitas(id_komunitas, keyword) — PB-11 mode lihat saja (tab Anggota).
+     * Read-only; format sama dengan GET /komunitas/{id}/anggota (versi Player) supaya komponen FE dipakai ulang.
+     * Bisa dibuka untuk komunitas Aktif maupun Dihentikan. meta.role_saya selalu null (Admin Platform bukan anggota).
+     */
+    public function lihatDaftarAnggotaKomunitas(Request $request, $idKomunitas)
+    {
+        $validator = Validator::make($request->query(), [
+            'keyword' => ['nullable', 'string', 'max:50'],
+        ], [
+            'keyword.max' => 'Kata kunci pencarian maksimal 50 karakter.',
+        ]);
+        if ($validator->fails()) {
+            return response()->json([
+                'success' => false,
+                'message' => $validator->errors()->first(),
+                'errors' => $validator->errors(),
+            ], 422);
+        }
+
+        $komunitas = Komunitas::find((int) $idKomunitas);
+        if (!$komunitas) {
+            return $this->tidakDitemukan('Komunitas tidak ditemukan.');
+        }
+
+        $keyword = trim((string) $request->query('keyword', ''));
+
+        // SD: getDaftarAnggota(id_komunitas, keyword) — Admin diurutkan di atas, 20 per halaman
+        $daftarAnggota = AnggotaKomunitas::getDaftarAnggota($komunitas->id_komunitas, $keyword)->withQueryString();
+
+        return response()->json([
+            'success' => true,
+            'message' => $daftarAnggota->total() > 0
+                ? 'Daftar anggota berhasil diambil.'
+                : ($keyword !== '' ? 'Anggota tidak ditemukan.' : 'Belum ada anggota.'),
+            'data' => collect($daftarAnggota->items())->map(fn ($a) => [
+                'id_anggota_komunitas' => $a->id_anggota_komunitas,
+                'id_player' => $a->id_player,
+                'username' => $a->username,
+                'avatar_url' => $a->avatar ? asset('storage/' . $a->avatar) : null,
+                'role_komunitas' => $a->role_komunitas,
+                'tanggal_bergabung' => $a->tanggal_bergabung?->toDateTimeString(),
+            ])->values(),
+            'meta' => [
+                'mode_lihat_saja' => true,
+                'halaman' => $daftarAnggota->currentPage(),
+                'per_halaman' => $daftarAnggota->perPage(),
+                'total' => $daftarAnggota->total(),
+                'halaman_terakhir' => $daftarAnggota->lastPage(),
+                'role_saya' => null,
+                'jumlah_admin' => AnggotaKomunitas::jumlahAdmin($komunitas->id_komunitas),
+                'maks_admin' => AnggotaKomunitas::MAKS_ADMIN,
+                'keyword' => $keyword !== '' ? $keyword : null,
+            ],
+        ]);
+    }
+
     private function lihatTurnamenTerlapor(int $idTurnamen)
     {
         $turnamen = Turnamen::find($idTurnamen);
@@ -732,9 +793,16 @@ class TinjauLaporanController extends Controller
                 ->get()
                 ->groupBy('id_komunitas');
 
-            return Komunitas::denganRingkasan()
+            $daftarKomunitas = Komunitas::denganRingkasan()
                 ->whereIn('komunitas.id_komunitas', $daftarId)
+                ->get();
+            // Pembuat komunitas (tab Tentang: "Dibuat oleh @username") — satu query untuk semua komunitas
+            $daftarPembuat = Player::with('user:id_user,username')
+                ->whereIn('id_player', $daftarKomunitas->pluck('id_player_pembuat')->filter()->unique())
                 ->get()
+                ->keyBy('id_player');
+
+            return $daftarKomunitas
                 ->mapWithKeys(fn (Komunitas $k) => [$k->id_komunitas => [
                     'id_komunitas' => $k->id_komunitas,
                     'nama_komunitas' => $k->nama_komunitas,
@@ -744,10 +812,15 @@ class TinjauLaporanController extends Controller
                     'status_komunitas' => $k->status_komunitas,
                     'jumlah_anggota' => (int) $k->jumlah_anggota,
                     'tanggal_dibuat' => $k->tanggal_publikasi?->toDateTimeString(),
+                    'pembuat' => $this->ringkasPlayer($daftarPembuat[$k->id_player_pembuat] ?? null),
                     'admin_komunitas' => ($daftarAdmin[$k->id_komunitas] ?? collect())->map(fn ($a) => [
                         'id_user' => $a->player?->id_user,
+                        'id_player' => $a->id_player,
                         'username' => $a->player?->user?->username,
+                        'avatar_url' => $a->player?->avatar ? asset('storage/' . $a->player->avatar) : null,
                     ])->values(),
+                    'jumlah_admin' => ($daftarAdmin[$k->id_komunitas] ?? collect())->count(),
+                    'maks_admin' => AnggotaKomunitas::MAKS_ADMIN,
                 ]])
                 ->all();
         }
@@ -888,6 +961,21 @@ class TinjauLaporanController extends Controller
         }
 
         return response()->json($respons, $hasil[0]);
+    }
+
+    /** Ringkasan Player untuk tab Tentang (sama dengan versi Player + id_user). */
+    private function ringkasPlayer(?Player $player): ?array
+    {
+        if (!$player) {
+            return null;
+        }
+
+        return [
+            'id_user' => $player->id_user,
+            'id_player' => $player->id_player,
+            'username' => $player->user?->username,
+            'avatar_url' => $player->avatar ? asset('storage/' . $player->avatar) : null,
+        ];
     }
 
     private function tidakDitemukan(string $pesan)

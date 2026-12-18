@@ -92,13 +92,22 @@ class BandingKomunitas extends Model
         ]);
     }
 
-    /** Status banding untuk halaman informasi penghentian (R18.08). */
+    /**
+     * Status banding untuk halaman informasi penghentian (R18.08).
+     * Desain: "Diajukan oleh @username · tanggal" → username_pengaju + tanggal_banding
+     * (tanggal_pengajuan tetap dikirim untuk FE lama, nilainya sama).
+     */
     public function formatStatus(): array
     {
+        $tanggal = $this->created_at?->toDateTimeString();
+
         return [
             'id_banding_komunitas' => $this->id_banding_komunitas,
             'status_banding' => $this->status_banding,
-            'tanggal_pengajuan' => $this->created_at?->toDateTimeString(),
+            'id_user_pengaju' => $this->player?->id_user !== null ? (int) $this->player->id_user : null,
+            'username_pengaju' => $this->player?->user?->username,
+            'tanggal_banding' => $tanggal,
+            'tanggal_pengajuan' => $tanggal,
             'alasan_penolakan' => $this->status_banding === self::STATUS_DITOLAK ? $this->alasan_penolakan : null,
         ];
     }

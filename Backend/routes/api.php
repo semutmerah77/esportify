@@ -1173,6 +1173,9 @@ Route::middleware(['auth:sanctum', 'role:admin'])
             ->whereNumber('id');
         Route::post('/turnamen/{id}/hentikan', [TinjauLaporanController::class, 'hentikanTurnamen'])
             ->whereNumber('id');
+        // PB-11 mode lihat saja: tab Anggota komunitas terlapor (read-only)
+        Route::get('/komunitas/{id}/anggota', [TinjauLaporanController::class, 'lihatDaftarAnggotaKomunitas'])
+            ->whereNumber('id');
         // Revisi PB-18: cekTurnamenAktifAkun menggantikan lihatFormSanksi (path lama /form-sanksi tetap dilayani)
         Route::get('/akun/{id_user}/turnamen-aktif', [TinjauLaporanController::class, 'cekTurnamenAktifAkun'])
             ->whereNumber('id_user');

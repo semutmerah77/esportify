@@ -94,8 +94,9 @@ class MasaBandingService
     /**
      * SD Tinjau Laporan (bagian Tindakan Berlaku) / Tinjau Banding Turnamen: berlakukanTindakan(id_user, sanksi).
      * 1. berlakukan() — sanksi Berlaku, tanggal_mulai = sekarang (jika masih Menunggu Banding)
-     * 2. hentikanTurnamenAktif(id_user) — turnamen aktif / Dalam Peninjauan → dihentikan
-     *    (+ turnamen yang dilaporkan, meskipun sudah selesai, R17.05)
+     * 2. hentikanTurnamenAktif(id_user) — hanya turnamen 'pendaftaran', 'berlangsung', 'Dalam Peninjauan'
+     *    → dihentikan. Turnamen 'selesai' (termasuk yang dilaporkan) tetap 'selesai' agar hasil, juara,
+     *    win rate, badge, dan pencapaian peserta tidak berubah (R17.05, keputusan SA final).
      * 3. suspend(id_user, tingkat_sanksi)
      * 4. tindakLanjuti(objek terkait sanksi) → notifikasi pelapor (R15.07)
      * 5. buatNotifikasiTurnamenDihentikan(turnamen) → peserta & pendaftar menunggu (R16.06)
@@ -113,23 +114,6 @@ class MasaBandingService
 
         // SD: hentikanTurnamenAktif(id_user)
         $daftarTurnamen = Turnamen::hentikanTurnamenAktif($idUser);
-
-        // Turnamen yang dilaporkan tetap dihentikan walaupun sudah selesai (R17.05)
-        $idDilaporkan = collect($objekLaporan)
-            ->where('jenis_objek', LaporanObjek::JENIS_TURNAMEN)
-            ->pluck('id_objek')
-            ->diff(collect($daftarTurnamen)->pluck('id_turnamen'));
-        if ($idDilaporkan->isNotEmpty()) {
-            $tambahan = Turnamen::with('pengajuan:id_pengajuan,nama_turnamen,nama_penyelenggara,nomor_telepon_penyelenggara')
-                ->whereIn('id_turnamen', $idDilaporkan)
-                ->where('status', Turnamen::STATUS_SELESAI)
-                ->lockForUpdate()
-                ->get();
-            foreach ($tambahan as $turnamen) {
-                $turnamen->hentikan();
-                $daftarTurnamen[] = $turnamen;
-            }
-        }
 
         // SD: suspend(id_user, tingkat_sanksi)
         User::suspend($idUser, $sanksi->tingkat_sanksi);
