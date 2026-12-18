@@ -889,15 +889,21 @@ class TinjauLaporanController extends Controller
             return [];
         }
 
-        return Turnamen::with('pengajuan:id_pengajuan,nama_turnamen')
+        return Turnamen::with(['pengajuan:id_pengajuan,nama_turnamen', 'penyelenggara.player.user:id_user,username'])
             ->whereIn('status', Turnamen::STATUS_AKTIF)
             ->whereHas('penyelenggara.player', fn ($q) => $q->whereIn('id_user', $daftarIdUser))
             ->when($kecualiIdTurnamen, fn ($q) => $q->where('id_turnamen', '!=', $kecualiIdTurnamen))
+            ->orderBy('id_turnamen')
             ->get()
             ->map(fn (Turnamen $t) => [
                 'id_turnamen' => $t->id_turnamen,
                 'nama_turnamen' => $t->pengajuan?->nama_turnamen,
                 'status' => $t->status,
+                // FE: dialog Hentikan Komunitas hanya menampilkan turnamen milik Admin yang dicentang
+                'penyelenggara' => [
+                    'id_user' => $t->penyelenggara?->player?->id_user !== null ? (int) $t->penyelenggara->player->id_user : null,
+                    'username' => $t->penyelenggara?->player?->user?->username,
+                ],
             ])
             ->values()
             ->all();
