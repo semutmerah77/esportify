@@ -16,10 +16,12 @@ function CommunityCard({ item, onOpen }) {
           {item.name}
         </h3>
         {item.description && <p className="ld-desc">{item.description}</p>}
-        <p className="ld-meta">
-          <LdIcon name="users" size={14} />
-          {item.members.toLocaleString("id-ID")} Anggota
-        </p>
+        <div className="ld-comm-foot">
+          <span className="ld-comm-members">
+            <LdIcon name="users" size={14} />
+            {Number(item.members).toLocaleString("id-ID")} Anggota
+          </span>
+        </div>
         <button type="button" className="ld-btn ld-btn-s ld-btn-block">
           Lihat Komunitas
         </button>

@@ -1,6 +1,3 @@
-/* Semua class berawalan .ld- dan token di-scope ke .ld-page.
-   Tidak menyentuh index.css, user.css, atau halaman lain. */
-
 .ld-page {
   --ld-bg: #0b0f17;
   --ld-alt: #0e1320;
@@ -174,7 +171,18 @@
       transparent 70%
     );
 }
+/* Canvas partikel: di belakang isi hero, tidak menangkap klik */
+.ld-hero-particles {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
 .ld-hero-in {
+  position: relative;
+  z-index: 1;
   display: grid;
   grid-template-columns: 1.05fr 0.95fr;
   align-items: center;
@@ -220,35 +228,157 @@
 .ld-center {
   justify-content: center;
 }
-.ld-hero-art {
-  position: relative;
-  height: 440px;
+
+/* ---------- Hero: carousel kartu turnamen (poster full) ---------- */
+.ld-hc {
+  --hc-shift: 135px; /* jarak kartu samping dari tengah */
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 380px;
 }
-.ld-hero-frame {
+.ld-hc-stage {
+  position: relative;
+  width: 100%;
+  height: 360px;
+}
+.ld-hc-card {
   position: absolute;
   top: 50%;
   left: 50%;
-  width: 230px;
-  aspect-ratio: 4 / 5;
+  width: 224px;
+  height: 310px;
+  padding: 0;
   overflow: hidden;
   border: 1px solid var(--ld-line);
-  border-radius: 14px;
+  border-radius: 16px;
   background: var(--ld-card);
-  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5);
+  will-change: transform, opacity;
+  transition:
+    transform 0.8s cubic-bezier(0.22, 0.8, 0.3, 1),
+    opacity 0.8s ease,
+    filter 0.8s ease,
+    box-shadow 0.8s ease,
+    border-color 0.8s ease;
 }
-.ld-hero-frame.f0 {
-  transform: translate(-135%, -52%) rotate(-6deg);
-}
-.ld-hero-frame.f1 {
-  z-index: 2;
-  width: 250px;
-  transform: translate(-50%, -50%);
+/* Tengah: lebih besar dan terang */
+.ld-hc-card[data-slot="center"] {
+  z-index: 3;
+  opacity: 1;
+  filter: none;
+  transform: translate(-50%, -50%) scale(1.04);
+  border-color: rgba(96, 165, 250, 0.45);
   box-shadow:
-    0 0 60px rgba(59, 130, 246, 0.28),
+    0 0 60px rgba(59, 130, 246, 0.3),
     0 24px 60px rgba(0, 0, 0, 0.5);
 }
-.ld-hero-frame.f2 {
-  transform: translate(35%, -52%) rotate(6deg);
+/* Samping: lebih kecil, miring, redup */
+.ld-hc-card[data-slot="right"] {
+  z-index: 1;
+  opacity: 0.55;
+  filter: brightness(0.7);
+  transform: translate(calc(-50% + var(--hc-shift)), calc(-50% + 8px))
+    scale(0.86) rotate(7deg);
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+}
+.ld-hc-card[data-slot="left"] {
+  z-index: 1;
+  opacity: 0.55;
+  filter: brightness(0.7);
+  transform: translate(calc(-50% - var(--hc-shift)), calc(-50% + 8px))
+    scale(0.86) rotate(-7deg);
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+}
+/* Kartu kerangka saat loading: ikut ukuran kartu, bukan 420px */
+.ld-hc-card.ld-skel {
+  min-height: 0;
+}
+
+/* Poster memenuhi seluruh kartu */
+.ld-hc-poster {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: var(--ld-elev);
+}
+.ld-hc-poster .ld-poster,
+.ld-hc-poster .ld-poster-img,
+.ld-hc-poster .ld-poster-fb {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  aspect-ratio: auto;
+}
+.ld-hc-poster .ld-poster-img {
+  object-fit: cover;
+}
+.ld-hc-poster .ld-poster-fb {
+  font-size: 22px;
+  letter-spacing: 0.04em;
+  color: #c7d2fe;
+}
+
+/* Label di atas poster (pil kecil, tanpa gradient hitam) */
+.ld-hc-tag {
+  position: absolute;
+  z-index: 2;
+  padding: 5px 11px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 999px;
+  background: rgba(11, 15, 23, 0.78);
+  backdrop-filter: blur(6px);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--ld-tx);
+}
+.ld-hc-tag-game {
+  top: 12px;
+  left: 12px;
+  max-width: calc(100% - 24px);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.ld-hc-tag-type {
+  left: 12px;
+  bottom: 12px;
+  color: var(--ld-tx2);
+}
+.ld-hc-tag-type.online {
+  color: #38bdf8;
+  border-color: rgba(56, 189, 248, 0.4);
+}
+.ld-hc-tag-type.offline {
+  color: #fb923c;
+  border-color: rgba(251, 146, 60, 0.4);
+}
+/* Kalau turnamennya cuma 1: kartu melayang pelan naik-turun.
+   Saat kursor di atas kartu, gerakan berhenti dan muncul garis biru tipis.
+   Pakai properti `translate` yang terpisah dari `transform`,
+   jadi posisi kartu di tengah tidak ketimpa. */
+@keyframes ld-hc-float {
+  0%,
+  100% {
+    translate: 0 0;
+  }
+  50% {
+    translate: 0 -7px;
+  }
+}
+.ld-hc-stage[data-single="true"] .ld-hc-card {
+  animation: ld-hc-float 3.2s ease-in-out infinite;
+}
+.ld-hc-stage[data-single="true"] .ld-hc-card:hover {
+  animation: none;
+  cursor: pointer;
+  border-color: #60a5fa;
+  box-shadow:
+    0 0 0 1px rgba(96, 165, 250, 0.9),
+    0 0 60px rgba(59, 130, 246, 0.3),
+    0 24px 60px rgba(0, 0, 0, 0.5);
 }
 
 /* ---------- Game ---------- */
@@ -294,11 +424,96 @@
   border: 1px solid var(--ld-line);
   border-radius: 14px;
   background: var(--ld-card);
+  transition:
+    transform 0.25s ease,
+    border-color 0.25s ease,
+    box-shadow 0.25s ease;
 }
-.ld-game-more {
-  display: grid;
-  place-items: center;
-  color: var(--ld-pri-s);
+/* Hover: sedikit miring + glow biru */
+.ld-game:hover .ld-game-ic {
+  transform: translateY(-2px) rotate(-5deg) scale(1.06);
+  border-color: rgba(96, 165, 250, 0.8);
+  box-shadow:
+    0 0 0 1px rgba(96, 165, 250, 0.35),
+    0 0 28px rgba(59, 130, 246, 0.55);
+}
+.ld-game-bob {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+}
+
+/* Mode 1: muncul bergantian (fade + naik), lalu mengambang */
+.ld-game-reveal {
+  opacity: 0;
+  transform: translateY(28px);
+  transition:
+    opacity 0.6s ease var(--reveal-delay, 0ms),
+    transform 0.6s cubic-bezier(0.22, 0.8, 0.3, 1) var(--reveal-delay, 0ms);
+}
+.ld-game-reveal.is-visible {
+  opacity: 1;
+  transform: none;
+}
+.ld-game-reveal.is-visible .ld-game-bob {
+  animation: ld-bob var(--bob-dur, 3.4s) ease-in-out var(--bob-delay, 1s)
+    infinite;
+}
+@keyframes ld-bob {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-10px);
+  }
+}
+
+/* Mode 2: marquee tanpa putus, tepi memudar, berhenti saat hover */
+.ld-marquee {
+  margin-top: 24px;
+  padding: 12px 0;
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(
+    to right,
+    transparent,
+    #000 10%,
+    #000 90%,
+    transparent
+  );
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    #000 10%,
+    #000 90%,
+    transparent
+  );
+}
+.ld-marquee-track {
+  display: flex;
+  width: max-content;
+  animation: ld-marquee var(--marquee-dur, 48s) linear infinite;
+}
+.ld-marquee:hover .ld-marquee-track {
+  animation-play-state: paused;
+}
+.ld-marquee-set {
+  display: flex;
+  flex: none;
+  gap: 40px;
+  margin: 0;
+  padding: 0 40px 0 0; /* jarak akhir set = jarak antar ikon, supaya sambungan mulus */
+  list-style: none;
+}
+.ld-marquee-set .ld-game {
+  flex: none;
+}
+@keyframes ld-marquee {
+  to {
+    transform: translateX(-50%);
+  }
 }
 
 /* ---------- Section umum ---------- */
@@ -482,6 +697,23 @@
   background: var(--ld-pri);
 }
 
+/* Kartu komunitas: garis pembatas + jumlah anggota hijau di kanan */
+.ld-comm-foot {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding-top: 12px;
+  border-top: 1px solid var(--ld-line);
+}
+.ld-comm-members {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ld-ok);
+}
+
 /* ---------- Skeleton & state ---------- */
 .ld-skel {
   min-height: 420px;
@@ -627,24 +859,39 @@
   font-size: 14px;
 }
 
+/* Langkah aktif: menyala biru dan membesar, bergantian tiap 3 detik */
+.ld-steps li {
+  transform-origin: left center;
+  opacity: 0.55;
+  transition:
+    transform 0.5s cubic-bezier(0.22, 0.8, 0.3, 1),
+    opacity 0.5s ease;
+}
+.ld-steps li.on {
+  opacity: 1;
+  transform: scale(1.08);
+}
+.ld-steps span {
+  transition:
+    background 0.5s ease,
+    color 0.5s ease,
+    box-shadow 0.5s ease;
+}
+.ld-steps li.on span {
+  background: var(--ld-pri);
+  color: #fff;
+  box-shadow:
+    0 0 0 4px rgba(59, 130, 246, 0.25),
+    0 0 22px rgba(59, 130, 246, 0.65);
+}
+
 /* ---------- CTA penutup ---------- */
 .ld-final {
   padding: 64px 32px;
   text-align: center;
   border: 1px solid var(--ld-line);
   border-radius: 16px;
-  background:
-    radial-gradient(
-      60% 90% at 20% 0%,
-      rgba(139, 92, 246, 0.18),
-      transparent 70%
-    ),
-    radial-gradient(
-      50% 80% at 90% 100%,
-      rgba(59, 130, 246, 0.16),
-      transparent 70%
-    ),
-    var(--ld-card);
+  background: var(--ld-card);
 }
 .ld-final h2 {
   font-size: 38px;
@@ -653,6 +900,70 @@
 .ld-final p {
   margin-top: 8px;
   color: var(--ld-tx2);
+}
+
+/* Glow ungu dan biru bergeser pelan, bolak-balik tanpa putus */
+.ld-final {
+  position: relative;
+  overflow: hidden;
+}
+.ld-final > * {
+  position: relative;
+  z-index: 1;
+}
+.ld-final::before,
+.ld-final::after {
+  content: "";
+  position: absolute;
+  z-index: 0;
+  pointer-events: none;
+  will-change: transform;
+}
+.ld-final::before {
+  top: -60%;
+  left: -12%;
+  width: 70%;
+  height: 160%;
+  background: radial-gradient(
+    closest-side,
+    rgba(139, 92, 246, 0.26),
+    transparent
+  );
+  animation: ld-drift-a 16s ease-in-out infinite alternate;
+}
+.ld-final::after {
+  right: -12%;
+  bottom: -60%;
+  width: 65%;
+  height: 160%;
+  background: radial-gradient(
+    closest-side,
+    rgba(59, 130, 246, 0.24),
+    transparent
+  );
+  animation: ld-drift-b 20s ease-in-out infinite alternate;
+}
+@keyframes ld-drift-a {
+  0% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(55%, 12%, 0) scale(1.1);
+  }
+  100% {
+    transform: translate3d(95%, -6%, 0) scale(0.95);
+  }
+}
+@keyframes ld-drift-b {
+  0% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(-60%, -10%, 0) scale(1.12);
+  }
+  100% {
+    transform: translate3d(-100%, 6%, 0) scale(0.95);
+  }
 }
 
 /* ---------- Footer ---------- */
@@ -762,6 +1073,11 @@
 }
 
 /* ---------- Responsive ---------- */
+@media (max-width: 1200px) {
+  .ld-hc {
+    --hc-shift: 115px;
+  }
+}
 @media (max-width: 1000px) {
   .ld-hero-in,
   .ld-org {
@@ -770,8 +1086,12 @@
   .ld-hero-in {
     min-height: 0;
   }
-  .ld-hero-art {
-    height: 380px;
+  .ld-hc {
+    --hc-shift: 135px;
+    min-height: 340px;
+  }
+  .ld-hc-stage {
+    height: 340px;
   }
   .ld-grid {
     grid-template-columns: 1fr;
@@ -786,6 +1106,13 @@
   }
   .ld-hero h1 {
     font-size: 40px;
+  }
+  .ld-hc {
+    --hc-shift: 80px;
+  }
+  .ld-hc-card {
+    width: 196px;
+    height: 272px;
   }
   .ld-org {
     padding: 28px 22px;
@@ -805,6 +1132,39 @@
   }
   .ld-card-click {
     transition: none;
+  }
+  .ld-steps li,
+  .ld-steps span {
+    transition: none;
+  }
+  .ld-final::before,
+  .ld-final::after {
+    animation: none;
+  }
+  /* Kartu hero: pindah posisi tanpa animasi, tanpa goyang */
+  .ld-hc-card {
+    transition: none;
+  }
+  .ld-hc-stage[data-single="true"] .ld-hc-card {
+    animation: none;
+  }
+  /* Game: langsung terlihat, tidak mengambang, marquee jadi daftar yang bisa digeser */
+  .ld-game-reveal {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+  .ld-game-reveal.is-visible .ld-game-bob {
+    animation: none;
+  }
+  .ld-marquee {
+    overflow-x: auto;
+  }
+  .ld-marquee-track {
+    animation: none;
+  }
+  .ld-marquee-set[aria-hidden="true"] {
+    display: none;
   }
 }
 /* ===== FIX: judul + subjudul section rata tengah ===== */

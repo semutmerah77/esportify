@@ -9,10 +9,12 @@ import {
   getTopCommunities,
 } from "../services/landingApi";
 import LdIcon from "../components/landing/LandingIcons";
-import Poster from "../components/landing/Poster";
 import TournamentCard from "../components/landing/TournamentCard";
 import CommunityCard from "../components/landing/CommunityCard";
 import GuestGateModal from "../components/landing/GuestGateModal";
+import HeroParticles from "../components/landing/HeroParticles";
+import HeroCardCarousel from "../components/landing/HeroCardCarousel";
+import SupportedGames from "../components/landing/SupportedGames";
 import "../styles/landing.css";
 
 /* ---------------- Konfigurasi route ----------------
@@ -21,8 +23,8 @@ import "../styles/landing.css";
    dan setelah login Guest dikembalikan ke halaman beranda user. */
 const PATHS = {
   tournamentsAll: "/turnamen/cari",
-  communitiesAll: null, // contoh: "/communities"
-  organize: null, // contoh: "/tournaments/create"
+  communitiesAll: "/komunitas", // contoh: "/communities"
+  organize: "/turnamen/buat", // contoh: "/tournaments/create"
   // Isi saat route detail sudah ada di App.jsx. Selama null, setelah login user
   // dibawa ke beranda (bukan ke halaman kosong).
   tournamentDetail: (id) => `/turnamen/cari/${id}`,
@@ -33,10 +35,6 @@ const PATHS = {
 const loadTournaments = () => getLatestTournaments(3);
 const loadCommunities = () => getTopCommunities(3);
 const loadGames = () => getSupportedGames();
-
-// GAME_LIMIT: jumlah game yang ditampilkan di section "Game yang Didukung".
-// Ganti 3 / 4 / 5 sesuai selera tampilan. Urutan "terpopuler" ditentukan backend.
-const GAME_LIMIT = 5;
 
 function useAsync(fn) {
   const [state, setState] = useState({ status: "loading", data: [] });
@@ -172,6 +170,37 @@ const STEPS = [
   ["Publikasi", "Turnamen yang disetujui tampil di Esportify."],
 ];
 
+function OrgSteps() {
+  const [active, setActive] = useState(0);
+
+  // Ganti langkah aktif tiap 3 detik: 1 → 2 → 3 → 1 ...
+  // Kalau pengguna memilih mengurangi gerakan, langkah 1 diam menyala.
+  useEffect(() => {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      return undefined;
+    }
+    const timer = setInterval(
+      () => setActive((i) => (i + 1) % STEPS.length),
+      3000,
+    );
+    return () => clearInterval(timer);
+  }, []);
+
+  return (
+    <ol className="ld-steps">
+      {STEPS.map(([title, text], i) => (
+        <li key={title} className={i === active ? "on" : ""}>
+          <span>{i + 1}</span>
+          <div>
+            <b>{title}</b>
+            <p>{text}</p>
+          </div>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
 function Landing() {
   const navigate = useNavigate();
   const { user, loading: checking } = useAuth();
@@ -212,9 +241,6 @@ function Landing() {
     else scrollTo(target)();
   };
 
-  const heroPosters = [0, 1, 2].map((i) => tournaments.data[i] || null);
-  const shownGames = games.data.slice(0, GAME_LIMIT); // GAME_LIMIT
-
   return (
     <div className="ld-page">
       {/* ---------- Navbar ---------- */}
@@ -249,6 +275,7 @@ function Landing() {
       <main>
         {/* ---------- Hero ---------- */}
         <section className="ld-hero">
+          <HeroParticles />
           <div className="ld-wrap ld-hero-in">
             <div className="ld-hero-text">
               <span className="ld-pill">Terhubung. Tanding. Taklukkan.</span>
@@ -275,57 +302,15 @@ function Landing() {
                 </Link>
               </div>
             </div>
-
-            <div className="ld-hero-art" aria-hidden="true">
-              {heroPosters.map((t, i) => (
-                <div key={i} className={`ld-hero-frame f${i}`}>
-                  <Poster src={t?.poster} alt="" fallbackText={t?.name || ""} />
-                </div>
-              ))}
-            </div>
+            <HeroCardCarousel
+              status={tournaments.status}
+              tournaments={tournaments.data}
+            />{" "}
           </div>
         </section>
 
         {/* ---------- Game yang didukung ---------- */}
-        {(games.status === "loading" || shownGames.length > 0) && (
-          <section className="ld-games">
-            <div className="ld-wrap">
-              <CenterHead
-                title="Game yang Didukung"
-                sub="Temukan turnamen dan komunitas berdasarkan game favoritmu."
-              />
-              <div className="ld-game-row">
-                {games.status === "loading"
-                  ? Array.from({ length: GAME_LIMIT }, (_, i) => i).map((i) => (
-                      <div key={i} className="ld-game">
-                        <div className="ld-game-ic ld-skel" />
-                      </div>
-                    )) /* GAME_LIMIT */
-                  : shownGames.map((g) => (
-                      <div key={g.id} className="ld-game">
-                        <div className="ld-game-ic">
-                          <Poster
-                            src={g.icon}
-                            alt={g.name}
-                            fallbackText={g.name.charAt(0).toUpperCase()}
-                          />
-                        </div>
-                        <span>{g.name}</span>
-                      </div>
-                    ))}
-                {games.data.length > GAME_LIMIT && (
-                  /* GAME_LIMIT */
-                  <div className="ld-game">
-                    <div className="ld-game-ic ld-game-more">
-                      <LdIcon name="gamepad" size={28} />
-                    </div>
-                    <span>Dan Lainnya</span>
-                  </div>
-                )}
-              </div>
-            </div>
-          </section>
-        )}
+        <SupportedGames status={games.status} games={games.data} />
 
         {/* ---------- Turnamen terbaru ---------- */}
         <section className="ld-sec">
@@ -427,17 +412,7 @@ function Landing() {
                   Ajukan Turnamen <LdIcon name="arrow" size={18} />
                 </button>
               </div>
-              <ol className="ld-steps">
-                {STEPS.map(([title, text], i) => (
-                  <li key={title}>
-                    <span>{i + 1}</span>
-                    <div>
-                      <b>{title}</b>
-                      <p>{text}</p>
-                    </div>
-                  </li>
-                ))}
-              </ol>
+              <OrgSteps />
             </div>
           </div>
         </section>
