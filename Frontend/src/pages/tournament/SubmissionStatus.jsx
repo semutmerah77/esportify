@@ -26,6 +26,26 @@ const formatDate = (value) => {
   return m ? `${Number(m[3])} ${MONTHS[Number(m[2]) - 1]} ${m[1]}` : value;
 };
 
+// Baris kerangka saat memuat
+function SkeletonRows() {
+  return [0, 1, 2].map((n) => (
+    <tr key={`skel-${n}`} aria-hidden="true">
+      <td>
+        <i className="s-skel w60" />
+      </td>
+      <td className="s-center">
+        <i className="s-skel w40" />
+      </td>
+      <td className="s-center">
+        <i className="s-skel w40" />
+      </td>
+      <td className="s-center">
+        <i className="s-skel w30" />
+      </td>
+    </tr>
+  ));
+}
+
 function SubmissionStatus() {
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -72,7 +92,6 @@ function SubmissionStatus() {
                     <SubmissionStatusBadge status={s.status} />
                   </td>
                   <td className="s-center">
-                    {/* Halaman detail pengajuan belum ada */}
                     <Link
                       to={`/turnamen/pengajuan/${s.id}`}
                       className="s-detail-btn"
@@ -82,13 +101,7 @@ function SubmissionStatus() {
                   </td>
                 </tr>
               ))}
-              {loading && (
-                <tr>
-                  <td colSpan={4} className="admin-empty">
-                    Memuat...
-                  </td>
-                </tr>
-              )}
+              {loading && <SkeletonRows />}
               {!loading && !error && items.length === 0 && (
                 <tr>
                   <td colSpan={4} className="admin-empty">

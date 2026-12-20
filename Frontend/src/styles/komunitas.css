@@ -1,15 +1,13 @@
 /* PB-01/02/03 Komunitas (prefix cm-) */
 .cm-page {
-  max-width: 980px;
-  margin: 0 auto;
-  padding: 8px 0 48px;
+  max-width: none;
+  margin: 0;
+  padding: 0 0 48px;
   color: #e6ebf5;
 }
-.cm-page.wide {
-  max-width: 1000px;
-}
+.cm-page.wide,
 .cm-page.adm {
-  max-width: 1100px;
+  max-width: none;
 }
 .cm-title {
   font-size: 28px;

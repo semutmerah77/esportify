@@ -1083,3 +1083,190 @@
     overflow-x: auto;
   }
 }
+
+/* ===== Responsive: kartu peserta (tab Peserta) ===== */
+/* Susunan HP/tablet:
+   [logo] Nama squad / perwakilan
+   Nickname in-game | ID in-game
+   ID squad ............ [Detail] */
+@media (max-width: 800px) {
+  .kl-row.kl-prow {
+    grid-template-columns: 44px minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-areas:
+      "av   main main"
+      "nick nick uid"
+      "side side side";
+    align-items: start;
+    gap: 12px;
+    padding: 14px;
+  }
+
+  .kl-prow > .kl-avatar {
+    grid-area: av;
+  }
+  .kl-prow > .kl-row-main {
+    grid-area: main;
+    align-self: center;
+    min-width: 0;
+  }
+  .kl-prow .kl-row-main b {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    font-size: 15px;
+  }
+
+  /* Baris akun in-game: dipisah garis tipis */
+  .kl-prow > .kl-acc:nth-child(3) {
+    grid-area: nick;
+  }
+  .kl-prow > .kl-acc:nth-child(4) {
+    grid-area: uid;
+  }
+  .kl-prow > .kl-acc {
+    min-width: 0;
+    padding-top: 12px;
+    border-top: 1px solid #243044;
+  }
+  .kl-acc small {
+    font-size: 11px;
+  }
+  .kl-acc b {
+    font-size: 13px;
+  }
+  .kl-prow .kl-copy {
+    max-width: 100%;
+    padding: 3px 8px;
+    font-size: 11px;
+    word-break: break-all;
+    text-align: left;
+  }
+
+  /* Baris bawah: ID squad di kiri, tombol Detail di kanan */
+  .kl-prow > .kl-prow-side {
+    grid-area: side;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    padding-top: 12px;
+    border-top: 1px solid #243044;
+  }
+  .kl-prow-side small {
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .kl-prow-btn {
+    flex: none;
+    width: auto;
+    height: 32px;
+    padding: 0 18px;
+  }
+}
+
+/* ===== Responsive HP: popup detail peserta lebih ringkas ===== */
+@media (max-width: 520px) {
+  .kl-pd {
+    max-height: calc(100dvh - 24px);
+    padding: 16px;
+    border-radius: 12px;
+  }
+
+  /* Header: logo kecil, nama 1 baris, badge "Squad kamu" di bawah nama */
+  .kl-pd-head {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      "av name x"
+      "av mine x";
+    align-items: center;
+    column-gap: 12px;
+    row-gap: 4px;
+    padding-bottom: 12px;
+  }
+  .kl-pd-head > .kl-avatar {
+    grid-area: av;
+    width: 44px !important;
+    height: 44px !important;
+    font-size: 15px !important;
+  }
+  .kl-pd-head h2 {
+    grid-area: name;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    font-size: 17px;
+  }
+  .kl-pd-head .kl-pd-mine {
+    grid-area: mine;
+    justify-self: start;
+    padding: 2px 8px;
+    font-size: 11px;
+  }
+  .kl-pd-head .kl-dr-x {
+    grid-area: x;
+  }
+
+  /* Daftar anggota: 2 kolom, baris lebih pendek */
+  .kl-pd-members {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .kl-pd-members li {
+    gap: 8px;
+    padding: 7px 8px;
+    font-size: 13px;
+  }
+  .kl-pd-members .kl-avatar {
+    width: 26px !important;
+    height: 26px !important;
+    font-size: 10px !important;
+  }
+  /* Baris perwakilan selebar penuh supaya label "Perwakilan" tidak menghimpit nama */
+  .kl-pd-members li:has(em) {
+    grid-column: 1 / -1;
+    order: -1; /* perwakilan di paling atas, anggota lain rapi 2 kolom */
+  }
+  .kl-pd-members li em {
+    padding: 1px 7px;
+    font-size: 10.5px;
+  }
+
+  .kl-pd .kl-dr-label {
+    margin-top: 14px;
+    margin-bottom: 8px;
+    font-size: 11px;
+  }
+  .kl-pd-gap {
+    margin-top: 16px;
+  }
+
+  /* Akun in-game: 2 kolom rapi, ID panjang tidak terpotong */
+  .kl-pd-acc {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    gap: 10px;
+    padding: 10px 12px;
+  }
+  .kl-pd-acc > div {
+    min-width: 0;
+  }
+  .kl-pd-acc small {
+    font-size: 11px;
+  }
+  .kl-pd-acc b {
+    display: block;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    font-size: 14px;
+  }
+  .kl-pd-acc .kl-copy {
+    max-width: 100%;
+    padding: 3px 8px;
+    font-size: 11px;
+    white-space: nowrap; /* ID in-game satu baris */
+  }
+}

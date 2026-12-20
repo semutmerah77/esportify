@@ -726,3 +726,110 @@ b.sqp-open:hover {
     grid-template-columns: 1fr;
   }
 }
+
+/* ===== Responsive HP: halaman Profil & Profil Player ===== */
+@media (max-width: 640px) {
+  .pr-page > .pr-card {
+    margin-bottom: 12px;
+  }
+
+  /* Kartu atas: avatar + nama/bio sebaris, tombol Edit profil penuh di bawah */
+  .pm-hero {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: 12px 14px;
+    padding: 16px;
+  }
+  .pm-hero .pm-hero-main {
+    min-width: 0;
+  }
+  .pm-hero .pm-hero-main h2 {
+    margin: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    font-size: 18px;
+  }
+  .pm-hero .pm-hero-main p {
+    font-size: 13px;
+    overflow-wrap: anywhere;
+  }
+
+  .pm-hero .pm-edit-btn {
+    grid-column: 1 / -1;
+    justify-content: center;
+    width: 100%;
+  }
+
+  /* Prestasi: 3 kolom kecil, isi tersusun ke bawah */
+  .pp-trophies {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .pp-trophy {
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    padding: 12px 6px;
+    text-align: center;
+  }
+  .pp-trophy-ic {
+    width: 30px;
+    height: 30px;
+  }
+  .pp-trophy-ic svg {
+    width: 15px;
+    height: 15px;
+  }
+  .pp-trophy b {
+    font-size: 20px;
+  }
+  .pp-trophy small {
+    font-size: 11px;
+    white-space: nowrap;
+  }
+
+  /* Kartu Informasi pribadi & Akun lebih ringkas */
+  .pr-page .pm-card {
+    padding: 16px;
+  }
+  .pr-page .pm-card h3 {
+    font-size: 16px;
+  }
+  .pr-page .pm-card-sub {
+    font-size: 12px;
+  }
+
+  /* Baris password: titik-titik & tombol Ubah password tidak berdesakan */
+  .pm-acc {
+    gap: 10px;
+  }
+  .pm-acc-tx {
+    min-width: 0;
+  }
+  .pm-acc-tx b {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .pm-pw-btn {
+    flex: none;
+    padding: 0 12px;
+    font-size: 12px;
+    white-space: nowrap;
+  }
+
+  /* Profil player lain: kartu atas ikut ringkas */
+  .pp-hero {
+    gap: 14px;
+    padding: 16px;
+  }
+  .pp-hero-ring {
+    width: 66px;
+    height: 66px;
+  }
+  .pp-hero-name h2 {
+    font-size: 18px;
+  }
+}

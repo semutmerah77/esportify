@@ -896,3 +896,175 @@
     gap: 10px;
   }
 }
+
+/* ===== Responsive HP: Obrolan seperti aplikasi chat ===== */
+@media (max-width: 860px) {
+  .ch-title {
+    margin-bottom: 16px;
+    font-size: 22px;
+  }
+
+  /* Daftar percakapan: setinggi layar, tanpa tinggi minimum desktop */
+  .ch-card {
+    height: calc(100vh - 150px);
+    height: calc(100dvh - 150px);
+    min-height: 0;
+    border-radius: 14px;
+  }
+
+  /* Di dalam chat: judul disembunyikan, panel chat memenuhi layar */
+  .ch-page.in-chat .ch-title {
+    display: none;
+  }
+  .ch-page.in-chat .ch-card {
+    height: calc(100vh - 100px);
+    height: calc(100dvh - 100px);
+  }
+
+  /* Header daftar: judul & tombol Obrolan Baru tetap 1 baris */
+  .ch-list {
+    padding: 14px;
+  }
+  .ch-list-head {
+    padding-bottom: 12px;
+  }
+  .ch-list-head h2 {
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    font-size: 15px;
+  }
+  .ch-new {
+    flex: none;
+    height: 34px;
+    padding: 0 10px;
+    white-space: nowrap;
+  }
+  .ch-items {
+    margin-top: 12px;
+  }
+  .ch-item {
+    height: 52px;
+    margin-bottom: 6px;
+  }
+
+  /* Ruang chat */
+  .ch-pane-head {
+    gap: 10px;
+    padding: 10px 12px;
+  }
+  .ch-pane-status {
+    font-size: 11px;
+  }
+  .ch-msgs {
+    gap: 8px;
+    padding: 14px 12px;
+  }
+  .ch-bubble p {
+    font-size: 14px;
+  }
+  .ch-menu {
+    width: 200px;
+  }
+
+  /* Kolom ketik menempel di bawah, tombol kirim jadi ikon */
+  .ch-compose {
+    gap: 8px;
+    padding: 8px 10px 10px;
+    border-top: 1px solid rgba(255, 255, 255, 0.06);
+  }
+  .ch-input-wrap input {
+    height: 42px;
+    padding-right: 58px;
+    font-size: 16px; /* iPhone tidak auto-zoom */
+  }
+  .ch-send {
+    flex: none;
+    justify-content: center;
+    gap: 0; /* tanpa jarak, ikon pas di tengah */
+    width: 42px;
+    height: 42px;
+    padding: 0;
+    font-size: 0; /* sembunyikan teks KIRIM, ikon tetap */
+    letter-spacing: 0;
+  }
+  .ch-send svg {
+    margin-left: -2px; /* ikon pesawat secara visual agak berat ke kanan */
+  }
+
+  .ch-notice {
+    bottom: 62px;
+    font-size: 12px;
+  }
+
+  /* Saat memblokir: lebih ringkas, tombol sebaris */
+  .ch-blocked {
+    padding: 12px 12px 14px;
+  }
+  .ch-blocked-text {
+    margin-bottom: 10px;
+    font-size: 12px;
+    line-height: 1.5;
+    text-align: center;
+  }
+  .ch-blocked-actions {
+    flex-direction: row;
+    gap: 8px;
+  }
+  .ch-blk-btn {
+    gap: 6px;
+    height: 38px;
+    font-size: 13px;
+  }
+
+  /* Popup Buat Obrolan Baru */
+  .ch-modal {
+    height: min(420px, calc(100dvh - 32px));
+  }
+  .ch-modal-head {
+    padding: 14px 16px;
+  }
+  .ch-modal-body {
+    padding: 16px 16px 8px;
+  }
+  .ch-search input {
+    font-size: 16px;
+  }
+  .ch-modal-label {
+    margin: 16px 0 8px;
+  }
+  .ch-result {
+    gap: 10px;
+    padding: 10px;
+  }
+  .ch-result-btn {
+    flex: none;
+    padding: 0 12px;
+    white-space: nowrap;
+  }
+
+  /* Popup konfirmasi */
+  .ch-confirm {
+    padding: 22px 18px 18px;
+    border-radius: 18px;
+  }
+  .ch-confirm h3 {
+    font-size: 17px;
+  }
+  .ch-confirm p {
+    margin-bottom: 18px;
+    font-size: 13px;
+  }
+  .ch-confirm button {
+    height: 42px;
+    font-size: 14px;
+  }
+
+  .ch-toast {
+    right: 12px;
+    bottom: 12px;
+    left: 12px;
+    max-width: none;
+  }
+}

@@ -1844,3 +1844,100 @@ a.td-register {
     gap: 16px;
   }
 }
+
+/* ===== Responsive HP: tabel Status Pendaftaran jadi daftar kartu ===== */
+@media (max-width: 640px) {
+  .mytour-title {
+    font-size: 20px;
+  }
+
+  /* Tab Turnamen Diikuti / Status Pendaftaran penuh lebar */
+  .tr-tabs {
+    width: 100%;
+  }
+  .tr-tabs button {
+    flex: 1;
+    padding: 8px 10px;
+    font-size: 14px;
+  }
+
+  /* Bingkai tabel dilepas, setiap baris jadi kartu sendiri */
+  .mytour-table-wrap {
+    overflow: visible;
+    border: 0;
+    border-radius: 0;
+    background: none;
+  }
+  .mytour-table {
+    display: block;
+    min-width: 0;
+  }
+  .mytour-table thead {
+    display: none;
+  }
+  .mytour-table tbody {
+    display: grid;
+    gap: 10px;
+  }
+  .mytour-table tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 10px 12px;
+    padding: 14px;
+    border: 1px solid #1f2a3d;
+    border-radius: 12px;
+    background: #0f1524;
+  }
+  .mytour-table td {
+    display: block;
+    min-width: 0;
+    padding: 0;
+    border-top: 0;
+  }
+
+  /* Baris 1: nama turnamen + game (penuh) */
+  .mytour-table td:nth-child(1) {
+    grid-column: 1 / -1;
+    padding-bottom: 10px;
+    border-bottom: 1px solid #1f2a3d;
+  }
+  .mytour-table td:nth-child(1) b {
+    font-size: 15px;
+    line-height: 1.35;
+  }
+  .mytour-table td:nth-child(1) small {
+    display: block;
+    margin-top: 2px;
+  }
+
+  /* Baris 2: squad (kiri) + status (kanan) */
+  .mytour-table td:nth-child(2) .mytour-squad {
+    min-width: 0;
+  }
+  .mytour-table td:nth-child(3) {
+    justify-self: end;
+    max-width: 190px;
+    text-align: right;
+  }
+  .mytour-table td:nth-child(3) small {
+    display: block;
+    margin-top: 6px;
+    font-size: 11.5px;
+    line-height: 1.4;
+  }
+
+  /* Baris 3: tombol Lihat Turnamen penuh */
+  .mytour-table td.mytour-action {
+    grid-column: 1 / -1;
+    text-align: left;
+  }
+  .mytour-view-btn {
+    display: flex;
+    justify-content: center;
+    width: 100%;
+    padding: 9px 12px;
+    border-radius: 8px;
+    font-size: 13px;
+  }
+}

@@ -1066,3 +1066,45 @@
     justify-content: center;
   }
 }
+
+/* ===== Responsive HP: bracket ===== */
+@media (max-width: 640px) {
+  /* Area bracket bisa digeser, tinggi maksimal sebagian layar */
+  .kl-bk-scroll {
+    max-height: 65vh;
+  }
+
+  /* Tombol zoom pindah ke bawah area bracket, tidak menutupi kartu pertandingan */
+  .kl-bk-zoombar {
+    position: static;
+    justify-content: center;
+    width: 100%;
+    padding: 6px;
+    border: 0;
+    border-top: 1px solid #2c3a78;
+    border-radius: 0;
+    font-size: 12px;
+  }
+  .kl-bk-zoombar button {
+    height: 30px;
+    padding: 0 10px;
+  }
+
+  /* Teks keterangan bracket (draft / belum dipublikasikan) lebih kecil */
+  .kl-panel .kl-empty {
+    font-size: 13px;
+    line-height: 1.6;
+  }
+
+  /* Kartu deskripsi bracket */
+  .kl-bk-desc {
+    padding: 12px 14px;
+  }
+  .kl-bk-desc p {
+    font-size: 13px;
+  }
+
+  .kl-bk-skel-canvas {
+    height: 240px;
+  }
+}
