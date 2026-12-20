@@ -1270,3 +1270,28 @@
     white-space: nowrap; /* ID in-game satu baris */
   }
 }
+
+/* Banner dihentikan / dibatalkan di Ruang Turnamen & Kelola Turnamen: beri jarak dari kartu atas */
+.kl-page > .cancel-banner {
+  margin-top: 16px;
+  margin-bottom: 16px;
+}
+
+/* Pesan error di dalam panel (mis. "Daftar peserta hanya dapat dilihat oleh peserta turnamen ini."):
+   rata tengah dan diberi jarak di semua sisi */
+.kl-panel .admin-message.error {
+  margin: 0;
+  padding: 28px 24px;
+  text-align: center;
+  line-height: 1.6;
+}
+
+@media (max-width: 640px) {
+  .kl-page > .cancel-banner {
+    margin-top: 12px;
+    margin-bottom: 12px;
+  }
+  .kl-panel .admin-message.error {
+    padding: 20px 16px;
+  }
+}
