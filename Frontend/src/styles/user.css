@@ -2609,3 +2609,448 @@
     text-align: left;
   }
 }
+
+/* ===== Responsive HP: Kelola Turnamen (Turnamen Kelolaan & Status Pengajuan) ===== */
+
+/* Skeleton tabel Status Pengajuan (semua ukuran layar) */
+.s-skel {
+  display: block;
+  height: 14px;
+  border-radius: 6px;
+  background: linear-gradient(90deg, #182033 25%, #1f2a44 50%, #182033 75%);
+  background-size: 200% 100%;
+  animation: s-shimmer 1.2s linear infinite;
+}
+.s-skel.w60 {
+  width: 60%;
+}
+.s-skel.w40 {
+  width: 40%;
+}
+.s-skel.w30 {
+  width: 30%;
+}
+@keyframes s-shimmer {
+  to {
+    background-position: -200% 0;
+  }
+}
+
+@media (max-width: 600px) {
+  /* Tab atas: penuh lebar, teks 1 baris */
+  .t-tabs {
+    width: 100%;
+    margin-bottom: 18px;
+  }
+  .t-tab {
+    flex: 1;
+    padding: 8px 6px;
+    text-align: center;
+    white-space: nowrap;
+    font-size: 13px;
+  }
+
+  .t-tabs ~ .admin-panel {
+    padding: 14px;
+  }
+  .t-tabs ~ .admin-panel .t-section-title {
+    font-size: 17px;
+  }
+
+  /* Cari + Buat Turnamen sebaris */
+  .t-tabs ~ .admin-panel .admin-filters {
+    flex-wrap: nowrap;
+    gap: 8px;
+    margin-bottom: 14px;
+  }
+  .t-tabs ~ .admin-panel .admin-search {
+    min-width: 0;
+  }
+  .t-tabs ~ .admin-panel .admin-search input {
+    height: 40px;
+    font-size: 16px; /* iPhone tidak auto-zoom */
+  }
+  .t-tabs ~ .admin-panel .admin-filters .admin-outline-btn {
+    flex: none;
+    width: auto;
+    height: 40px;
+    padding: 0 12px;
+    white-space: nowrap;
+  }
+
+  /* Filter status: satu baris, digeser ke samping */
+  .t-filters {
+    flex-wrap: nowrap;
+    gap: 6px;
+    margin: 0 -14px 16px;
+    padding: 0 14px 4px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .t-filters::-webkit-scrollbar {
+    display: none;
+  }
+  .t-filter {
+    flex: none;
+    padding: 5px 14px;
+    font-size: 13px;
+  }
+
+  /* Kartu turnamen */
+  .t-list {
+    gap: 12px;
+  }
+  .t-card {
+    padding: 14px;
+  }
+  .t-card-head {
+    gap: 8px;
+    padding-bottom: 10px;
+  }
+  .t-card-head h3 {
+    font-size: 16px;
+    line-height: 1.3;
+  }
+  .t-card-head p {
+    font-size: 12px;
+  }
+  .t-card .t-status {
+    flex: none;
+    padding: 2px 10px;
+    font-size: 11px;
+  }
+  .t-stats.t-stats-5 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px 12px;
+    margin: 12px 0;
+  }
+  .t-stats dt {
+    font-size: 11px;
+  }
+  .t-stats dd {
+    font-size: 13px;
+  }
+
+  /* Kotak info (dihentikan, pembatalan, tertunda, H-1) lebih ringkas */
+  .t-card .t-strip,
+  .t-card .t-alert {
+    margin: 10px 0;
+    padding: 10px 12px;
+    gap: 8px;
+  }
+  .t-card .t-strip b,
+  .t-card .t-alert strong,
+  .t-card .t-alert b {
+    font-size: 13px;
+  }
+  .t-card .t-strip p,
+  .t-card .t-alert p {
+    font-size: 12px;
+    line-height: 1.5;
+  }
+
+  /* Tombol: Kelola penuh, lalu Detail + menu ⋮ sebaris */
+  .t-card-actions {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px;
+  }
+  .t-card-actions .t-btn-primary {
+    grid-column: 1 / -1;
+    height: 38px;
+    font-size: 14px;
+  }
+  .t-card-actions .t-btn-outline {
+    min-width: 0;
+    height: 38px;
+    font-size: 14px;
+  }
+
+  /* ===== Status Pengajuan: tabel jadi daftar kartu ===== */
+  .s-title {
+    gap: 10px;
+    font-size: 17px;
+  }
+  .s-table-wrap {
+    overflow: visible;
+  }
+  .s-table {
+    display: block;
+    min-width: 0;
+  }
+  .s-table thead {
+    display: none;
+  }
+  .s-table tbody {
+    display: grid;
+    gap: 10px;
+  }
+  .s-table tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 10px 12px;
+    padding: 14px;
+    border: 1px solid #1f2a3d;
+    border-radius: 12px;
+    background: #0f1524;
+  }
+  .s-table td {
+    display: block;
+    min-width: 0;
+    padding: 0;
+    border-top: 0;
+    font-size: 13px;
+  }
+  /* Baris 1: nama turnamen */
+  .s-table td:first-child {
+    grid-column: 1 / -1;
+    padding-bottom: 10px;
+    border-bottom: 1px solid #1f2a3d;
+    font-size: 15px;
+    line-height: 1.35;
+  }
+  /* Baris 2: tanggal (kiri) + status (kanan) */
+  .s-table td.s-center {
+    text-align: left;
+  }
+  .s-table td:nth-child(3) {
+    justify-self: end;
+  }
+  /* Baris 3: tombol Detail penuh */
+  .s-table td:nth-child(4) {
+    grid-column: 1 / -1;
+  }
+  .s-table .s-detail-btn {
+    justify-content: center;
+    width: 100%;
+    padding: 9px 12px;
+    font-size: 13px;
+  }
+  /* Baris kosong / skeleton satu sel */
+  .s-table td[colspan] {
+    grid-column: 1 / -1;
+    padding: 0;
+    border: 0;
+    text-align: center;
+  }
+}
+
+/* ===== HP: kartu Turnamen Kelolaan lebih pendek ===== */
+@media (max-width: 600px) {
+  .t-card-head h3 {
+    font-size: 15px;
+  }
+
+  /* Info turnamen: baris "label ...... nilai" */
+  .t-stats.t-stats-5 {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 6px;
+    margin: 10px 0;
+  }
+  .t-stats.t-stats-5 > div {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    min-width: 0;
+  }
+  .t-stats.t-stats-5 dt {
+    flex: 1;
+    min-width: 0;
+    font-size: 12px;
+  }
+  .t-stats.t-stats-5 dd {
+    flex: none;
+    margin: 0;
+    font-size: 13px;
+    text-align: right;
+  }
+
+  /* Kotak info: penjelasan maksimal 2 baris */
+  .t-card .t-strip,
+  .t-card .t-alert {
+    margin: 8px 0 10px;
+    padding: 8px 10px;
+  }
+  .t-card .t-strip p,
+  .t-card .t-alert p {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  /* Tombol: Kelola + Detail + ⋮ dalam satu baris */
+  .t-card-actions {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+  }
+  .t-card-actions .t-btn-primary {
+    grid-column: auto;
+    gap: 6px;
+    height: 36px;
+    padding: 0 10px;
+    font-size: 13px;
+  }
+  .t-card-actions .t-btn-primary .icon {
+    width: 15px;
+    height: 15px;
+  }
+  .t-card-actions .t-btn-outline {
+    height: 36px;
+    padding: 0 14px;
+    font-size: 13px;
+  }
+  .t-card-actions .t-more-btn {
+    width: 36px;
+    height: 36px;
+  }
+}
+
+/* ===== Responsive HP: Detail Turnamen (TournamentInfo) ===== */
+@media (max-width: 600px) {
+  /* Banner dihentikan / dibatalkan */
+  .cancel-banner {
+    gap: 10px;
+    padding: 12px 14px;
+  }
+  .cancel-banner b {
+    font-size: 14px;
+  }
+  .cancel-banner small {
+    font-size: 12px;
+    line-height: 1.5;
+  }
+
+  /* Poster lebih kecil, di tengah */
+  .td-top {
+    gap: 14px;
+  }
+  .td-poster {
+    width: 100%;
+    max-width: 220px;
+    margin: 0 auto;
+  }
+
+  /* Ringkasan */
+  .td-summary {
+    padding: 16px;
+  }
+  .td-summary-head {
+    gap: 8px;
+  }
+  .td-game {
+    font-size: 12px;
+  }
+  .td-title {
+    font-size: 18px;
+    line-height: 1.3;
+  }
+  .td-grid {
+    gap: 12px;
+    padding: 12px 0;
+  }
+  .td-grid > div {
+    min-width: 0;
+  }
+  .td-grid small {
+    font-size: 11px;
+    line-height: 1.4;
+  }
+  .td-grid b {
+    font-size: 14px;
+    line-height: 1.35;
+  }
+  /* Hadiah & biaya tidak lagi terpotong */
+  .td-money b {
+    font-size: 18px;
+    white-space: nowrap;
+  }
+
+  /* Kartu info (Penyelenggara, Telepon, Lokasi, Deskripsi, dst.) lebih ringkas */
+  .td-card {
+    padding: 14px 16px;
+  }
+  .td-card h2 {
+    margin-bottom: 10px;
+    font-size: 15px;
+    line-height: 1.35;
+  }
+  .td-item {
+    gap: 10px;
+  }
+  .td-icon {
+    flex: none;
+    width: 34px;
+    height: 34px;
+  }
+  .td-icon svg {
+    width: 17px;
+    height: 17px;
+  }
+  .td-item-main {
+    font-size: 14px;
+  }
+  .td-item-sub {
+    font-size: 12px;
+  }
+  .td-desc {
+    font-size: 13px;
+  }
+
+  /* Penyelenggara di bawah */
+  .td-host {
+    padding-top: 16px;
+  }
+}
+
+/* ===== Responsive HP: popup Ubah password ===== */
+@media (max-width: 520px) {
+  .pr-modal {
+    max-height: calc(100dvh - 24px);
+    border-radius: 14px;
+  }
+  .pr-modal .pr-head {
+    padding: 16px 18px;
+  }
+  .pr-modal .pr-head h3 {
+    font-size: 17px;
+  }
+  .pr-modal .pr-head p {
+    font-size: 12px;
+    line-height: 1.5;
+  }
+  .pr-modal .pr-body {
+    gap: 12px;
+    padding: 16px 18px;
+  }
+  .pr-modal .pr-label {
+    font-size: 12px;
+  }
+  .pr-modal .pr-input {
+    height: 42px;
+    font-size: 16px; /* iPhone tidak auto-zoom saat mengetik */
+  }
+  /* Placeholder lebih kecil supaya kalimat panjang tetap terbaca */
+  .pr-modal .pr-input::placeholder {
+    font-size: 12.5px;
+  }
+  .pr-modal .pr-err {
+    font-size: 12px;
+  }
+
+  /* Tombol Batal & Simpan password sama lebar, teks 1 baris */
+  .pr-modal .pr-foot {
+    flex-wrap: nowrap;
+    gap: 10px;
+    padding: 14px 18px;
+  }
+  .pr-modal .pr-btn {
+    flex: 1;
+    height: 42px;
+    padding: 0 10px;
+    font-size: 14px;
+    white-space: nowrap;
+  }
+}

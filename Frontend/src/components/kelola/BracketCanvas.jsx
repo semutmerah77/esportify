@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import BracketIcon from "./BracketIcon";
 
 // Ukuran kartu & kolom (px)
@@ -258,6 +258,12 @@ function BracketCanvas({
     const w = wrapRef.current?.clientWidth;
     if (w) setZoom(clamp(Math.min(1, (w - 12) / layout.width)));
   };
+
+  // HP / layar sempit: bracket otomatis "Sesuaikan" saat dibuka atau saat jumlah babak berubah
+  useEffect(() => {
+    if (window.matchMedia("(max-width: 640px)").matches) fit();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [layout.width]);
 
   return (
     <div className="kl-bk">

@@ -100,39 +100,11 @@ function SectionHead({ id, title, sub, linkTo, linkText, onLink }) {
   );
 }
 
-/* Judul + subjudul rata tengah, pakai inline style supaya
-   tidak bergantung pada landing.css (tidak bisa kalah oleh rule lain). */
 function CenterHead({ title, sub }) {
   return (
-    <div
-      style={{
-        display: "flex",
-        flexDirection: "column",
-        alignItems: "center",
-        textAlign: "center",
-        width: "100%",
-      }}
-    >
-      <h2
-        style={{
-          margin: 0,
-          fontSize: 30,
-          fontWeight: 700,
-          textAlign: "center",
-        }}
-      >
-        {title}
-      </h2>
-      <p
-        style={{
-          margin: "8px 0 0",
-          maxWidth: 640,
-          textAlign: "center",
-          color: "var(--ld-tx2, #94a3b8)",
-        }}
-      >
-        {sub}
-      </p>
+    <div className="ld-head-c">
+      <h2>{title}</h2>
+      <p>{sub}</p>
     </div>
   );
 }

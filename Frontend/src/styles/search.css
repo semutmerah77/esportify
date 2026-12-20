@@ -643,7 +643,7 @@
 }
 
 /* ---------- Responsive ---------- */
-/* CHANGED: 4 kolom (desktop) -> 3 -> 2 -> 1 */
+/* 4 kolom (desktop) -> 3 -> 2 (tablet & HP, kartu diperkecil) */
 @media (max-width: 1280px) {
   .ct-grid {
     grid-template-columns: repeat(3, 1fr);
@@ -662,10 +662,193 @@
 }
 @media (max-width: 600px) {
   .ct-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
   }
   .ct-panel {
     padding: 18px;
+  }
+}
+
+/* HP: grid tetap 2 kolom, isi kartu diperkecil */
+@media (max-width: 480px) {
+  .ct-page .admin-title {
+    font-size: 22px;
+  }
+
+  /* Kolom cari + tombol Cari + Filter muat satu baris */
+  .ct-search {
+    flex-wrap: nowrap;
+    gap: 8px;
+    margin-bottom: 16px;
+  }
+  .ct-search-field {
+    flex: 1 1 auto;
+  }
+  .ct-search-field input {
+    height: 42px;
+    padding-left: 38px;
+    font-size: 16px; /* iPhone tidak auto-zoom */
+  }
+  .ct-search-field .icon {
+    left: 12px;
+  }
+  .ct-search .ct-btn {
+    flex: none;
+    height: 42px;
+    padding: 0 14px;
+  }
+  /* Tombol Filter jadi ikon saja (badge jumlah filter tetap tampil) */
+  .ct-search .ct-btn-o {
+    gap: 4px;
+    padding: 0 12px;
+    font-size: 0;
+  }
+
+  /* Chip filter aktif */
+  .ct-chips {
+    gap: 6px;
+    margin-bottom: 16px;
+  }
+  .ct-chip {
+    height: 28px;
+    font-size: 12px;
+  }
+
+  /* Panel filter */
+  .ct-panel {
+    padding: 14px;
+  }
+  .ct-col {
+    gap: 12px;
+  }
+  .ct-panel-grid {
+    gap: 12px;
+  }
+  .ct-panel-foot .ct-btn {
+    flex: 1;
+  }
+
+  /* Judul daftar */
+  .ct-list-title {
+    margin-bottom: 12px;
+    font-size: 17px;
+  }
+
+  /* Kartu */
+  .ct-grid {
+    gap: 10px;
+  }
+  .ct-card {
+    gap: 7px;
+    padding: 8px;
+    border-radius: 10px;
+  }
+  .ct-poster {
+    border-radius: 6px;
+  }
+  .ct-poster-fb .icon {
+    width: 32px;
+    height: 32px;
+  }
+  .ct-tag {
+    padding: 1px 6px;
+    font-size: 10px;
+  }
+  .ct-tag-game {
+    top: 6px;
+    left: 6px;
+    max-width: calc(100% - 12px);
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .ct-tag-type {
+    right: 6px;
+    bottom: 6px;
+  }
+  /* Label status pindah ke kiri bawah supaya tidak menabrak label game */
+  .ct-tag-status {
+    top: auto;
+    right: auto;
+    bottom: 6px;
+    left: 6px;
+    max-width: calc(100% - 64px);
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .ct-meta {
+    gap: 4px;
+    font-size: 11px;
+  }
+  .ct-meta .icon {
+    width: 13px;
+    height: 13px;
+  }
+  .ct-meta-date {
+    gap: 4px;
+  }
+  .ct-meta-date .ct-ext-inline {
+    padding: 1px 6px;
+    font-size: 10px;
+  }
+  .ct-title {
+    font-size: 13px;
+  }
+  .ct-loc span {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  /* Hadiah & biaya disusun atas-bawah supaya angka tidak bertabrakan */
+  .ct-stats {
+    flex-direction: column;
+    gap: 4px;
+  }
+  .ct-right {
+    text-align: left;
+  }
+  .ct-stats span,
+  .ct-slot span {
+    font-size: 10px;
+  }
+  .ct-stats b,
+  .ct-slot b {
+    font-size: 12px;
+  }
+  .ct-bar {
+    height: 4px;
+    margin-top: 4px;
+  }
+  .ct-card .ct-btn {
+    height: 32px;
+    padding: 0 8px;
+    font-size: 12px;
+  }
+
+  /* Skeleton, kosong, & paginasi */
+  .ct-skel {
+    min-height: 260px;
+  }
+  .ct-state {
+    padding: 40px 14px;
+  }
+  .ct-state h3 {
+    font-size: 16px;
+  }
+  .ct-state p {
+    font-size: 13px;
+  }
+  .ct-pager {
+    gap: 6px;
+    margin-top: 24px;
+  }
+  .ct-pager button,
+  .ct-pager-gap {
+    min-width: 34px;
+    height: 34px;
+    font-size: 13px;
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -674,5 +857,57 @@
   }
   .ct-btn {
     transition: none;
+  }
+}
+
+/* ===== HP: kartu turnamen lebih pendek ===== */
+@media (max-width: 480px) {
+  /* Poster lebih pendek */
+  .ct-poster {
+    aspect-ratio: 4 / 3;
+  }
+
+  /* Tanggal satu baris bersama ikonnya (terpotong "..." kalau kepanjangan) */
+  .ct-meta-date {
+    flex-wrap: nowrap;
+    min-width: 0;
+  }
+  .ct-meta-date > span:not(.ct-ext-group) {
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .ct-meta-date .icon {
+    flex: none;
+  }
+
+  /* Hadiah & biaya kembali berdampingan, label terpotong kalau kepanjangan */
+  .ct-stats {
+    flex-direction: row;
+    gap: 6px;
+  }
+  .ct-stats > div {
+    min-width: 0;
+  }
+  .ct-right {
+    text-align: right;
+  }
+  .ct-stats span {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .ct-stats b {
+    font-size: 11.5px;
+    white-space: nowrap;
+  }
+
+  /* Jarak antar isi lebih rapat */
+  .ct-card {
+    gap: 6px;
+  }
+  .ct-card .ct-btn {
+    height: 30px;
   }
 }

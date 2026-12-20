@@ -310,3 +310,89 @@
     order: 3;
   }
 }
+
+/* ===== Responsive HP: kartu notifikasi ===== */
+@media (max-width: 640px) {
+  .nt-back {
+    margin-bottom: 14px;
+  }
+  .nt-title-page {
+    margin-bottom: 14px;
+    font-size: 21px;
+  }
+
+  /* Tab & Tandai semua dibaca */
+  .nt-toolbar {
+    gap: 10px;
+    margin-bottom: 12px;
+  }
+  .nt-tab {
+    height: 32px;
+    padding: 0 14px;
+    font-size: 13px;
+  }
+  .nt-markall {
+    font-size: 13px;
+  }
+
+  .nt-panel {
+    padding: 12px;
+    border-radius: 14px;
+  }
+  .nt-group {
+    margin-bottom: 20px;
+  }
+  .nt-group h2 {
+    margin-bottom: 10px;
+    font-size: 11px;
+  }
+
+  /* Kartu: isi memakai lebar penuh, tanggal di pojok kanan atas */
+  .nt-card {
+    display: block;
+    padding: 12px 12px 12px 28px;
+  }
+  .nt-dot {
+    top: 19px;
+    left: 12px;
+    transform: none;
+  }
+  .nt-main {
+    gap: 3px;
+  }
+  .nt-title {
+    flex-wrap: wrap;
+    gap: 6px;
+    padding-right: 64px; /* ruang untuk tanggal */
+  }
+  .nt-title b {
+    font-size: 13.5px;
+    line-height: 1.4;
+  }
+  .nt-meta {
+    font-size: 11.5px;
+  }
+  .nt-msg {
+    font-size: 12.5px;
+    line-height: 1.5;
+  }
+  .nt-time {
+    position: absolute;
+    top: 13px;
+    right: 12px;
+    font-size: 11px;
+  }
+  /* Ikon panah › disembunyikan (kartu tetap bisa diklik) */
+  .nt-card > svg,
+  .nt-card > .icon {
+    display: none;
+  }
+
+  /* Popup keterangan */
+  .nt-dialog {
+    padding: 22px 18px 18px;
+  }
+  .nt-dialog p {
+    font-size: 14px;
+  }
+}

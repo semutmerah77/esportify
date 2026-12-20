@@ -30,7 +30,7 @@ function Obrolan() {
     );
 
   return (
-    <div className="ch-page">
+    <div className={`ch-page ${id ? "in-chat" : ""}`}>
       <h1 className="ch-title">Obrolan</h1>
 
       <div className={`ch-card ${id ? "has-chat" : ""}`}>
