@@ -313,17 +313,11 @@ Route::middleware('auth:sanctum')->group(function () {
                 'mySquads'
             ]);
 
-            // Detail Squad
+            // Detail Squad + win rate maksimal 3 game terbaru (PB-21)
             Route::get('/squad/{id}', [
-                SquadController::class,
-                'show'
-            ]);
-
-            // PB-21: Win Rate Squad (semua Player, dari Detail Squad)
-            Route::get('/squad/{id}/win-rate', [
                 LihatWinRateSquadController::class,
-                'getWinRateSquad'
-            ])->whereNumber('id');
+                'getDetailSquad'
+            ]);
 
             Route::get('/squad/{id}/win-rate/detail', [
                 LihatWinRateSquadController::class,
