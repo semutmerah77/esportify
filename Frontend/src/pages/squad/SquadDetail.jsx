@@ -24,7 +24,6 @@ import {
 import "../../styles/squad.css";
 
 const createdText = (value) => {
-  // BE: "YYYY-MM-DD HH:mm:ss" -> format ISO agar terbaca di semua browser
   const d = new Date(String(value ?? "").replace(" ", "T"));
   return Number.isNaN(d.getTime())
     ? "-"
@@ -39,26 +38,23 @@ function SquadDetail() {
   const [squad, setSquad] = useState(null);
   const [missing, setMissing] = useState(false);
   const [loadError, setLoadError] = useState("");
-  const [joining, setJoining] = useState(false); // dialog konfirmasi gabung
+  const [joining, setJoining] = useState(false);
   const [joinError, setJoinError] = useState("");
-  // Dari notifikasi permintaan bergabung (?tab=permintaan): langsung buka daftar permintaan
   const [requestsOpen, setRequestsOpen] = useState(
     () => new URLSearchParams(location.search).get("tab") === "permintaan",
   );
   const [leaving, setLeaving] = useState(false);
   const [editing, setEditing] = useState(false);
   const [inviting, setInviting] = useState(false);
-  const [kicking, setKicking] = useState(null); // anggota yang akan dikeluarkan
+  const [kicking, setKicking] = useState(null);
   const [kickError, setKickError] = useState("");
-  const [promoting, setPromoting] = useState(null); // anggota yang akan dijadikan Leader
+  const [promoting, setPromoting] = useState(null);
   const [promoteError, setPromoteError] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [toast, setToast] = useState(""); // pesan gagal
-  // Popup berhasil. Bisa dibawa dari halaman lain lewat navigate(..., { state: { notice } })
+  const [toast, setToast] = useState("");
   const [notice, setNotice] = useState(location.state?.notice || "");
 
-  // Hapus state navigasi supaya popup tidak muncul lagi saat halaman dimuat ulang
   useEffect(() => {
     if (location.state?.notice)
       navigate(location.pathname, { replace: true, state: null });
@@ -116,17 +112,15 @@ function SquadDetail() {
 
   const apiId = squad.squadId ?? squad.id;
 
-  // Muat ulang detail (anggota, jumlah, permintaan_saya, undangan_saya, status roster terkunci)
   const reload = async () => {
     try {
       const fresh = await getSquadDetail(id);
       if (fresh) setSquad(fresh);
     } catch {
-      /* biarkan data lama */
+      return;
     }
   };
 
-  // Kirim permintaan bergabung (setelah konfirmasi)
   const handleJoin = async () => {
     setBusy(true);
     setJoinError("");
@@ -136,14 +130,13 @@ function SquadDetail() {
       setNotice(res.message || "Permintaan bergabung berhasil dikirim.");
       await reload();
     } catch (err) {
-      if (err.status === 422) reload(); // status berubah (mis. sudah diundang / sudah mengajukan)
+      if (err.status === 422) reload();
       setJoinError(err.message || "Gagal mengirim permintaan.");
     } finally {
       setBusy(false);
     }
   };
 
-  // Terima / tolak undangan dari halaman detail squad
   const handleInviteAnswer = async (accept) => {
     if (!squad.myInvite) return;
     setBusy(true);
@@ -159,7 +152,6 @@ function SquadDetail() {
     }
   };
 
-  // Setelah PUT berhasil: ambil ulang detail supaya data (termasuk logo_url baru) akurat
   const handleSaved = async () => {
     setEditing(false);
     try {
@@ -181,7 +173,6 @@ function SquadDetail() {
         state: { notice: res.message },
       });
     } catch (err) {
-      // 422: masih di roster turnamen -> pesan BE tampil di dialog, status kunci disegarkan
       if (err.status === 422) reload();
       setError(err.message || "Gagal keluar dari squad.");
       setBusy(false);
@@ -199,7 +190,7 @@ function SquadDetail() {
     setKickError("");
     try {
       const res = await kickMember(apiId, kicking.playerId);
-      setSquad(res.squad); // detail terbaru dari BE (anggota & jumlah sudah ter-update)
+      setSquad(res.squad);
       closeKick();
       setNotice(res.message || "Anggota berhasil dikeluarkan.");
     } catch (err) {
@@ -215,14 +206,13 @@ function SquadDetail() {
     setPromoteError("");
   };
 
-  // Alihkan kepemimpinan: Leader lama menjadi anggota biasa, tampilan dirender ulang dari data BE
   const handlePromote = async () => {
     if (!promoting) return;
     setBusy(true);
     setPromoteError("");
     try {
       const res = await transferLeader(apiId, promoting.playerId);
-      setSquad(res.squad); // is_leader sudah false -> tombol Leader hilang
+      setSquad(res.squad);
       closePromote();
       setNotice(res.message || "Anggota berhasil dijadikan Leader.");
     } catch (err) {
@@ -234,9 +224,6 @@ function SquadDetail() {
   };
 
   const role = squad.viewerRole;
-  // Tandai anggota yang sedang login (dicocokkan lewat username)
-  // locked: false -> kunci tidak lagi berlaku untuk seluruh squad (undang/terima tetap aktif);
-  // kunci per pemain ada di members[].rosterLocked dan myRosterLocked.
   const view = {
     ...squad,
     members: squad.members.map((m) => ({
@@ -321,7 +308,7 @@ function SquadDetail() {
       </section>
 
       <h2 className="sqd-title">Performa Squad</h2>
-      <SquadPerformance squadId={apiId} />
+      <SquadPerformance squadId={apiId} winRates={squad.winrates} />
 
       <SquadMembers
         squad={view}

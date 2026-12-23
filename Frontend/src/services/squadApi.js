@@ -1,36 +1,34 @@
 import { apiRequest, ApiError } from "./httpClient";
+import { mapWinRateGames } from "./squadPerformanceApi";
 
-export const SQUAD_CAPACITY = 10; // BE: maks_anggota = 10 untuk semua squad
+export const SQUAD_CAPACITY = 10;
 export const SEARCH_PAGE_SIZE = 8;
 export const MY_PAGE_SIZE = 5;
 
-// Nama field BE -> nama field yang dipakai form/komponen
 const FIELD_MAP = {
   nama_squad: "name",
   deskripsi: "description",
   logo_squad: "logo",
 };
 
-// Objek Squad dari BE (ringkas atau detail) -> bentuk yang dipakai komponen
 export function mapSquad(s) {
   return {
-    id: s.kode_squad, // tampil sebagai #ID dan dipakai di link /squad/:id
+    id: s.kode_squad,
     squadId: s.id_squad,
     name: s.nama_squad,
     description: s.deskripsi ?? "",
     logo: s.logo_url || null,
-    icon: "shield", // fallback kalau logo kosong / gagal dimuat
+    icon: "shield",
     tone: "blue",
     members: s.jumlah_anggota,
     capacity: s.maks_anggota,
     full: s.is_full,
-    role: s.peran === "anggota" ? "member" : (s.peran ?? null), // "leader" | "member" | null
+    role: s.peran === "anggota" ? "member" : (s.peran ?? null),
     status: s.status_squad,
     createdAt: s.created_at,
   };
 }
 
-// 422 Laravel -> Error dengan .errors = { name, description, logo } (pesan pertama tiap field)
 function toFormError(err) {
   if (err instanceof ApiError && err.status === 422) {
     const errors = {};
@@ -46,14 +44,11 @@ function toFormError(err) {
   return err;
 }
 
-// GET /api/squad-saya (squad aktif milik player, terbaru di atas)
 export async function getMySquads() {
   const res = await apiRequest("/squad-saya");
   return (res?.data ?? []).map(mapSquad);
 }
 
-// GET /api/squad-saya lengkap dengan meta (R1.03: maks 10 Squad aktif per Player).
-// Satu request yang sama dengan getMySquads, hanya meta ikut dibaca.
 export async function getMySquadsOverview() {
   const res = await apiRequest("/squad-saya");
   const meta = res?.meta ?? {};
@@ -62,14 +57,13 @@ export async function getMySquadsOverview() {
     items,
     activeCount: Number(meta.jumlah_squad_aktif ?? items.length),
     maxSquads: Number(meta.maks_squad ?? 10),
-    canCreate: meta.bisa_buat_squad !== false, // default boleh kalau meta belum ada
+    canCreate: meta.bisa_buat_squad !== false,
   };
 }
 
 export const SQUAD_LIMIT_MESSAGE =
   "Kamu sudah tergabung di 10 Squad. Keluar dari salah satu Squad untuk membuat Squad baru.";
 
-// POST /api/squad (multipart). Nama, deskripsi, dan logo wajib.
 export async function createSquad({ name, description, logoFile }) {
   const form = new FormData();
   form.append("nama_squad", name.trim());
@@ -83,21 +77,16 @@ export async function createSquad({ name, description, logoFile }) {
   }
 }
 
-// ===== Pencarian (PB-03) =====
-// GET /api/squad?q= (q kosong = semua squad aktif, urut nama A-Z; squad arsip tidak tampil).
-// q boleh nama squad atau kode squad, boleh diawali "#". Pagination diatur FE.
 export async function searchSquads(query = "") {
   const q = String(query).trim();
   const path = q ? `/squad?q=${encodeURIComponent(q)}` : "/squad";
   const res = await apiRequest(path);
   return {
     items: (res?.data ?? []).map(mapSquad),
-    message: res?.message || "", // "Hasil tidak ditemukan." saat kosong
+    message: res?.message || "",
   };
 }
 
-// GET /api/players?q=<username> (q wajib; maks. 20 hasil, urut A-Z; pemain yang login tidak ikut).
-// message: "Hasil tidak ditemukan." / "Masukkan username untuk mencari Player."
 export async function searchPlayers(query = "") {
   const q = String(query).trim();
   if (!q) return { items: [], message: "" };
@@ -112,19 +101,14 @@ export async function searchPlayers(query = "") {
   };
 }
 
-// ===== Detail squad =====
 const roleOf = (peran) => (peran === "leader" ? "leader" : "member");
 
-// Objek detail BE -> bentuk yang dipakai halaman detail.
-// viewerRole: "leader" | "member" | "guest" (bukan anggota).
 function mapDetail(d) {
   return {
     ...mapSquad(d),
     viewerRole: d.is_leader ? "leader" : d.is_anggota ? "member" : "guest",
-    // Roster lock per pemain: true bila user yang login masuk roster pendaftaran
-    // turnamen (menunggu/diterima) dari squad ini -> tidak bisa keluar squad.
     myRosterLocked: d.roster_terkunci_saya === true,
-    pendingRequests: d.jumlah_permintaan_menunggu ?? 0, // angka untuk Leader (null bila bukan Leader)
+    pendingRequests: d.jumlah_permintaan_menunggu ?? 0,
     myRequest: d.permintaan_saya
       ? {
           id: d.permintaan_saya.id_permintaan,
@@ -144,21 +128,20 @@ function mapDetail(d) {
       avatar: a.avatar_url || null,
       joinedAt: a.tanggal_bergabung,
       role: roleOf(a.peran),
-      isMe: false, // diisi halaman dari akun yang login
-      // Roster lock per pemain: terkunci hanya bila ada di roster pendaftaran squad ini
+      isMe: false,
       rosterLocked: a.roster_terkunci === true,
       rosterTournaments: (a.turnamen_roster ?? []).map((t) => ({
         id: t.id_turnamen,
         name: t.nama_turnamen,
       })),
     })),
-    // Selalu [] sampai Sprint 3 (PB-18, PB-19, PB-20): tampilan memakai keadaan kosong.
-    winrates: [],
+    winrates: mapWinRateGames(
+      d.win_rate ?? d.winrate ?? d.win_rate_squad ?? d.daftar_win_rate,
+    ).slice(0, 3),
     badges: { tier: "", verified: "0/0", items: [] },
   };
 }
 
-// GET /api/squad/:id (id = kode_squad atau id_squad). 404 -> null.
 export async function getSquadDetail(id) {
   let res;
   try {
@@ -170,7 +153,6 @@ export async function getSquadDetail(id) {
   return mapDetail(res.data);
 }
 
-// POST /api/squad/:id + _method=PUT (hanya Leader). Kirim field yang berubah saja.
 export async function updateSquad(id, { name, description, logoFile } = {}) {
   const form = new FormData();
   form.append("_method", "PUT");
@@ -188,10 +170,6 @@ export async function updateSquad(id, { name, description, logoFile } = {}) {
   }
 }
 
-// ===== Permintaan bergabung & undangan (PB-04) =====
-// Format tanggal BE: "YYYY-MM-DD HH:mm:ss"
-
-// POST /api/squad/:id/permintaan (player bukan anggota). 201.
 export async function requestJoin(id) {
   const res = await apiRequest(`/squad/${encodeURIComponent(id)}/permintaan`, {
     method: "POST",
@@ -199,7 +177,6 @@ export async function requestJoin(id) {
   return { message: res.message, requestId: res.data?.id_permintaan };
 }
 
-// GET /api/squad/:id/permintaan (Leader). Urut dari yang paling lama mengajukan.
 export async function getJoinRequests(id) {
   const res = await apiRequest(`/squad/${encodeURIComponent(id)}/permintaan`);
   return {
@@ -210,11 +187,10 @@ export async function getJoinRequests(id) {
       avatar: r.avatar_url || null,
       createdAt: r.created_at,
     })),
-    message: res?.message || "", // "Belum ada permintaan bergabung." saat kosong
+    message: res?.message || "",
   };
 }
 
-// POST /api/squad/:id/permintaan/:requestId/terima | /tolak (Leader)
 export async function acceptJoinRequest(id, requestId) {
   const res = await apiRequest(
     `/squad/${encodeURIComponent(id)}/permintaan/${encodeURIComponent(requestId)}/terima`,
@@ -230,7 +206,6 @@ export async function rejectJoinRequest(id, requestId) {
   return { message: res.message };
 }
 
-// POST /api/squad/:id/undangan (Leader). Body: id_player (diambil dari hasil searchPlayers).
 export async function invitePlayer(id, playerId) {
   const form = new FormData();
   form.append("id_player", playerId);
@@ -241,15 +216,11 @@ export async function invitePlayer(id, playerId) {
   return { message: res.message };
 }
 
-// GET /api/squad/:id/undangan (Leader): id player yang undangannya masih menunggu.
 export async function getSentInvitations(id) {
   const res = await apiRequest(`/squad/${encodeURIComponent(id)}/undangan`);
   return (res?.data ?? []).map((i) => i.id_player);
 }
 
-// ===== Keanggotaan (PB-02) =====
-// Catatan: pesan lama "Squad Sedang Mengikuti Turnamen, Roster Terkunci." sudah tidak dipakai BE.
-// Dibiarkan diekspor supaya komponen lama yang masih mengimpornya tidak error (selalu false).
 export function isRosterLocked(err) {
   return (
     err instanceof ApiError &&
@@ -258,21 +229,17 @@ export function isRosterLocked(err) {
   );
 }
 
-// POST /api/squad/:id/keluar. Leader keluar -> leader baru otomatis; anggota terakhir -> squad arsip.
-// 422 bila pemain masih ada di roster turnamen (pesan dari BE ditampilkan apa adanya).
 export async function leaveSquad(id) {
   const res = await apiRequest(`/squad/${encodeURIComponent(id)}/keluar`, {
     method: "POST",
   });
   return {
     message: res.message,
-    status: res.data?.status_squad, // "aktif" | "arsip"
-    newLeader: res.data?.leader_baru ?? null, // null | { id_player, username }
+    status: res.data?.status_squad,
+    newLeader: res.data?.leader_baru ?? null,
   };
 }
 
-// DELETE /api/squad/:id/anggota/:playerId (hanya Leader). Mengembalikan detail squad terbaru.
-// 422 bila anggota masih ada di roster turnamen.
 export async function kickMember(id, playerId) {
   const res = await apiRequest(
     `/squad/${encodeURIComponent(id)}/anggota/${encodeURIComponent(playerId)}`,
@@ -281,9 +248,6 @@ export async function kickMember(id, playerId) {
   return { message: res.message, squad: mapDetail(res.data) };
 }
 
-// POST /api/squad/:id/leader (hanya Leader). Leader lama tetap menjadi anggota biasa.
-// Boleh walau roster terkunci (juga untuk/oleh anggota terkunci).
-// Mengembalikan detail squad terbaru (is_leader pemanggil sudah false).
 export async function transferLeader(id, playerId) {
   const form = new FormData();
   form.append("id_player", playerId);
@@ -294,9 +258,6 @@ export async function transferLeader(id, playerId) {
   return { message: res.message, squad: mapDetail(res.data) };
 }
 
-// ===== Inbox undangan (player) =====
-// GET /api/undangan-saya -> bentuk yang dipakai InviteInboxModal.
-// Jumlah undangan menunggu = items.length (sama dengan meta.jumlah_menunggu).
 export async function getInvitations() {
   const res = await apiRequest("/undangan-saya");
   return (res?.data ?? []).map((i) => ({
@@ -307,8 +268,6 @@ export async function getInvitations() {
   }));
 }
 
-// POST /api/undangan/:id/terima | /tolak
-// Error "Undangan dihapus" (squad penuh / tidak aktif) dan 404 -> err.removed = true (kartu dihapus dari Inbox).
 export async function respondInvitation(id, accept) {
   const path = `/undangan/${encodeURIComponent(id)}/${accept ? "terima" : "tolak"}`;
   try {

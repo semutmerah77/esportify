@@ -5,7 +5,6 @@ import { mapReportInfo } from "./reportApi";
 const wait = (ms = 400) => new Promise((resolve) => setTimeout(resolve, ms));
 const API_ORIGIN = API_BASE_URL ? new URL(API_BASE_URL).origin : "";
 
-// Data contoh hanya untuk mode development tanpa login (VITE_SKIP_AUTH)
 const skipProfile = {
   id: 0,
   username: "James",
@@ -13,14 +12,9 @@ const skipProfile = {
   avatar: null,
   bio: "Hallo Bruh!!",
   gender: "Laki-laki",
-  trophies: { gold: 3, silver: 1, bronze: 0 },
+  trophies: { gold: 3, silver: 1, bronze: 0, won: [] },
 };
 
-// ASSUMPTION: avatar bisa URL lengkap atau path. Path relatif digabung dengan
-// alamat server. Kalau backend memakai /storage, ubah di sini saja.
-// PERUBAHAN: awalan "public/" dan "storage/" di path dibuang dulu, supaya tidak
-// jadi /storage/storage/... atau /storage/public/... (path dari DB kadang
-// tersimpan dengan awalan itu).
 const toAvatarUrl = (value) => {
   if (!value) return null;
 
@@ -35,15 +29,23 @@ const toAvatarUrl = (value) => {
   return `${API_ORIGIN}/storage/${path}`;
 };
 
-// ASSUMPTION: nama field belum dikonfirmasi. Data player bisa ada di objek "player".
-// PERUBAHAN: ikut membaca avatar_url kalau backend memakai nama itu.
+const mapWonTournament = (t) => ({
+  id: Number(t.id_turnamen),
+  name: t.nama_turnamen ?? "-",
+  game: t.game?.nama_game ?? "",
+  gameAvatar: t.game?.avatar_url ? toAvatarUrl(t.game.avatar_url) : null,
+  squad: t.nama_squad ?? "",
+  rankLabel: t.label_peringkat ?? "",
+  playedAt: t.jadwal_main ?? null,
+});
 
-// piala individu: { gold, silver, bronze } (PB-23)
 const mapTrophies = (p) => ({
   gold: Number(p?.gold ?? 0),
   silver: Number(p?.silver ?? 0),
   bronze: Number(p?.bronze ?? 0),
+  won: (p?.turnamen_dimenangkan ?? []).map(mapWonTournament),
 });
+
 const mapProfile = (d) => {
   const player = d.player ?? {};
   return {
@@ -59,7 +61,6 @@ const mapProfile = (d) => {
   };
 };
 
-// GET /api/profile (profil player)
 export async function getProfile() {
   if (SKIP_AUTH) {
     await wait();
@@ -69,15 +70,10 @@ export async function getProfile() {
   return mapProfile(response?.data ?? response);
 }
 
-// GET /api/players/{id}/profil (PB-23). Hanya 1 request: squad & piala sudah termasuk.
-// Cache sederhana per id_player supaya buka ulang profil yang sama tidak request lagi.
-// Error 404 dilempar apa adanya (err.status === 404): tampilan "Player tidak ditemukan", tanpa retry.
 const playerCache = new Map();
 
 export async function getPlayerProfile(id) {
   const key = String(id);
-  if (playerCache.has(key)) return playerCache.get(key);
-
   if (SKIP_AUTH) {
     await wait();
     return {
@@ -87,7 +83,7 @@ export async function getPlayerProfile(id) {
       bio: "Bang, ayo mabar!",
       gender: "laki-laki",
       squads: [],
-      trophies: { gold: 3, silver: 1, bronze: 2 },
+      trophies: { gold: 3, silver: 1, bronze: 2, won: [] },
       isSelf: false,
     };
   }
@@ -108,7 +104,6 @@ export async function getPlayerProfile(id) {
     })),
     trophies: mapTrophies(d.piala),
     isSelf: d.profil_sendiri === true,
-    // PB-10: id_user dipakai untuk POST /akun/{id_user}/laporkan
     userId: d.id_user ?? null,
     report: mapReportInfo(d.laporan),
   };
@@ -116,14 +111,12 @@ export async function getPlayerProfile(id) {
   return data;
 }
 
-// Perbarui data profil di cache (mis. setelah melaporkan akun)
 export function updateCachedPlayer(id, patch) {
   const key = String(id);
   const cur = playerCache.get(key);
   if (cur) playerCache.set(key, { ...cur, ...patch });
 }
 
-// PUT /api/profile
 async function putProfile(payload) {
   if (SKIP_AUTH) {
     await wait();
@@ -134,7 +127,6 @@ async function putProfile(payload) {
 
 export const updateUsername = (username) => putProfile({ username });
 
-// ASSUMPTION: body dan nilai jenis kelamin belum dikonfirmasi backend
 export const updateBio = (bio) => putProfile({ bio });
 export const updateGender = (gender) => putProfile({ jenis_kelamin: gender });
 
@@ -149,8 +141,6 @@ export const changePassword = ({
     password_confirmation: confirmPassword,
   });
 
-// Upload foto: POST multipart + _method=PUT (Laravel tidak membaca file dari PUT asli).
-// Mengembalikan URL sementara di mode skip, selain itu null (ambil ulang lewat getProfile).
 export async function uploadAvatar(file) {
   if (SKIP_AUTH) {
     await wait();
@@ -163,8 +153,6 @@ export async function uploadAvatar(file) {
   return null;
 }
 
-// GET /api/admin/profile
-// Respons: { data: { id_admin, id_user, username, email } }
 export async function getAdminProfile() {
   if (SKIP_AUTH) {
     await wait();
@@ -182,12 +170,10 @@ export async function getAdminProfile() {
     userId: d.id_user,
     username: d.username,
     email: d.email,
-    // ASSUMPTION: avatar_url belum ada di kontrak admin
     avatar: d.avatar_url ?? toAvatarUrl(d.avatar),
   };
 }
 
-// ASSUMPTION: sama seperti player (POST multipart + _method=PUT)
 export async function uploadAdminAvatar(file) {
   if (SKIP_AUTH) {
     await wait();
@@ -197,11 +183,9 @@ export async function uploadAdminAvatar(file) {
   form.append("_method", "PUT");
   form.append("avatar", file);
   await apiRequest("/admin/profile", { method: "POST", body: form });
-  return null; // ambil ulang lewat getAdminProfile
+  return null;
 }
 
-// PUT /api/admin/profile
-// ASSUMPTION: body belum dikonfirmasi (kontrak terpotong). Ubah di sini saja.
 async function putAdminProfile(payload) {
   if (SKIP_AUTH) {
     await wait();

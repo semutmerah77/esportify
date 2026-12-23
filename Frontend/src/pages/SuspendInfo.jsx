@@ -5,27 +5,30 @@ import Icon from "../components/icon";
 import { clearSuspendInfo, readSuspendInfo } from "../services/suspendStore";
 import { shortDate } from "../utils/shortDate";
 import "../styles/report.css";
+import "../styles/suspend-stopped-tournaments.css";
 
-// PB-12 (TSK-133, R17.13) + PB-14: halaman informasi suspend saat akun yang disuspend mencoba login.
-// Status banding: belum mengajukan (tombol Ajukan Banding) / Menunggu / Ditolak.
+const mapStoppedTournament = (t, i) => ({
+  key: t.id_turnamen ?? i,
+  name: t.nama_turnamen ?? t.nama ?? "-",
+  reason: t.alasan_penghentian ?? t.alasan ?? "",
+});
+
 function SuspendInfo() {
   const navigate = useNavigate();
   const location = useLocation();
   const info = location.state?.suspend ?? readSuspendInfo();
-  // Popup "Banding terkirim" setelah kembali dari form banding
   const [sent, setSent] = useState(location.state?.sent === true);
 
-  // Dibuka langsung tanpa data suspend: kembali ke login
   if (!info) return <Navigate to="/login" replace />;
 
   const forever = info.selamanya === true || !info.tanggal_berakhir;
   const appeal = info.banding ?? null;
   const appealStatus = String(appeal?.status_banding ?? "").toLowerCase();
-  // PB-19: banding turnamen ditolak -> tampilkan alasan, tanpa tombol banding
   const tourAppeal = info.banding_turnamen ?? null;
   const tourRejected =
     String(tourAppeal?.status_banding ?? "").toLowerCase() === "ditolak";
-  const canAppeal = !appeal && !tourRejected && info.boleh_banding === true;
+  const canAppeal = info.boleh_banding === true;
+  const stopped = (info.turnamen_dihentikan ?? []).map(mapStoppedTournament);
 
   const backToLogin = () => {
     clearSuspendInfo();
@@ -34,7 +37,6 @@ function SuspendInfo() {
 
   const closeSent = () => {
     setSent(false);
-    // Hapus tanda "sent" agar popup tidak muncul lagi saat refresh / kembali
     navigate(location.pathname, { replace: true, state: { suspend: info } });
   };
 
@@ -83,20 +85,39 @@ function SuspendInfo() {
           </p>
         )}
 
-        <div className="sp-appeal">
-          <b>Status banding</b>
-          {!appeal && !tourRejected && (
-            <p className="sp-muted">Belum mengajukan banding</p>
-          )}
+        {stopped.length > 0 && (
+          <div className="sp-stopped">
+            <b>Turnamen yang Dihentikan</b>
+            <ul className="sp-stopped-list">
+              {stopped.map((t) => (
+                <li key={t.key}>
+                  <span className="sp-stopped-name">{t.name}</span>
+                  <p className="sp-stopped-reason">{t.reason || "-"}</p>
+                </li>
+              ))}
+            </ul>
+            <p className="sp-stopped-info">
+              <Icon name="info" size={14} />
+              <span>
+                Peserta turnamen akan menghubungi kamu untuk meminta
+                pertanggungjawaban.
+              </span>
+            </p>
+          </div>
+        )}
 
-          {!appeal && tourRejected && (
-            <>
-              <span className="sp-chip red">Banding turnamen ditolak</span>
-              <small className="sp-label">Alasan penolakan</small>
-              <p className="sp-reason">{tourAppeal.alasan_penolakan || "-"}</p>
-              <p className="sp-small">Keputusan ini bersifat final.</p>
-            </>
-          )}
+        {tourRejected && (
+          <div className="sp-appeal">
+            <b>Banding turnamen</b>
+            <span className="sp-chip red">Ditolak</span>
+            <small className="sp-label">Alasan penolakan</small>
+            <p className="sp-reason">{tourAppeal.alasan_penolakan || "-"}</p>
+          </div>
+        )}
+
+        <div className="sp-appeal">
+          <b>Status banding akun</b>
+          {!appeal && <p className="sp-muted">Belum mengajukan banding</p>}
 
           {appealStatus === "menunggu" && (
             <>
