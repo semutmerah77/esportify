@@ -130,12 +130,15 @@ class LaporanObjekController extends Controller
     public static function infoLaporan(string $jenisObjek, int $idObjek, ?int $idPlayer, bool $berhak): array
     {
         $laporanSaya = LaporanObjek::getLaporanSaya($idPlayer, $jenisObjek, $idObjek);
+        // Revisi UAT: hanya laporan yang masih ditinjau yang menahan laporan baru
+        $masihDitinjau = $laporanSaya && in_array($laporanSaya->status_laporan, LaporanObjek::STATUS_AKTIF, true);
 
         return [
-            'bisa_melaporkan' => $berhak && !$laporanSaya,
-            'dilaporkan_saya' => (bool) $laporanSaya,
+            'bisa_melaporkan' => $berhak && !$masihDitinjau,
+            'dilaporkan_saya' => $masihDitinjau,
+            // status laporan terakhir (Menunggu / Menunggu Banding / Ditindaklanjuti / Ditolak), null jika belum pernah
             'status_laporan_saya' => $laporanSaya?->status_laporan,
-            'keterangan_laporan' => $laporanSaya ? self::keteranganTelahMelaporkan($jenisObjek) : null,
+            'keterangan_laporan' => $masihDitinjau ? self::keteranganTelahMelaporkan($jenisObjek) : null,
         ];
     }
 
@@ -188,6 +191,12 @@ class LaporanObjekController extends Controller
             }
 
             $laporan = DB::transaction(function () use ($player, $jenisObjek, $idObjek, $kategori, $keterangan, $daftarPath) {
+                // Revisi UAT: tanpa unique index → kunci baris pelapor & cek ulang agar klik ganda tidak membuat 2 laporan aktif
+                Player::whereKey($player->id_player)->lockForUpdate()->first();
+                if (LaporanObjek::sudahMelaporkan($player->id_player, $jenisObjek, $idObjek)) {
+                    throw new UniqueConstraintViolationException('mysql', '', [], new \RuntimeException('Laporan aktif sudah ada.'));
+                }
+
                 // SD: create(id_pelapor, jenis_objek, id_objek, kategori_laporan, keterangan, bukti)
                 $laporan = LaporanObjek::create([
                     'id_pelapor' => $player->id_player,

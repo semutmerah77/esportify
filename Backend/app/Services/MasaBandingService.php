@@ -112,8 +112,8 @@ class MasaBandingService
             $sanksi->berlakukan();
         }
 
-        // SD: hentikanTurnamenAktif(id_user)
-        $daftarTurnamen = Turnamen::hentikanTurnamenAktif($idUser);
+        // SD: hentikanTurnamenAktif(id_user) — Revisi UAT: alasan_penghentian = alasan sanksi
+        $daftarTurnamen = Turnamen::hentikanTurnamenAktif($idUser, $sanksi->alasan);
 
         // SD: suspend(id_user, tingkat_sanksi)
         User::suspend($idUser, $sanksi->tingkat_sanksi);

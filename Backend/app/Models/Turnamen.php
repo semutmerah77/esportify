@@ -24,6 +24,8 @@ class Turnamen extends Model
         'jadwal_pendaftaran_tutup_baru',
         'jadwal_main_baru',
         'waktu_mulai_koreksi',
+        'alasan_penghentian',
+        'tanggal_dihentikan',
     ];
 
     protected $casts = [
@@ -32,6 +34,7 @@ class Turnamen extends Model
         'jadwal_pendaftaran_tutup_baru' => 'datetime',
         'jadwal_main_baru' => 'datetime',
         'waktu_mulai_koreksi' => 'datetime',
+        'tanggal_dihentikan' => 'datetime',
     ];
 
     /**
@@ -195,12 +198,19 @@ class Turnamen extends Model
     }
 
     /**
-     * SD Tinjau Laporan Turnamen: hentikan() — R17.03, R17.05.
+     * SD Tinjau Laporan Turnamen: hentikan(alasan_penghentian) — R17.03, R17.05.
      * Seluruh aktivitas turnamen dihentikan, final, tanpa pengembalian dana melalui sistem.
+     * Revisi UAT: alasan_penghentian (alasan sanksi penyelenggara) & tanggal_dihentikan disimpan
+     * untuk halaman suspend penyelenggara dan Turnamen Saya peserta.
      */
-    public function hentikan(): void
+    public function hentikan(?string $alasanPenghentian = null): void
     {
-        $this->update(['status' => self::STATUS_DIHENTIKAN, 'status_sebelumnya' => null]);
+        $this->update([
+            'status' => self::STATUS_DIHENTIKAN,
+            'status_sebelumnya' => null,
+            'alasan_penghentian' => $alasanPenghentian !== null ? mb_substr($alasanPenghentian, 0, 500) : null,
+            'tanggal_dihentikan' => now(),
+        ]);
     }
 
     /**
@@ -208,7 +218,7 @@ class Turnamen extends Model
      * Menghentikan semua turnamen aktif (pendaftaran/berlangsung/Dalam Peninjauan) yang diselenggarakan user tersebut.
      * Mengembalikan daftar turnamen yang dihentikan (untuk notifikasi peserta).
      */
-    public static function hentikanTurnamenAktif(int $idUser): array
+    public static function hentikanTurnamenAktif(int $idUser, ?string $alasanPenghentian = null): array
     {
         // Revisi PB-18/PB-19: termasuk turnamen yang sedang Dalam Peninjauan (masa banding turnamen)
         $daftarTurnamen = static::with('pengajuan:id_pengajuan,nama_turnamen,nama_penyelenggara,nomor_telepon_penyelenggara')
@@ -218,10 +228,34 @@ class Turnamen extends Model
             ->get();
 
         foreach ($daftarTurnamen as $turnamen) {
-            $turnamen->hentikan();
+            $turnamen->hentikan($alasanPenghentian);
         }
 
         return $daftarTurnamen->all();
+    }
+
+    /**
+     * Revisi UAT — SD Ajukan Banding Akun / Ajukan Banding Akun Lanjutan:
+     * getTurnamenDihentikanByPenyelenggara(id_user) : array.
+     * SELECT turnamen JOIN pengajuan_turnamen WHERE penyelenggara = id_user AND status = 'dihentikan'.
+     * Ditampilkan di halaman informasi suspend (peserta akan menghubungi penyelenggara).
+     */
+    public static function getTurnamenDihentikanByPenyelenggara(int $idUser): array
+    {
+        return static::with('pengajuan:id_pengajuan,nama_turnamen')
+            ->where('status', self::STATUS_DIHENTIKAN)
+            ->milikUser($idUser)
+            ->orderByDesc('tanggal_dihentikan')
+            ->orderByDesc('id_turnamen')
+            ->get()
+            ->map(fn (Turnamen $t) => [
+                'id_turnamen' => $t->id_turnamen,
+                'nama_turnamen' => $t->pengajuan?->nama_turnamen,
+                'alasan_penghentian' => $t->alasan_penghentian,
+                'tanggal_dihentikan' => $t->tanggal_dihentikan?->toDateTimeString(),
+            ])
+            ->values()
+            ->all();
     }
 
     // ==========================================

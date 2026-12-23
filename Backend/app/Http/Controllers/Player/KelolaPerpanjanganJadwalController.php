@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Player;
 
 use App\Http\Controllers\Controller;
+use App\Models\Notification;
 use App\Models\Turnamen;
 use App\Services\PendaftaranTurnamenService;
 use App\Services\PerpanjanganJadwalService;
@@ -24,8 +25,9 @@ class KelolaPerpanjanganJadwalController extends Controller
 
     /**
      * GET /turnamen-kelolaan/{id}/perpanjangan-jadwal
+     * SD Perpanjang Jadwal: lihatInfoPerpanjangan(id_turnamen)
      */
-    public function show(Request $request, $id)
+    public function lihatInfoPerpanjangan(Request $request, $id)
     {
         [$turnamen, $error] = $this->turnamenKelolaan($request, $id);
         if ($error) {
@@ -46,9 +48,10 @@ class KelolaPerpanjanganJadwalController extends Controller
 
     /**
      * PUT /turnamen-kelolaan/{id}/perpanjangan-jadwal
+     * SD Perpanjang Jadwal: perpanjangJadwal(id_turnamen, tutup_baru, main_baru)
      * Body: jadwal_pendaftaran_tutup_baru, jadwal_main_baru, konfirmasi
      */
-    public function update(Request $request, $id)
+    public function perpanjangJadwal(Request $request, $id)
     {
         [$turnamen, $error] = $this->turnamenKelolaan($request, $id);
         if ($error) {
@@ -103,6 +106,9 @@ class KelolaPerpanjanganJadwalController extends Controller
         }
 
         [$terkunci, $dampak] = $hasil;
+
+        // Revisi UAT — SD: buatNotifikasiTurnamenDiperpanjang(turnamen), hanya setelah jadwal tersimpan
+        Notification::buatNotifikasiTurnamenDiperpanjang($terkunci->fresh('pengajuan'));
 
         $pesan = 'Jadwal turnamen berhasil diperpanjang.';
         if ($dampak['pendaftaran_dibuka_kembali']) {
