@@ -67,7 +67,7 @@ class ProfileController extends Controller
                 'sometimes',
                 'required',
                 'string',
-                'max:255',
+                'max:50',
                 Rule::unique('users', 'username')
                     ->ignore($user->id_user, 'id_user'),
             ],
@@ -105,6 +105,8 @@ class ProfileController extends Controller
                 // Revisi Asprak: aturan password kuat yang sama dengan Registrasi & Lupa Password
                 new PasswordKuat($request->input('password_confirmation')),
             ],
+        ], [
+            'username.max' => 'Username maksimal 50 karakter.',
         ]);
 
         // Verifikasi password lama jika Player ingin mengganti password.

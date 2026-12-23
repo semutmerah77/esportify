@@ -268,7 +268,9 @@ class PengajuanTurnamenController extends Controller
     public function reject(Request $request, $id)
     {
         $validated = $request->validate([
-            'alasan_admin' => ['required', 'string'],
+            'alasan_admin' => ['required', 'string', 'max:5000'],
+        ], [
+            'alasan_admin.max' => 'Alasan maksimal 5.000 karakter.',
         ]);
 
         $admin = $request->user()->admin;
@@ -321,7 +323,9 @@ class PengajuanTurnamenController extends Controller
     public function requestRevision(Request $request, $id)
     {
         $validated = $request->validate([
-            'alasan_admin' => ['required', 'string'],
+            'alasan_admin' => ['required', 'string', 'max:5000'],
+        ], [
+            'alasan_admin.max' => 'Alasan maksimal 5.000 karakter.',
         ]);
 
         $admin = $request->user()->admin;

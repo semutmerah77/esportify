@@ -41,7 +41,7 @@ class UserManagementController extends Controller
             'username' => [
                 'required',
                 'string',
-                'max:255',
+                'max:50',
                 Rule::unique('users', 'username'),
             ],
             'email' => [
@@ -62,6 +62,8 @@ class UserManagementController extends Controller
                 Rule::exists('roles', 'name')
                     ->where('guard_name', 'web'),
             ],
+        ], [
+            'username.max' => 'Username maksimal 50 karakter.',
         ]);
 
         // Membuat user, memberikan role, dan membuat profil
@@ -148,7 +150,7 @@ class UserManagementController extends Controller
                 'sometimes',
                 'required',
                 'string',
-                'max:255',
+                'max:50',
                 Rule::unique('users', 'username')->ignore(
                     $user->id_user,
                     'id_user'
@@ -170,6 +172,8 @@ class UserManagementController extends Controller
                 'string',
                 Rule::in(['aktif', 'nonaktif']),
             ],
+        ], [
+            'username.max' => 'Username maksimal 50 karakter.',
         ]);
 
         if (empty($validated)) {
