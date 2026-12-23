@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\DB;
 
 class PendaftaranTurnamen extends Model
 {
@@ -173,13 +174,17 @@ class PendaftaranTurnamen extends Model
         ];
     }
 
-    /** SD: getDaftarPencapaianSquad(id_squad) — riwayat turnamen selesai + peringkat_akhir. */
+    /**
+     * SD: getDaftarPencapaianSquad(id_squad) — riwayat turnamen selesai + peringkat_akhir.
+     * Revisi UAT: tiap item + anggota roster turnamen itu (JOIN anggota_pendaftaran_turnamen, players, users),
+     * bukan anggota Squad saat ini (anggota yang sudah keluar Squad tetap tampil).
+     */
     public static function getDaftarPencapaianSquad(int $idSquad)
     {
         return self::daftarPencapaian($idSquad);
     }
 
-    /** SD: getPencapaianSquadByGame(id_squad, id_game) */
+    /** SD: getPencapaianSquadByGame(id_squad, id_game) — sama, difilter per game (+ anggota roster). */
     public static function getPencapaianSquadByGame(int $idSquad, int $idGame)
     {
         return self::daftarPencapaian($idSquad, $idGame);
@@ -195,24 +200,71 @@ class PendaftaranTurnamen extends Model
     /** SD: getPrestasiByPlayer(id_player) — Gold = Juara 1, Silver = Juara 2, Bronze = Juara 3. */
     public static function getPrestasiByPlayer(int $idPlayer): array
     {
-        $baris = AnggotaPendaftaranTurnamen::query()
-            ->join('pendaftaran_turnamen as pt', 'pt.id_pendaftaran', '=', 'anggota_pendaftaran_turnamen.id_pendaftaran')
-            ->join('turnamen as t', 't.id_turnamen', '=', 'pt.id_turnamen')
-            ->where('anggota_pendaftaran_turnamen.id_player', $idPlayer)
-            ->where('pt.status_pendaftaran', 'diterima')
-            ->where('t.status', Turnamen::STATUS_SELESAI)
-            ->whereIn('pt.peringkat_akhir', [1, 2, 3])
+        $baris = static::prestasiPlayer($idPlayer)
             ->selectRaw('SUM(CASE WHEN pt.peringkat_akhir = 1 THEN 1 ELSE 0 END) as gold')
             ->selectRaw('SUM(CASE WHEN pt.peringkat_akhir = 2 THEN 1 ELSE 0 END) as silver')
             ->selectRaw('SUM(CASE WHEN pt.peringkat_akhir = 3 THEN 1 ELSE 0 END) as bronze')
             ->toBase()
             ->first();
 
+        // Revisi UAT: daftar turnamen yang dimenangkan (Juara 1–3 saja), dari data yang sama
+        $turnamenDimenangkan = static::prestasiPlayer($idPlayer)
+            ->join('pengajuan_turnamen as pg', 'pg.id_pengajuan', '=', 't.id_pengajuan')
+            ->leftJoin('games as g', 'g.id_game', '=', 'pg.id_game')
+            ->leftJoin('squad as s', 's.id_squad', '=', 'pt.id_squad')
+            ->select([
+                't.id_turnamen',
+                'pg.nama_turnamen',
+                'pg.id_game',
+                'g.nama_game',
+                'g.avatar as avatar_game',
+                'pt.id_squad',
+                's.nama_squad',
+                'pt.peringkat_akhir',
+            ])
+            ->selectRaw('COALESCE(t.jadwal_main_baru, t.jadwal_main, pg.jadwal_main) as jadwal_main_aktif')
+            ->orderByDesc('jadwal_main_aktif')
+            ->orderByDesc('t.id_turnamen')
+            ->toBase()
+            ->get()
+            ->map(fn ($r) => [
+                'id_turnamen' => (int) $r->id_turnamen,
+                'nama_turnamen' => $r->nama_turnamen,
+                'game' => [
+                    'id_game' => $r->id_game !== null ? (int) $r->id_game : null,
+                    'nama_game' => $r->nama_game,
+                    'avatar_url' => $r->avatar_game ? asset('storage/' . $r->avatar_game) : null,
+                ],
+                'id_squad' => (int) $r->id_squad,
+                'nama_squad' => $r->nama_squad,
+                'peringkat_akhir' => (int) $r->peringkat_akhir,
+                'label_peringkat' => 'Juara ' . (int) $r->peringkat_akhir,
+                'jadwal_main' => $r->jadwal_main_aktif,
+            ])
+            ->values()
+            ->all();
+
         return [
             'gold' => (int) ($baris->gold ?? 0),
             'silver' => (int) ($baris->silver ?? 0),
             'bronze' => (int) ($baris->bronze ?? 0),
+            'turnamen_dimenangkan' => $turnamenDimenangkan,
         ];
+    }
+
+    /**
+     * Roster Player pada turnamen selesai dengan pendaftaran diterima dan peringkat_akhir 1–3
+     * (dipakai jumlah piala & daftar turnamen yang dimenangkan).
+     */
+    private static function prestasiPlayer(int $idPlayer)
+    {
+        return AnggotaPendaftaranTurnamen::query()
+            ->join('pendaftaran_turnamen as pt', 'pt.id_pendaftaran', '=', 'anggota_pendaftaran_turnamen.id_pendaftaran')
+            ->join('turnamen as t', 't.id_turnamen', '=', 'pt.id_turnamen')
+            ->where('anggota_pendaftaran_turnamen.id_player', $idPlayer)
+            ->where('pt.status_pendaftaran', 'diterima')
+            ->where('t.status', Turnamen::STATUS_SELESAI)
+            ->whereIn('pt.peringkat_akhir', [1, 2, 3]);
     }
 
     private static function hitungJuara(int $idSquad, ?int $idGame = null): array
@@ -235,7 +287,7 @@ class PendaftaranTurnamen extends Model
 
     private static function daftarPencapaian(int $idSquad, ?int $idGame = null)
     {
-        return static::hasilAkhirSquad($idSquad, $idGame)
+        $daftar = static::hasilAkhirSquad($idSquad, $idGame)
             ->leftJoin('games as g', 'g.id_game', '=', 'pg.id_game')
             ->select([
                 'pendaftaran_turnamen.id_pendaftaran',
@@ -252,6 +304,27 @@ class PendaftaranTurnamen extends Model
             ->orderByDesc('t.id_turnamen')
             ->toBase()
             ->get();
+
+        // Revisi UAT: anggota roster yang dipilih saat pendaftaran turnamen tersebut
+        $anggota = DB::table('anggota_pendaftaran_turnamen as a')
+            ->join('pendaftaran_turnamen as p', 'p.id_pendaftaran', '=', 'a.id_pendaftaran')
+            ->join('players as pl', 'pl.id_player', '=', 'a.id_player')
+            ->join('users as u', 'u.id_user', '=', 'pl.id_user')
+            ->whereIn('a.id_pendaftaran', $daftar->pluck('id_pendaftaran'))
+            ->orderBy('a.id_anggota_pendaftaran')
+            ->get(['a.id_pendaftaran', 'a.id_player', 'u.username', 'pl.avatar', 'p.id_player as id_pendaftar', 'p.nickname_game'])
+            ->groupBy('id_pendaftaran');
+
+        return $daftar->each(function ($baris) use ($anggota) {
+            $baris->anggota = ($anggota[$baris->id_pendaftaran] ?? collect())->map(fn ($a) => [
+                'id_player' => (int) $a->id_player,
+                'username' => $a->username,
+                'avatar_url' => $a->avatar ? asset('storage/' . $a->avatar) : null,
+                // nickname_game tersimpan per pendaftaran (milik perwakilan/pendaftar), anggota lain null
+                'perwakilan' => (int) $a->id_player === (int) $a->id_pendaftar,
+                'nickname_game' => (int) $a->id_player === (int) $a->id_pendaftar ? $a->nickname_game : null,
+            ])->values()->all();
+        });
     }
 }
 ?>

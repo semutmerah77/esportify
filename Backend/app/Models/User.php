@@ -192,15 +192,16 @@ class User extends Authenticatable
 
     /**
      * Informasi untuk halaman informasi suspend (R17.13): sanksi Suspend aktif (getSanksiAktif)
-     * beserta status banding (getBandingBySanksi). boleh_banding = belum pernah mengajukan untuk sanksi ini.
+     * beserta status banding (getBandingBySanksi). boleh_banding = belum pernah mengajukan banding AKUN
+     * untuk sanksi ini (Revisi UAT: hanya tabel banding yang dicek, banding turnamen yang ditolak
+     * tidak menghalangi banding akun) + daftar turnamen yang dihentikan (getTurnamenDihentikanByPenyelenggara).
      */
     public function infoSuspend(): array
     {
         // SD: getSanksiAktif(id_user) → getBandingBySanksi(id_riwayat_sanksi)
         $sanksi = RiwayatSanksi::getSanksiAktif($this->id_user);
         $banding = $sanksi ? Banding::getBandingBySanksi($sanksi->id_riwayat_sanksi) : null;
-        // Revisi PB-18 (R17.13, R18.01): sanksi yang berlaku karena banding turnamen ditolak
-        // → tampilkan alasan penolakan banding turnamen, tanpa tombol Ajukan Banding
+        // Revisi PB-18: alasan penolakan banding turnamen tetap ditampilkan (informasi saja)
         $bandingTurnamen = $sanksi?->bandingTurnamen;
 
         return [
@@ -213,7 +214,10 @@ class User extends Authenticatable
             // null → tampilkan tombol Ajukan Banding; Menunggu / Ditolak → tanpa tombol
             'banding' => $banding?->formatStatus(),
             'banding_turnamen' => $bandingTurnamen?->formatStatus(),
-            'boleh_banding' => $sanksi !== null && $banding === null && $bandingTurnamen === null,
+            // Revisi UAT: hanya banding akun yang dicek (Banding::getBandingBySanksi)
+            'boleh_banding' => $sanksi !== null && $banding === null,
+            // Revisi UAT — SD Ajukan Banding Akun: getTurnamenDihentikanByPenyelenggara(id_user), [] jika tidak ada
+            'turnamen_dihentikan' => Turnamen::getTurnamenDihentikanByPenyelenggara($this->id_user),
         ];
     }
 

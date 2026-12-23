@@ -89,6 +89,8 @@ class Notification extends DatabaseNotification
     public const JENIS_BANDING_TURNAMEN_DITERIMA = 'banding_turnamen_diterima';
     public const JENIS_KOMUNITAS_DIHENTIKAN = 'komunitas_dihentikan';
     public const JENIS_HASIL_BANDING_KOMUNITAS = 'hasil_banding_komunitas';
+    // Revisi UAT — SD Perpanjang Jadwal
+    public const JENIS_TURNAMEN_DIPERPANJANG = 'turnamen_diperpanjang';
 
     /** R10.15: peran pengirim. */
     public const PENGIRIM_PENYELENGGARA = 'Penyelenggara';
@@ -156,6 +158,38 @@ class Notification extends DatabaseNotification
                 'tautan' => $berbayar ? "/turnamen/ikut/{$id}?tab=pengembalian" : "/turnamen/ikut/{$id}",
             ],
             "turnamen_dibatalkan:turnamen:{$id}"
+        );
+    }
+
+    /**
+     * Revisi UAT — SD Perpanjang Jadwal: buatNotifikasiTurnamenDiperpanjang(turnamen) : void.
+     * Dipanggil setelah terapkanPerpanjangan() berhasil. Penerima: anggota roster Squad pendaftar
+     * yang menunggu verifikasi dan yang sudah diterima. Setiap perpanjangan = notifikasi baru.
+     */
+    public static function buatNotifikasiTurnamenDiperpanjang(Turnamen $turnamen): void
+    {
+        $turnamen->loadMissing('pengajuan:id_pengajuan,nama_turnamen,nama_penyelenggara,jadwal_pendaftaran_tutup,jadwal_main');
+        $id = $turnamen->id_turnamen;
+        $tutupBaru = $turnamen->jadwalPendaftaranTutupAktif();
+        $mainBaru = $turnamen->jadwalMainAktif();
+        $format = fn ($waktu) => $waktu ? $waktu->translatedFormat('d F Y, H:i') : '-';
+
+        static::kirim(
+            static::penerimaPesertaDanPendaftar($id),
+            self::JENIS_TURNAMEN_DIPERPANJANG,
+            [
+                'judul' => 'Jadwal turnamen diperpanjang',
+                'pesan' => "Jadwal turnamen \"{$turnamen->pengajuan?->nama_turnamen}\" diperpanjang. "
+                    . "Pendaftaran ditutup {$format($tutupBaru)}, jadwal main {$format($mainBaru)}.",
+                'pengirim' => static::pengirimPenyelenggara($turnamen),
+                'terkait' => static::terkaitTurnamen($turnamen) + [
+                    'jadwal_pendaftaran_tutup_baru' => $tutupBaru?->toDateTimeString(),
+                    'jadwal_main_baru' => $mainBaru?->toDateTimeString(),
+                ],
+                'tautan' => "/turnamen/{$id}",
+            ],
+            // kunci memuat jadwal baru → perpanjangan berikutnya tetap dinotifikasikan
+            "turnamen_diperpanjang:turnamen:{$id}:" . $tutupBaru?->timestamp . ':' . $mainBaru?->timestamp
         );
     }
 

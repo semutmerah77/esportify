@@ -1020,12 +1020,12 @@ Route::middleware('auth:sanctum')->group(function () {
 
             Route::get('/turnamen-kelolaan/{id}/perpanjangan-jadwal', [
                 KelolaPerpanjanganJadwalController::class,
-                'show'
+                'lihatInfoPerpanjangan'
             ])->whereNumber('id');
 
             Route::put('/turnamen-kelolaan/{id}/perpanjangan-jadwal', [
                 KelolaPerpanjanganJadwalController::class,
-                'update'
+                'perpanjangJadwal'
             ])->whereNumber('id');
 
         });

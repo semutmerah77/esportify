@@ -95,15 +95,20 @@ class LaporanObjek extends Model
         return $this->hasMany(BuktiLaporan::class, 'id_laporan_objek', 'id_laporan_objek');
     }
 
+    /** Laporan yang masih ditinjau (belum diproses Admin Platform). */
+    public const STATUS_AKTIF = [self::STATUS_MENUNGGU, self::STATUS_MENUNGGU_BANDING];
+
     /**
      * SD Laporkan Komunitas/Turnamen/Akun: sudahMelaporkan(id_pelapor, jenis_objek, id_objek) — R15.05.
-     * Berlaku untuk laporan dengan status apa pun (laporan lama tidak di-reset).
+     * Revisi UAT: hanya laporan yang masih ditinjau (Menunggu / Menunggu Banding).
+     * Laporan yang sudah Ditolak / Ditindaklanjuti tidak menghalangi laporan baru atas objek yang sama.
      */
     public static function sudahMelaporkan(int $idPelapor, string $jenisObjek, int $idObjek): bool
     {
         return static::where('id_pelapor', $idPelapor)
             ->where('jenis_objek', $jenisObjek)
             ->where('id_objek', $idObjek)
+            ->whereIn('status_laporan', self::STATUS_AKTIF)
             ->exists();
     }
 
@@ -119,6 +124,8 @@ class LaporanObjek extends Model
         return static::where('id_pelapor', $idPelapor)
             ->where('jenis_objek', $jenisObjek)
             ->where('id_objek', $idObjek)
+            // Revisi UAT: pelapor bisa punya beberapa laporan atas objek yang sama → ambil yang terbaru
+            ->orderByDesc('id_laporan_objek')
             ->first(['id_laporan_objek', 'status_laporan', 'created_at']);
     }
 

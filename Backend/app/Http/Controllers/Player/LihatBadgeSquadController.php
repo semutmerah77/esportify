@@ -98,6 +98,8 @@ class LihatBadgeSquadController extends Controller
             'peringkat_akhir' => $peringkat,
             // null = ikut turnamen tetapi tidak juara
             'label_peringkat' => $peringkat !== null && $peringkat <= 3 ? "Juara {$peringkat}" : 'Peserta',
+            // Revisi UAT: anggota roster saat pendaftaran turnamen ini (bukan anggota Squad saat ini)
+            'anggota' => $baris->anggota ?? [],
         ];
     }
 

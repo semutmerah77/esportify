@@ -292,6 +292,21 @@ class TurnamenController extends Controller
         $slotTerisi = $turnamen->slotTerisi();
         $sisaSlot = max(0, (int) $pengajuan->slot - $slotTerisi);
 
+        $pendaftaranSaya = $this->pendaftaranSaya($request, $turnamen->id_turnamen);
+
+        // Revisi UAT — SD Lihat Daftar Peserta: alt [Status turnamen dihentikan]
+        // tampilkanInformasiTurnamenDihentikan → alasan penghentian + kontak penyelenggara
+        // (dari pengajuan_turnamen), hanya untuk peserta/pendaftar turnamen ini.
+        $informasiPenghentian = $turnamen->status === Turnamen::STATUS_DIHENTIKAN
+            && in_array($pendaftaranSaya['status_pendaftaran'] ?? null, ['menunggu', 'diterima'], true)
+            ? [
+                'alasan_penghentian' => $turnamen->alasan_penghentian,
+                'tanggal_dihentikan' => $turnamen->tanggal_dihentikan?->toDateTimeString(),
+                'nama_penanggung_jawab' => $pengajuan->nama_penyelenggara,
+                'nomor_telepon' => $pengajuan->nomor_telepon_penyelenggara,
+            ]
+            : null;
+
         return response()->json([
             'success' => true,
             'message' => 'Detail turnamen berhasil diambil.',
@@ -385,7 +400,10 @@ class TurnamenController extends Controller
                     ->isPenyelenggara($turnamen, $request->user()?->player),
 
                 // Pendaftaran aktif yang memuat Player login (null kalau belum).
-                'pendaftaran_saya' => $this->pendaftaranSaya($request, $turnamen->id_turnamen),
+                'pendaftaran_saya' => $pendaftaranSaya,
+
+                // Revisi UAT: null kecuali turnamen dihentikan & user peserta/pendaftar
+                'informasi_penghentian' => $informasiPenghentian,
             ],
         ]);
     }

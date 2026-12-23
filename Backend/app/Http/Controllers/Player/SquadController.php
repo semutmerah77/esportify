@@ -111,7 +111,11 @@ class SquadController extends Controller
         }
 
         $validated = $request->validate([
-            'nama_squad' => ['required', 'string', 'max:30', 'unique:squad,nama_squad'],
+            // Revisi UAT: nama Squad yang sudah diarsipkan (status_squad = 'disable') boleh dipakai lagi
+            'nama_squad' => [
+                'required', 'string', 'max:30',
+                Rule::unique('squad', 'nama_squad')->where(fn ($q) => $q->where('status_squad', '!=', 'disable')),
+            ],
             'logo_squad' => ['required', 'image', 'mimes:jpg,jpeg,png', 'max:2048'],
             'deskripsi' => ['required', 'string', 'max:100'],
         ], $this->pesanValidasi());
@@ -207,7 +211,11 @@ class SquadController extends Controller
         $validated = $request->validate([
             'nama_squad' => [
                 'sometimes', 'required', 'string', 'max:30',
-                Rule::unique('squad', 'nama_squad')->ignore($squad->id_squad, 'id_squad'),
+                // SD Edit Squad: where(nama_squad = nama_squad AND id_squad != id_squad
+                //   AND status_squad != 'disable')->exists() — nama Squad yang diarsipkan boleh dipakai lagi (revisi UAT)
+                Rule::unique('squad', 'nama_squad')
+                    ->ignore($squad->id_squad, 'id_squad')
+                    ->where(fn ($q) => $q->where('status_squad', '!=', 'disable')),
             ],
             'logo_squad' => ['sometimes', 'required', 'image', 'mimes:jpg,jpeg,png', 'max:2048'],
             'deskripsi' => ['sometimes', 'required', 'string', 'max:100'],

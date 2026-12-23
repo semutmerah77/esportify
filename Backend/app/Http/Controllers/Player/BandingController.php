@@ -55,10 +55,7 @@ class BandingController extends Controller
             return $this->gagal('Banding untuk sanksi ini sudah pernah diajukan.');
         }
 
-        // Revisi PB-18 (R17.17, R18.01): sanksi yang berlaku karena banding turnamen ditolak tidak dapat dibanding
-        if ($sanksi->bandingTurnamen()->exists()) {
-            return $this->gagal('Sanksi ini tidak dapat diajukan banding.');
-        }
+        // Revisi UAT: banding turnamen yang ditolak TIDAK menghalangi banding akun (hanya tabel banding yang dicek)
 
         // Hanya sanksi Suspend yang masih Berlaku dan sedang dijalani (R18.01)
         $sanksiAktif = RiwayatSanksi::getSanksiAktif($user->id_user);
