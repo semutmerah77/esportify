@@ -15,6 +15,22 @@ use Illuminate\Validation\ValidationException;
 
 class PengajuanTurnamenController extends Controller
 {
+    private const MAKS_NOMINAL = 9999999999;
+
+    private const MAKS_SLOT = 4294967295;
+
+    private const MAKS_TEKS = 5000;
+
+    private const PESAN_BATAS_MAKS = [
+        'total_hadiah.max' => 'Total hadiah maksimal Rp9.999.999.999.',
+        'rincian.*.nominal.max' => 'Nominal rincian pendanaan maksimal Rp9.999.999.999.',
+        'biaya_pendaftaran.max' => 'Biaya pendaftaran maksimal Rp9.999.999.999.',
+        'slot.max' => 'Slot maksimal 4.294.967.295.',
+        'deskripsi_turnamen.max' => 'Deskripsi turnamen maksimal 5.000 karakter.',
+        'deskripsi_lokasi.max' => 'Deskripsi lokasi maksimal 5.000 karakter.',
+        'rincian_pendanaan.max' => 'Rincian pendanaan maksimal 5.000 karakter.',
+    ];
+
     public function __construct(private BatasWaktuPengajuan $batasWaktu)
     {
     }
@@ -210,18 +226,18 @@ class PengajuanTurnamenController extends Controller
                 'integer',
                 'exists:kota,id_kota',
             ],
-            'deskripsi_lokasi' => ['nullable', 'string'],
+            'deskripsi_lokasi' => ['nullable', 'string', 'max:' . self::MAKS_TEKS],
             'min_roster' => ['required', 'integer', 'min:1', 'max:10'],
             'maks_roster' => ['required', 'integer', 'min:1', 'max:10'],
-            'slot' => ['required', 'integer', 'min:1'],
+            'slot' => ['required', 'integer', 'min:1', 'max:' . self::MAKS_SLOT],
             'jadwal_pendaftaran_tutup' => ['required', 'date'],
             'jadwal_main' => [
                 'required',
                 'date',
                 'after:jadwal_pendaftaran_tutup',
             ],
-            'deskripsi_turnamen' => ['required', 'string'],
-            'total_hadiah' => ['required', 'numeric', 'min:0'],
+            'deskripsi_turnamen' => ['required', 'string', 'max:' . self::MAKS_TEKS],
+            'total_hadiah' => ['required', 'numeric', 'min:0', 'max:' . self::MAKS_NOMINAL],
             'ktp' => [
                 'required',
                 'file',
@@ -231,7 +247,7 @@ class PengajuanTurnamenController extends Controller
             'setuju_pertanggungjawaban' => ['required', 'accepted'],
 
             // Kolom lama (narasi). Tidak lagi dikirim frontend, dibiarkan opsional.
-            'rincian_pendanaan' => ['nullable', 'string'],
+            'rincian_pendanaan' => ['nullable', 'string', 'max:' . self::MAKS_TEKS],
 
             'sumber_pendanaan' => ['required', 'array', 'min:1'],
             'sumber_pendanaan.*' => [
@@ -247,7 +263,7 @@ class PengajuanTurnamenController extends Controller
             'rincian' => ['required', 'array', 'min:2', 'max:20'],
             'rincian.*.peruntukanDana' => ['required', 'string', 'max:100'],
             'rincian.*.keterangan' => ['nullable', 'string', 'max:255'],
-            'rincian.*.nominal' => ['required', 'numeric', 'min:1'],
+            'rincian.*.nominal' => ['required', 'numeric', 'min:1', 'max:' . self::MAKS_NOMINAL],
 
             'hadiah_lainnya' => ['nullable', 'array', 'max:20'],
             'hadiah_lainnya.*.nama_hadiah' => ['required', 'string', 'max:150'],
@@ -262,6 +278,7 @@ class PengajuanTurnamenController extends Controller
                 'required_if:jenis_biaya,berbayar',
                 'numeric',
                 'min:0',
+                'max:' . self::MAKS_NOMINAL,
             ],
             'metode_pembayaran' => [
                 'nullable',
@@ -281,7 +298,7 @@ class PengajuanTurnamenController extends Controller
                 'string',
                 'max:50',
             ],
-        ]);
+        ], self::PESAN_BATAS_MAKS);
 
         $this->validateSponsorSelection(
             $validated['sumber_pendanaan'],
@@ -687,14 +704,14 @@ class PengajuanTurnamenController extends Controller
             ],
 
             'id_kota' => ['sometimes', 'nullable', 'integer', 'exists:kota,id_kota'],
-            'deskripsi_lokasi' => ['nullable', 'string'],
+            'deskripsi_lokasi' => ['nullable', 'string', 'max:' . self::MAKS_TEKS],
             'min_roster' => ['sometimes', 'required', 'integer', 'min:1', 'max:10'],
             'maks_roster' => ['sometimes', 'required', 'integer', 'min:1', 'max:10'],
-            'slot' => ['sometimes', 'required', 'integer', 'min:1'],
+            'slot' => ['sometimes', 'required', 'integer', 'min:1', 'max:' . self::MAKS_SLOT],
             'jadwal_pendaftaran_tutup' => ['sometimes', 'required', 'date'],
             'jadwal_main' => ['sometimes', 'required', 'date'],
-            'deskripsi_turnamen' => ['sometimes', 'required', 'string'],
-            'total_hadiah' => ['sometimes', 'required', 'numeric', 'min:0'],
+            'deskripsi_turnamen' => ['sometimes', 'required', 'string', 'max:' . self::MAKS_TEKS],
+            'total_hadiah' => ['sometimes', 'required', 'numeric', 'min:0', 'max:' . self::MAKS_NOMINAL],
 
             'ktp' => [
                 'sometimes',
@@ -706,7 +723,7 @@ class PengajuanTurnamenController extends Controller
             'setuju_pertanggungjawaban' => ['sometimes', 'accepted'],
 
             // Kolom lama (narasi). Tidak lagi dikirim frontend, dibiarkan opsional.
-            'rincian_pendanaan' => ['nullable', 'string'],
+            'rincian_pendanaan' => ['nullable', 'string', 'max:' . self::MAKS_TEKS],
 
             'sumber_pendanaan' => ['sometimes', 'required', 'array', 'min:1'],
             'sumber_pendanaan.*' => [
@@ -738,6 +755,7 @@ class PengajuanTurnamenController extends Controller
                 'required_with:rincian',
                 'numeric',
                 'min:1',
+                'max:' . self::MAKS_NOMINAL,
             ],
 
             'hadiah_lainnya' => ['sometimes', 'nullable', 'array', 'max:20'],
@@ -755,6 +773,7 @@ class PengajuanTurnamenController extends Controller
                 'required_if:jenis_biaya,berbayar',
                 'numeric',
                 'min:0',
+                'max:' . self::MAKS_NOMINAL,
             ],
 
             'metode_pembayaran' => [
@@ -771,7 +790,7 @@ class PengajuanTurnamenController extends Controller
             ],
 
             'no_rekening' => ['nullable', 'string', 'max:50'],
-        ]);
+        ], self::PESAN_BATAS_MAKS);
 
         $oldPoster = $pengajuan->poster;
         $oldKtp = $pengajuan->ktp;

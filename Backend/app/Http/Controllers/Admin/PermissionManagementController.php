@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Support\PermissionSistem;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -113,6 +114,13 @@ class PermissionManagementController extends Controller
             ], 422);
         }
 
+        if (PermissionSistem::bawaan($permission->name) && trim($validated['name'] ?? $permission->name) !== $permission->name) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Permission bawaan sistem tidak dapat diganti namanya karena dipakai oleh fitur aplikasi.',
+            ], 422);
+        }
+
         $permission->update([
             'name' => isset($validated['name'])
                 ? trim($validated['name'])
@@ -141,6 +149,12 @@ class PermissionManagementController extends Controller
             if (!$permission) {
                 return [
                     'status' => 'not_found',
+                ];
+            }
+
+            if (PermissionSistem::bawaan($permission->name)) {
+                return [
+                    'status' => 'bawaan',
                 ];
             }
 
@@ -182,6 +196,13 @@ class PermissionManagementController extends Controller
                 'success' => false,
                 'message' => 'Permission tidak ditemukan.',
             ], 404);
+        }
+
+        if ($result['status'] === 'bawaan') {
+            return response()->json([
+                'success' => false,
+                'message' => 'Permission bawaan sistem tidak dapat dihapus karena dipakai oleh fitur aplikasi.',
+            ], 422);
         }
 
         if ($result['status'] === 'used_by_role') {

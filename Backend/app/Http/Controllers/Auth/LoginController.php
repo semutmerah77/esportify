@@ -93,6 +93,7 @@ class LoginController extends Controller
                 'username' => $user->username,
                 'email' => $user->email,
                 'roles' => $user->getRoleNames(),
+                'permissions' => $user->getAllPermissions()->pluck('name')->values(),
                 'token' => $token,
                 'token_type' => 'Bearer',
                 // Revisi PB-19 (TSK-264, R17.19): FE menampilkan pop up masa banding turnamen bila tampilkan_popup = true

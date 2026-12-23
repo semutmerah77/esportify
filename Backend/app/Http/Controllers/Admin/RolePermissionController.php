@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Support\PermissionSistem;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use Illuminate\Support\Facades\DB;
@@ -61,6 +62,16 @@ class RolePermissionController extends Controller
                     ->where('guard_name', 'web'),
             ],
         ]);
+
+        if ($role->name === 'admin') {
+            $kurang = array_values(array_diff(PermissionSistem::WAJIB_ROLE_ADMIN, $validated['permissions']));
+            if ($kurang) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Permission ' . implode(', ', $kurang) . ' wajib tetap dimiliki role admin agar halaman Kelola Role & Permission tetap bisa dibuka.',
+                ], 422);
+            }
+        }
 
         $permissions = Permission::where('guard_name', 'web')
             ->whereIn('name', $validated['permissions'])

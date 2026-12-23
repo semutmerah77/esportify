@@ -59,6 +59,7 @@ class RolePermissionSeeder extends Seeder
             // Fase 3 PB-14 & PB-15: Banding & Dashboard Admin
             'tinjau_banding',
             'lihat_dashboard_admin',
+            'lihat_detail_turnamen',
         ];
 
         // Permission untuk Player
@@ -72,13 +73,10 @@ class RolePermissionSeeder extends Seeder
             'ubah_password',
 
             // Turnamen
-            'lihat_turnamen',
             'lihat_detail_turnamen',
             'ajukan_turnamen',
             'lihat_pengajuan_turnamen',
             'ubah_pengajuan_turnamen',
-            'ajukan_ulang_turnamen',
-            'ubah_turnamen',
 
             // Squad
             'lihat_squad',
@@ -95,7 +93,6 @@ class RolePermissionSeeder extends Seeder
             'daftar_turnamen',
             'lihat_pendaftaran_turnamen',
             'kelola_pendaftaran_turnamen',
-            'selesaikan_turnamen',
             'kelola_bracket',
             'lihat_bracket',
             'update_bracket',
