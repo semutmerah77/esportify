@@ -62,6 +62,13 @@ class ProfileController extends Controller
             ], 404);
         }
 
+        if ($request->filled('password') && !$user->can('ubah_password')) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Kamu tidak memiliki izin untuk mengganti password.',
+            ], 403);
+        }
+
         $validated = $request->validate([
             'username' => [
                 'sometimes',

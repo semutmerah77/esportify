@@ -57,5 +57,22 @@ return Application::configure(basePath: dirname(__DIR__))
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request, \Throwable $e) => $request->is('api/*') || $request->expectsJson()
         );
+
+        $exceptions->render(function (\Spatie\Permission\Exceptions\UnauthorizedException $e, Request $request) {
+            if (!$request->is('api/*') && !$request->expectsJson()) {
+                return null;
+            }
+
+            $permission = $e->getRequiredPermissions();
+
+            return response()->json([
+                'success' => false,
+                'message' => $permission
+                    ? 'Kamu tidak memiliki izin (permission) untuk mengakses fitur ini.'
+                    : 'Kamu tidak memiliki akses ke halaman ini.',
+                'kode' => $permission ? 'tidak_punya_permission' : 'tidak_punya_akses',
+                'permission' => $permission,
+            ], 403);
+        });
     })
     ->create();
