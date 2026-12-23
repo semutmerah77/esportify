@@ -9,6 +9,7 @@ import {
 } from "../../services/squadPerformanceApi";
 import "../../styles/squad.css";
 import "../../styles/squad-performance.css";
+import "../../styles/squad-achievement-roster.css";
 
 const PAGE_SIZE = 5;
 const TONE_BY_RANK = { 1: "gold", 2: "silver", 3: "bronze" };
@@ -59,8 +60,41 @@ function GameIcon() {
   );
 }
 
-// Halaman "Lihat Semua" badge: jumlah Juara 1-3 dan riwayat turnamen selesai yang diikuti Squad.
-// Dua request paralel saat halaman dibuka; filter game dan paging dikerjakan di FE.
+const CHIP_TONES = ["blue", "green", "purple", "gold", "red", "cyan"];
+
+const initialsOf = (name = "") =>
+  name
+    .replace(/[^a-zA-Z0-9 _]/g, "")
+    .split(/[\s_]+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((w) => w[0].toUpperCase())
+    .join("") || "?";
+
+const toneOf = (name = "") =>
+  CHIP_TONES[
+    [...name].reduce((sum, c) => sum + c.charCodeAt(0), 0) % CHIP_TONES.length
+  ];
+
+function RosterChip({ member }) {
+  return (
+    <li className="sar-chip" title={member.nickname || member.username}>
+      <span className={`sar-ava ${toneOf(member.username)}`}>
+        {initialsOf(member.username)}
+        {member.avatar && (
+          <img
+            src={member.avatar}
+            alt=""
+            loading="lazy"
+            onError={(e) => (e.currentTarget.style.display = "none")}
+          />
+        )}
+      </span>
+      {member.username}
+    </li>
+  );
+}
+
 function SquadAchievementList() {
   const { id } = useParams();
   const navigate = useNavigate();
@@ -90,7 +124,6 @@ function SquadAchievementList() {
     };
   }, [id]);
 
-  // Pilihan dropdown: game yang pernah diikuti (diambil dari riwayat yang sudah dimuat)
   const games = useMemo(() => {
     const map = new Map();
     (items ?? []).forEach((a) => map.set(a.game.id, a.game));
@@ -170,25 +203,38 @@ function SquadAchievementList() {
             ) : (
               <>
                 <ul className="sac-list">
-                  {visible.map((a) => (
-                    <li
-                      key={a.id}
-                      className={`sac-row ${TONE_BY_RANK[a.rank] ?? "none"}`}
-                    >
-                      <span className="sac-trophy">
-                        <Icon name="trophy" size={22} />
-                      </span>
-                      <div className="sac-main">
-                        <b title={a.name}>{a.name}</b>
-                        <span>
-                          <GameIcon /> {a.game.name}
+                  {visible.map((a) => {
+                    const hasRoster = a.members.length > 0;
+                    return (
+                      <li
+                        key={a.id}
+                        className={`sac-row ${TONE_BY_RANK[a.rank] ?? "none"} ${hasRoster ? "has-roster" : ""}`}
+                      >
+                        <span className="sac-trophy">
+                          <Icon name="trophy" size={22} />
                         </span>
-                      </div>
-                      <span className="sac-pill">
-                        <i /> {a.rankLabel}
-                      </span>
-                    </li>
-                  ))}
+                        <div className="sac-main">
+                          <b title={a.name}>{a.name}</b>
+                          <span>
+                            <GameIcon /> {a.game.name}
+                          </span>
+                        </div>
+                        <span className="sac-pill">
+                          <i /> {a.rankLabel}
+                        </span>
+                        {hasRoster && (
+                          <div className="sar-wrap">
+                            <small className="sar-label">Roster turnamen</small>
+                            <ul className="sar-chips">
+                              {a.members.map((m) => (
+                                <RosterChip key={m.id} member={m} />
+                              ))}
+                            </ul>
+                          </div>
+                        )}
+                      </li>
+                    );
+                  })}
                 </ul>
                 <SquadPager page={current} pages={pages} onChange={setPage} />
               </>

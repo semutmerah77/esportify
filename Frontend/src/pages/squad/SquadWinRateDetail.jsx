@@ -15,8 +15,6 @@ const toneOf = (pct) => (pct >= 100 ? "pink" : pct >= 80 ? "cyan" : "amber");
 const ratioText = (pct) =>
   pct >= 100 ? "100% Sempurna" : `${Number(pct.toFixed(1))}% Rasio Juara`;
 
-// Halaman "Lihat Semua" Winrate Squad: satu kartu per game yang pernah diikuti.
-// Data dimuat SEKALI saat halaman dibuka; filter game dan paging dikerjakan di FE (tanpa request baru).
 function SquadWinRateDetail() {
   const { id } = useParams();
   const navigate = useNavigate();
@@ -115,8 +113,7 @@ function SquadWinRateDetail() {
                     <div className="swr-score">
                       <b>{formatPercent(pct)}</b>
                       <small>
-                        ({g.totalFirst} Menang / {g.totalTournaments} Total
-                        Match)
+                        ({g.totalFirst} Juara 1 / {g.totalTournaments} Turnamen)
                       </small>
                     </div>
                   </div>
@@ -135,7 +132,7 @@ function SquadWinRateDetail() {
                   <div className="swr-tiles">
                     <div className="swr-tile">
                       <span>Total Turnamen Diikuti</span>
-                      <b>{g.totalTournaments} Match</b>
+                      <b>{g.totalTournaments} Turnamen</b>
                     </div>
                     <div className="swr-tile win">
                       <span>Total Juara 1 (Win)</span>

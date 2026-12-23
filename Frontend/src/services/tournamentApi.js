@@ -4,23 +4,18 @@ import { newSponsor } from "../utils/sponsor";
 import { newRincian, newRincianRows } from "../utils/rincian";
 import { newHadiah } from "../utils/hadiah";
 import { mapCancellationRequest } from "./tournamentCancellationApi";
+import { mapStopInfo } from "./tournamentManageApi";
 
-// Semua fungsi di file ini SELALU memakai backend (tanpa mock).
-// Respons player: { success, message, data }.
 const listOf = (response) => {
   const inner = response?.data ?? response;
   return Array.isArray(inner) ? inner : [];
 };
 
-// ASSUMPTION: ID sumber pendanaan. Hanya Dana Pribadi = 2 yang terkonfirmasi.
 const FUNDING_IDS = { sponsor: 1, dana_pribadi: 2, biaya_peserta: 3 };
 
 const toNum = (v) =>
   v === null || v === undefined || v === "" ? null : Number(v);
 
-// ----- Kelola Turnamen -----
-// GET /turnamen-kelolaan. Tiap item membawa indikator persiapan (sejajar "status"):
-// pendaftaran_ditutup, jumlah_menunggu, persiapan_tertunda, alasan_tertunda, pengingat_h1.
 export async function getManagedTournaments() {
   const response = await apiRequest("/turnamen-kelolaan");
   const list = listOf(response).map((t) => {
@@ -33,7 +28,6 @@ export async function getManagedTournaments() {
       status: String(t.status ?? "")
         .trim()
         .toLowerCase(),
-      // BE baru: pendaftaran_terbuka (false = "Pendaftaran Ditutup"); field lama tetap dipakai sebagai cadangan
       closed:
         (t.pendaftaran_terbuka ?? p.pendaftaran_terbuka) === false ||
         t.pendaftaran_ditutup === true,
@@ -59,8 +53,6 @@ export async function getManagedTournaments() {
   return list;
 }
 
-// ----- Status Pengajuan -----
-// GET /api/pengajuan-turnamen (terbaru di atas, tanpa pagination)
 export async function getSubmissions() {
   const response = await apiRequest("/pengajuan-turnamen");
   return listOf(response).map((s) => ({
@@ -71,8 +63,6 @@ export async function getSubmissions() {
   }));
 }
 
-// ----- Pilihan form Buat Turnamen -----
-// GET /api/public/games (publik)
 export async function getGameOptions() {
   const response = await apiRequest("/public/games");
   return listOf(response).map((g) => ({
@@ -81,7 +71,6 @@ export async function getGameOptions() {
   }));
 }
 
-// GET /api/provinsi dan /api/provinsi/{id}/kota (publik)
 export async function getProvinces() {
   const response = await apiRequest("/provinsi");
   return listOf(response).map((p) => ({
@@ -98,7 +87,6 @@ export async function getCities(provinceId) {
   }));
 }
 
-// ----- Helper sponsor -----
 const appendSponsors = (f, sponsors) =>
   sponsors.forEach((s, i) => {
     f.append(`sponsor[${i}][nama_sponsor]`, s.nama_sponsor.trim());
@@ -110,7 +98,6 @@ const sponsorSig = (list) =>
     list.map((s) => [s.nama_sponsor.trim(), s.kontak_sponsor.trim()]),
   );
 
-// ----- Helper rincian pendanaan -----
 const appendRincian = (f, list) =>
   list.forEach((r, i) => {
     f.append(`rincian[${i}][peruntukanDana]`, r.peruntukanDana.trim());
@@ -128,7 +115,6 @@ const rincianSig = (list) =>
     ]),
   );
 
-// ----- Helper hadiah lainnya -----
 const appendHadiah = (f, list) =>
   list.forEach((h, i) => {
     f.append(`hadiah_lainnya[${i}][nama_hadiah]`, h.nama_hadiah.trim());
@@ -139,8 +125,6 @@ const appendHadiah = (f, list) =>
 const hadiahSig = (list) =>
   JSON.stringify(list.map((h) => [h.nama_hadiah.trim(), h.keterangan.trim()]));
 
-// ----- Buat Turnamen -----
-// POST /api/pengajuan-turnamen (multipart/form-data)
 export async function submitTournament(v) {
   const f = new FormData();
   f.append("poster", v.poster);
@@ -155,7 +139,6 @@ export async function submitTournament(v) {
   f.append("id_game", String(v.gameId));
   f.append("tipe_turnamen", v.type);
 
-  // Offline: id_kota wajib. Online: tidak dikirim.
   if (v.type === "offline") {
     f.append("id_kota", String(Number(v.city)));
     if (v.address.trim()) f.append("deskripsi_lokasi", v.address.trim());
@@ -172,10 +155,8 @@ export async function submitTournament(v) {
   v.funding.forEach((key) =>
     f.append("sumber_pendanaan[]", String(FUNDING_IDS[key])),
   );
-  // Data sponsor hanya dikirim kalau Sponsor dipilih
   if (v.funding.includes("sponsor")) appendSponsors(f, v.sponsors);
 
-  // Rincian pendanaan (wajib)
   appendRincian(f, v.rincian);
 
   f.append("jenis_biaya", v.fee);
@@ -195,9 +176,7 @@ export async function submitTournament(v) {
   return apiRequest("/pengajuan-turnamen", { method: "POST", body: f });
 }
 
-// ----- Detail dan edit pengajuan (player) -----
 const SPLIT = ". Catatan: ";
-// alasan_admin satu field: "Pilihan. Catatan: isi" -> dua bagian untuk tampilan
 const parseReason = (text) => {
   const t = String(text ?? "");
   const i = t.indexOf(SPLIT);
@@ -220,7 +199,6 @@ const money = (v) =>
     ? ""
     : String(Math.round(Number(v)));
 
-// GET /api/pengajuan-turnamen/{id}. ASSUMPTION: nama field pembayaran/sponsor belum ada contohnya.
 export async function getSubmissionDetail(id) {
   const response = await apiRequest(`/pengajuan-turnamen/${id}`);
   const d = response?.data ?? response;
@@ -294,7 +272,6 @@ export async function getSubmissionDetail(id) {
   };
 }
 
-// Bentuk detail -> nilai awal form (sama dengan emptyForm di TournamentForm)
 export const detailToForm = (d) => ({
   poster: null,
   name: d.name,
@@ -332,7 +309,6 @@ export const detailToForm = (d) => ({
   agree: false,
 });
 
-// POST /api/pengajuan-turnamen/{id}/start-edit (tanpa body)
 export async function startEdit(id) {
   const response = await apiRequest(`/pengajuan-turnamen/${id}/start-edit`, {
     method: "POST",
@@ -345,8 +321,6 @@ export async function startEdit(id) {
     reason: d.alasan_admin ?? "",
   };
 }
-// POST /api/pengajuan-turnamen/{id}/cancel-edit (tanpa body)
-// keepalive dipakai saat tab ditutup/refresh supaya request tetap terkirim.
 export async function cancelEdit(id, { keepalive = false } = {}) {
   const response = await apiRequest(`/pengajuan-turnamen/${id}/cancel-edit`, {
     method: "POST",
@@ -356,7 +330,6 @@ export async function cancelEdit(id, { keepalive = false } = {}) {
   return { status: d?.status ?? "" };
 }
 
-// Simpan: POST + _method=PUT (multipart). Hanya field yang berubah yang dikirim.
 export async function updateSubmission(
   id,
   v,
@@ -390,7 +363,6 @@ export async function updateSubmission(
       f.append("deskripsi_lokasi", v.address.trim());
     }
   }
-  // Kirim keduanya kalau salah satu berubah, supaya backend membandingkan pasangan yang benar
   if (diff("minRoster") || diff("maksRoster")) {
     f.append("min_roster", String(Number(v.minRoster)));
     f.append("maks_roster", String(Number(v.maksRoster)));
@@ -400,13 +372,11 @@ export async function updateSubmission(
   put("jadwal_main", "matchDate");
   put("deskripsi_turnamen", "description", (s) => s.trim());
   put("total_hadiah", "prize", (s) => String(Number(s)));
-  // Hadiah lainnya: kirim hanya kalau berubah. Kosong = hapus semua.
   if (hadiahSig(v.hadiahLainnya) !== hadiahSig(initial.hadiahLainnya)) {
     if (v.hadiahLainnya.length > 0) appendHadiah(f, v.hadiahLainnya);
     else f.append("hadiah_lainnya", "");
   }
 
-  // Rincian: kirim ulang seluruh daftar hanya kalau ada yang berubah
   if (rincianSig(v.rincian) !== rincianSig(initial.rincian))
     appendRincian(f, v.rincian);
 
@@ -422,7 +392,6 @@ export async function updateSubmission(
     if (v.funding.includes("sponsor")) {
       appendSponsors(f, v.sponsors);
     } else {
-      // PENTING: kirim kosong supaya backend hapus sponsor lama
       f.append("sponsor", "");
     }
   }
@@ -450,8 +419,6 @@ export async function updateSubmission(
   return apiRequest(`/pengajuan-turnamen/${id}`, { method: "POST", body: f });
 }
 
-// GET /api/turnamen/{id} (wajib login). Id = id_turnamen, bukan id_pengajuan.
-// ASSUMPTION: relasi pendanaan/pembayaran/sponsor ada di dalam pengajuan.
 export async function getTournamentDetail(id) {
   const response = await apiRequest(`/turnamen/${id}`);
   const t = response?.data ?? response;
@@ -466,7 +433,7 @@ export async function getTournamentDetail(id) {
       .toLowerCase(),
     name: p.nama_turnamen ?? "-",
     game: p.game?.nama_game ?? "-",
-    extended: (t.jadwal_diperpanjang ?? p.jadwal_diperpanjang) === true, // badge "Jadwal diperpanjang"
+    extended: (t.jadwal_diperpanjang ?? p.jadwal_diperpanjang) === true,
     closed: (t.pendaftaran_terbuka ?? p.pendaftaran_terbuka) === false,
     organizer:
       p.nama_penyelenggara ?? t.penyelenggara?.nama_penyelenggara ?? "-",
@@ -474,7 +441,7 @@ export async function getTournamentDetail(id) {
     agencyName: p.nama_instansi ?? "",
     organizerUsername: p.username_penyelenggara ?? "",
     organizerAvatar: p.avatar_penyelenggara ?? null,
-    organizerPlayerId: toNum(t.id_player_penyelenggara), // PB-23: buka profil penyelenggara
+    organizerPlayerId: toNum(t.id_player_penyelenggara),
     posterUrl: p.poster_url ?? toMediaUrl(p.poster),
     type: String(p.tipe_turnamen ?? "").toLowerCase(),
     city: p.kota?.nama_kota ?? "",
@@ -497,5 +464,6 @@ export async function getTournamentDetail(id) {
       .map((s) => (typeof s === "string" ? s : s?.nama_sponsor))
       .filter(Boolean),
     paymentMethod: String(pay.metode_pembayaran ?? "").toLowerCase(),
+    stopInfo: mapStopInfo(t.informasi_penghentian),
   };
 }

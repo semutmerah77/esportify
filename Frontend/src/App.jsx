@@ -35,6 +35,7 @@ import PendaftaranDetail from "./pages/registration/PendaftaranDetail";
 import TurnamenSaya from "./pages/registration/TurnamenSaya";
 import KelolaTurnamen from "./pages/kelola/KelolaTurnamen";
 import PesertaTurnamen from "./pages/tournament/PesertaTurnamen";
+import TournamentRedirect from "./pages/tournament/TournamentRedirect";
 import TournamentCancellation from "./pages/kelola/TournamentCancellation";
 import AdminCancellationDetail from "./pages/admin/AdminCancellationDetail";
 import MyCommunities from "./pages/komunitas/MyCommunities";
@@ -68,15 +69,12 @@ function App() {
         <Route path="/akun-disuspend" element={<SuspendInfo />} />
         <Route path="/akun-disuspend/banding" element={<AppealForm />} />
 
-        {/* Publik: guest boleh melihat daftar turnamen.
-            Klik "Lihat Detail" akan diarahkan ke login oleh ProtectedRoute. */}
         <Route element={<UserLayout />}>
           <Route path="/turnamen/cari" element={<SearchTournaments />} />
           <Route path="/komunitas" element={<SearchCommunities />} />
           <Route path="/komunitas/:id" element={<CommunityProfile />} />
         </Route>
 
-        {/* Khusus user biasa: admin diarahkan ke /admin */}
         <Route element={<ProtectedRoute userOnly />}>
           <Route element={<UserLayout />}>
             <Route path="/home" element={<UserHome />} />
@@ -94,6 +92,7 @@ function App() {
             <Route path="/turnamen/kelola" element={<ManageTournaments />} />
             <Route path="/turnamen/:id/kelola" element={<KelolaTurnamen />} />
             <Route path="/turnamen/ikut/:id" element={<PesertaTurnamen />} />
+            <Route path="/turnamen/:id" element={<TournamentRedirect />} />
             <Route
               path="/turnamen/status-pengajuan"
               element={<SubmissionStatus />}
@@ -129,14 +128,12 @@ function App() {
           </Route>
         </Route>
 
-        {/* Semua yang sudah login */}
         <Route element={<ProtectedRoute />}>
           <Route element={<UserLayout />}>
             <Route path="/profile" element={<Profile />} />
           </Route>
         </Route>
 
-        {/* Khusus admin. Backend tetap menolak dengan 403 kalau bukan admin. */}
         <Route element={<ProtectedRoute adminOnly />}>
           <Route path="/admin" element={<AdminLayout />}>
             <Route index element={<Navigate to="/admin/dashboard" replace />} />

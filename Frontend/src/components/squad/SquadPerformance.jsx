@@ -4,7 +4,6 @@ import Icon from "../icon";
 import {
   formatPercent,
   getSquadBadge,
-  getSquadWinRate,
 } from "../../services/squadPerformanceApi";
 import "../../styles/squad-performance.css";
 
@@ -19,29 +18,24 @@ const BADGES = [
   },
 ];
 
-// Warna bar mengikuti persentase (sama dengan halaman Daftar Winrate)
 const rateTone = (pct) => (pct >= 100 ? "c2" : pct >= 80 ? "c0" : "c1");
 
-// Dua kartu: Winrate Squad dan Koleksi Badge Prestasi.
-// Hanya 2 endpoint ringan (paralel). Rincian per game dimuat di halaman "Lihat Semua".
-function SquadPerformance({ squadId }) {
+function SquadPerformance({ squadId, winRates }) {
   const navigate = useNavigate();
   const [state, setState] = useState({ status: "loading" });
+  const games = (winRates ?? []).slice(0, 3);
 
   useEffect(() => {
     let off = false;
     setState({ status: "loading" });
-    Promise.all([getSquadWinRate(squadId), getSquadBadge(squadId)])
-      .then(
-        ([winRate, badge]) =>
-          !off && setState({ status: "ok", winRate, badge }),
-      )
+    getSquadBadge(squadId)
+      .then((badge) => !off && setState({ status: "ok", badge }))
       .catch(
         (err) =>
           !off &&
           setState({
             status: "error",
-            message: err.message || "Gagal memuat performa squad.",
+            message: err.message || "Gagal memuat badge squad.",
           }),
       );
     return () => {
@@ -49,9 +43,8 @@ function SquadPerformance({ squadId }) {
     };
   }, [squadId]);
 
-  const { status, winRate, badge } = state;
+  const { status, badge } = state;
   const totalBadge = badge ? badge.first + badge.second + badge.third : 0;
-  const pct = winRate?.winRate ?? 0;
 
   return (
     <div className="sqd-perf">
@@ -69,35 +62,37 @@ function SquadPerformance({ squadId }) {
           </button>
         </header>
 
-        {status === "loading" && <div className="sp-skel block" />}
-        {status === "error" && <p className="sqd-empty">{state.message}</p>}
-        {status === "ok" && !winRate.hasData && (
-          <p className="sqd-empty">Belum ada data.</p>
-        )}
-        {status === "ok" && winRate.hasData && (
+        {games.length === 0 ? (
+          <p className="sqd-empty">Belum ada turnamen yang selesai</p>
+        ) : (
           <div className="sqd-rates">
-            <div className={`sqd-rate ${rateTone(pct)}`}>
-              <div className="sqd-rate-top">
-                <span>
-                  <i className="sqd-dot" /> Semua Game
-                </span>
-                <span className="sqd-rate-num">
-                  <small>
-                    ({winRate.totalFirst}/{winRate.totalTournaments})
-                  </small>{" "}
-                  <b>{formatPercent(pct)}</b>
-                </span>
-              </div>
-              <div className="sqd-bar">
-                <i style={{ width: `${Math.min(pct, 100)}%` }} />
-              </div>
-            </div>
+            {games.map((g, i) => {
+              const pct = g.winRate ?? 0;
+              return (
+                <div key={g.id || i} className={`sqd-rate ${rateTone(pct)}`}>
+                  <div className="sqd-rate-top">
+                    <span>
+                      <i className="sqd-dot" /> {g.name}
+                    </span>
+                    <span className="sqd-rate-num">
+                      <small>
+                        ({g.totalFirst}/{g.totalTournaments})
+                      </small>{" "}
+                      <b>{formatPercent(pct)}</b>
+                    </span>
+                  </div>
+                  <div className="sqd-bar">
+                    <i style={{ width: `${Math.min(pct, 100)}%` }} />
+                  </div>
+                </div>
+              );
+            })}
           </div>
         )}
 
         <p className="sqd-note">
-          <Icon name="info" size={12} /> Metode: (Total Kemenangan / Total
-          Pertandingan per Game) × 100%
+          <Icon name="info" size={12} /> Metode: (Total Juara 1 / Total Turnamen
+          Selesai per Game) × 100%
         </p>
       </section>
 

@@ -1,16 +1,23 @@
 import { apiRequest } from "./httpClient";
 
-// Semua endpoint /turnamen-kelolaan/{id}/... hanya untuk penyelenggara turnamen tsb.
-// Respons: { success, message, data, meta }. Error 403/404/422: { success:false, message }.
 const rowsOf = (res) => (Array.isArray(res?.data) ? res.data : []);
 const num = (v) =>
   v === null || v === undefined || v === "" ? null : Number(v);
 
-// ----- Bentuk data -----
+export function mapStopInfo(s) {
+  if (!s) return null;
+  return {
+    reason: s.alasan_penghentian ?? "",
+    stoppedAt: s.tanggal_dihentikan ?? "",
+    contactName: s.nama_penanggung_jawab ?? "",
+    contactPhone: s.nomor_telepon ?? "",
+  };
+}
+
 export function mapRow(r) {
   return {
     id: Number(r.id_pendaftaran),
-    status: String(r.status_pendaftaran ?? "").toLowerCase(), // menunggu | diterima | ditolak
+    status: String(r.status_pendaftaran ?? "").toLowerCase(),
     registeredAt: r.tanggal_daftar ?? "",
     verifiedAt: r.tanggal_verifikasi ?? "",
     reason: r.alasan_penolakan ?? "",
@@ -27,7 +34,6 @@ export function mapRow(r) {
       username: r.perwakilan?.username ?? "-",
       avatar: r.perwakilan?.avatar_url ?? "",
     },
-    // Akun in-game perwakilan (ada di list peserta & list pendaftaran)
     gameNickname: r.nickname_game ?? "",
     gameUid: r.uid_game ?? "",
   };
@@ -36,24 +42,21 @@ export function mapRow(r) {
 function mapDetail(d) {
   return {
     ...mapRow(d),
-    rosterStatus: String(d.status_roster ?? "").toLowerCase(), // terkunci | terbuka
+    rosterStatus: String(d.status_roster ?? "").toLowerCase(),
     canVerify: d.bisa_diverifikasi === true,
     feeType: String(d.turnamen?.jenis_biaya ?? "").toLowerCase(),
     members: (d.anggota ?? []).map((m) => ({
       id: num(m.id_player),
       username: m.username ?? "-",
       avatar: m.avatar_url ?? "",
-      role: String(m.peran ?? "").toLowerCase(), // leader | anggota
+      role: String(m.peran ?? "").toLowerCase(),
     })),
     proofUrl: d.bukti_pembayaran_url ?? null,
-    // Akun in-game perwakilan (pendaftaran lama bisa kosong)
     gameNickname: d.nickname_game ?? "",
     gameUid: d.uid_game ?? "",
   };
 }
 
-// ----- Header halaman Kelola (GET /turnamen/{id}) -----
-// jenis_biaya menentukan tab: berbayar -> ada tab Verifikasi Pendaftar.
 export async function getManageHeader(id) {
   const res = await apiRequest(`/turnamen/${id}`);
   const t = res?.data ?? res;
@@ -64,7 +67,7 @@ export async function getManageHeader(id) {
     game: p.game?.nama_game ?? "-",
     status: String(t.status ?? "")
       .trim()
-      .toLowerCase(), // pendaftaran | berlangsung | selesai
+      .toLowerCase(),
     closed: t.pendaftaran_ditutup === true,
     delayed: t.persiapan_tertunda === true,
     delayReason: t.alasan_tertunda ?? "",
@@ -76,11 +79,10 @@ export async function getManageHeader(id) {
     slot: p.slot ?? null,
     filled: num(p.slot_terisi),
     feeType: String(p.pendanaan?.jenis_biaya ?? "").toLowerCase(),
+    stopInfo: mapStopInfo(t.informasi_penghentian),
   };
 }
 
-// ----- Tab Pendaftaran -----
-// GET /turnamen-kelolaan/{id}/pendaftaran?status=&q=
 export async function getRegistrations(id, { status = "", q = "" } = {}) {
   const params = new URLSearchParams();
   if (status) params.set("status", status);
@@ -103,13 +105,11 @@ export async function getRegistrations(id, { status = "", q = "" } = {}) {
   };
 }
 
-// GET /turnamen-kelolaan/{id}/pendaftaran/{id_pendaftaran}
 export async function getRegistrationReview(id, regId) {
   const res = await apiRequest(`/turnamen-kelolaan/${id}/pendaftaran/${regId}`);
   return mapDetail(res?.data ?? res);
 }
 
-// Bukti pembayaran: file (gambar/pdf) + butuh token -> blob -> object URL.
 export async function getProofFile(url) {
   const token = sessionStorage.getItem("esportify_token");
   const res = await fetch(url, {
@@ -123,7 +123,7 @@ export async function getProofFile(url) {
     try {
       message = (await res.json())?.message || message;
     } catch {
-      /* bukan JSON */
+      message = "Bukti pembayaran tidak dapat dimuat.";
     }
     throw new Error(message);
   }
@@ -131,7 +131,6 @@ export async function getProofFile(url) {
   return { url: URL.createObjectURL(blob), type: blob.type, size: blob.size };
 }
 
-// POST .../terima  -> data = detail terbaru
 export async function acceptRegistration(id, regId) {
   const res = await apiRequest(
     `/turnamen-kelolaan/${id}/pendaftaran/${regId}/terima`,
@@ -145,7 +144,6 @@ export async function acceptRegistration(id, regId) {
   };
 }
 
-// POST .../tolak  body: alasan_penolakan (wajib, maks 255)
 export async function rejectRegistration(id, regId, reason) {
   const form = new FormData();
   form.append("alasan_penolakan", reason);
@@ -162,8 +160,6 @@ export async function rejectRegistration(id, regId, reason) {
   };
 }
 
-// ----- Tab Peserta -----
-// GET /turnamen-kelolaan/{id}/peserta
 export async function getParticipants(id) {
   const res = await apiRequest(`/turnamen-kelolaan/${id}/peserta`);
   return {
@@ -176,15 +172,11 @@ export async function getParticipants(id) {
   };
 }
 
-// GET /turnamen-kelolaan/{id}/peserta/{id_pendaftaran}
-// Detail peserta: roster (anggota) + akun in-game perwakilan. 404 = bukan peserta (belum diterima).
 export async function getParticipantDetail(id, regId) {
   const res = await apiRequest(`/turnamen-kelolaan/${id}/peserta/${regId}`);
   return mapDetail(res?.data ?? res);
 }
 
-// ----- Selesaikan turnamen (PB-09) -----
-// POST /turnamen-kelolaan/{id}/selesaikan
 export async function finishTournament(id) {
   const res = await apiRequest(`/turnamen-kelolaan/${id}/selesaikan`, {
     method: "POST",
@@ -196,8 +188,6 @@ export async function finishTournament(id) {
   };
 }
 
-// ----- Kartu Kelola Turnamen: jumlah peserta & yang perlu diverifikasi -----
-// Satu request per turnamen (meta dari tab Pendaftaran). Gagal -> null (kartu menampilkan "-").
 export async function getRegistrationMeta(id) {
   try {
     const res = await apiRequest(
@@ -213,9 +203,6 @@ export async function getRegistrationMeta(id) {
   }
 }
 
-// ----- Roster Lock (sisi squad) -----
-// Squad terkunci kalau punya pendaftaran menunggu/diterima di turnamen yang belum selesai.
-// GET /squad/{id}/pendaftaran-turnamen. ASSUMPTION: nama field status mengikuti kontrak PB-10.
 export async function isSquadRosterLocked(squadId) {
   const res = await apiRequest(`/squad/${squadId}/pendaftaran-turnamen`);
   return rowsOf(res).some((r) => {

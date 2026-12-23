@@ -15,6 +15,7 @@ import { getManageHeader } from "../../services/tournamentManageApi";
 import { getTournamentParticipants } from "../../services/tournamentParticipantsApi";
 import PlayerAnnouncementPanel from "../../components/kelola/PlayerAnnouncementPanel";
 import { getRegistration } from "../../services/tournamentRegApi";
+import TournamentStopBanner from "../../components/tournament/TournamentStopBanner";
 import "../../styles/kelola.css";
 import CancellationIcon from "../../components/kelola/CancellationIcon";
 import ParticipantRefundPanel from "../../components/refund/ParticipantRefundPanel";
@@ -23,7 +24,6 @@ import ReportObjectDialog from "../../components/report/ReportObjectDialog";
 import { FlagIcon, ResultDialog } from "../../components/report/ReportBits";
 import "../../styles/report.css";
 
-// Judul halaman untuk peserta (desain memakai tampilan Kelola Turnamen yang sama)
 const PAGE_TITLE = "Ruang Turnamen";
 
 const STATUS_LABEL = {
@@ -53,7 +53,6 @@ const DotsIcon = () => (
   </svg>
 );
 
-// Halaman turnamen untuk peserta (anggota roster pendaftaran diterima): tab Peserta, Bracket, Pengumuman.
 function PesertaTurnamen() {
   const { id } = useParams();
   const navigate = useNavigate();
@@ -62,7 +61,6 @@ function PesertaTurnamen() {
   const [head, setHead] = useState(null);
   const [headError, setHeadError] = useState("");
   const [searchParams] = useSearchParams();
-  // Tab awal dari tautan notifikasi (?tab=), dibaca sekali di awal
   const [tab, setTab] = useState(() => {
     const t = searchParams.get("tab");
     return ["peserta", "bracket", "pengembalian", "pengumuman"].includes(t)
@@ -70,13 +68,10 @@ function PesertaTurnamen() {
       : "peserta";
   });
   const [part, setPart] = useState({ items: [], ready: false, error: "" });
-  // ?pengumuman={id} dari notifikasi: sorot pengumuman itu (hilang bila pindah tab)
   const [hlId, setHlId] = useState(
     () => Number(searchParams.get("pengumuman")) || 0,
   );
-  // Detail peserta: { item, data, loading, error }
   const [detailOf, setDetailOf] = useState(null);
-  // PB-10: info laporan dari meta.laporan GET /turnamen/{id}/peserta
   const [report, setReport] = useState(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [reporting, setReporting] = useState(false);
@@ -120,7 +115,6 @@ function PesertaTurnamen() {
           setPart({
             items: [],
             ready: true,
-            // 403: pesan BE "Daftar peserta hanya dapat dilihat oleh peserta turnamen ini."
             error: err.message || "Gagal memuat peserta.",
           }),
       );
@@ -129,8 +123,6 @@ function PesertaTurnamen() {
     };
   }, [id]);
 
-  // Daftar anggota hanya tersedia untuk squad sendiri (lewat detail pendaftaran).
-  // Peserta lain: modal menampilkan perwakilan dan akun in-game saja.
   const openDetail = (item) => {
     if (!item.mine) {
       setDetailOf({ item, data: { members: null }, loading: false, error: "" });
@@ -156,7 +148,6 @@ function PesertaTurnamen() {
         ),
       )
       .catch(() =>
-        // Gagal memuat anggota: tetap tampilkan perwakilan dan akun in-game dari daftar
         setDetailOf((d) =>
           d?.item.id === item.id
             ? { ...d, loading: false, data: { members: null } }
@@ -208,8 +199,6 @@ function PesertaTurnamen() {
   }
   if (!head) return <div className="kl-page">{back}</div>;
 
-  // Indikator tampilan dari BE (bukan nilai status): Tertunda menggantikan Berlangsung
-  // "dihentikan" (PB-11/12) diperlakukan seperti dibatalkan: tanpa bracket
   const stopped = head.status === "dihentikan";
   const cancelled = head.status === "dibatalkan" || stopped;
   const statusKey = cancelled
@@ -314,16 +303,7 @@ function PesertaTurnamen() {
       )}
 
       {stopped && (
-        <div className="cancel-banner danger">
-          <Icon name="ban" size={20} />
-          <div>
-            <b>Turnamen dihentikan</b>
-            <small>
-              Turnamen ini dihentikan oleh Admin Platform. Hubungi penanggung
-              jawab turnamen terkait biaya pendaftaran.
-            </small>
-          </div>
-        </div>
+        <TournamentStopBanner info={head.stopInfo} viewer="peserta" />
       )}
 
       {cancelled && !stopped && (
@@ -339,49 +319,53 @@ function PesertaTurnamen() {
         </div>
       )}
 
-      <nav className="kl-tabs" role="tablist">
-        {tabs.map((t) => (
-          <button
-            key={t.key}
-            type="button"
-            role="tab"
-            aria-selected={tab === t.key}
-            className={`kl-tab ${tab === t.key ? "on" : ""}`}
-            onClick={() => {
-              setTab(t.key);
-              setHlId(0);
-            }}
-          >
-            {t.label}
-          </button>
-        ))}
-      </nav>
+      {!stopped && (
+        <>
+          <nav className="kl-tabs" role="tablist">
+            {tabs.map((t) => (
+              <button
+                key={t.key}
+                type="button"
+                role="tab"
+                aria-selected={tab === t.key}
+                className={`kl-tab ${tab === t.key ? "on" : ""}`}
+                onClick={() => {
+                  setTab(t.key);
+                  setHlId(0);
+                }}
+              >
+                {t.label}
+              </button>
+            ))}
+          </nav>
 
-      <section className="kl-panel">
-        {tab === "peserta" && (
-          <ParticipantsPanel
-            items={part.items}
-            ready={part.ready}
-            error={part.error}
-            emptyText="Squad yang diterima akan muncul di sini."
-            onDetail={openDetail}
-          />
-        )}
+          <section className="kl-panel">
+            {tab === "peserta" && (
+              <ParticipantsPanel
+                items={part.items}
+                ready={part.ready}
+                error={part.error}
+                emptyText="Squad yang diterima akan muncul di sini."
+                onDetail={openDetail}
+              />
+            )}
 
-        {tab === "pengembalian" && <ParticipantRefundPanel id={id} />}
+            {tab === "pengembalian" && <ParticipantRefundPanel id={id} />}
 
-        {tab === "bracket" && (
-          <PlayerBracketPanel
-            id={id}
-            subtitle={[head.name, head.game].filter(Boolean).join(" · ")}
-            onChanged={reloadHead}
-          />
-        )}
+            {tab === "bracket" && (
+              <PlayerBracketPanel
+                id={id}
+                subtitle={[head.name, head.game].filter(Boolean).join(" · ")}
+                onChanged={reloadHead}
+              />
+            )}
 
-        {tab === "pengumuman" && (
-          <PlayerAnnouncementPanel id={id} highlightId={hlId} />
-        )}
-      </section>
+            {tab === "pengumuman" && (
+              <PlayerAnnouncementPanel id={id} highlightId={hlId} />
+            )}
+          </section>
+        </>
+      )}
 
       {reporting && (
         <ReportObjectDialog

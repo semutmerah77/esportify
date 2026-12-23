@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import Icon from "../../components/icon";
 import TournamentInfo from "../../components/tournament/TournamentInfo";
+import TournamentStopBanner from "../../components/tournament/TournamentStopBanner";
 import { getTournamentDetail } from "../../services/tournamentApi";
 import { getRegistrationInfo } from "../../services/tournamentRegApi";
 import "../../styles/turnamen-daftar.css";
@@ -16,7 +17,7 @@ function TournamentDetail() {
     data: null,
     message: "",
   });
-  const [reg, setReg] = useState(null); // keadaan tombol Daftar (PB-06)
+  const [reg, setReg] = useState(null);
 
   const here = `${location.pathname}${location.search}`;
 
@@ -30,7 +31,6 @@ function TournamentDetail() {
       })
       .catch((err) => {
         if (off) return;
-        // Token tidak valid / kedaluwarsa: ke login, lalu kembali ke halaman ini
         if (err.status === 401) {
           navigate("/login", { replace: true, state: { from: here } });
           return;
@@ -44,7 +44,6 @@ function TournamentDetail() {
               : err.message || "Terjadi kesalahan.",
         });
       });
-    // Status pendaftaran: gagal dimuat tidak menghalangi halaman detail
     getRegistrationInfo(id)
       .then((r) => !off && setReg(r))
       .catch(() => {});
@@ -53,11 +52,10 @@ function TournamentDetail() {
     };
   }, [id, here, navigate]);
 
-  // PB-19: turnamen sedang ditinjau Admin Platform (lihat saja)
   const reviewing = state.data?.status === "dalam peninjauan";
+  const stopped = state.data?.status === "dihentikan";
 
   const registerAction = () => {
-    // Turnamen dibatalkan: tombol Daftar diganti keterangan
     if (["dibatalkan", "dihentikan"].includes(state.data?.status)) {
       return (
         <div className="tr-organizer-box">
@@ -68,7 +66,6 @@ function TournamentDetail() {
       );
     }
 
-    // Status belum termuat: tombol nonaktif sementara
     if (!reg) {
       return (
         <button type="button" className="td-register" disabled>
@@ -77,7 +74,6 @@ function TournamentDetail() {
       );
     }
 
-    // Dalam Peninjauan: pendaftaran ditahan (BE juga menolak dengan 423)
     if (reviewing && reg.state !== "penyelenggara" && reg.state !== "status") {
       return (
         <div className="tr-detail-action">
@@ -91,7 +87,6 @@ function TournamentDetail() {
       );
     }
 
-    // Penyelenggara: tombol daftar diganti keterangan
     if (reg.state === "penyelenggara") {
       return (
         <div className="tr-organizer-box">
@@ -114,7 +109,6 @@ function TournamentDetail() {
       );
     }
 
-    // Belum terdaftar / pernah ditolak / ditutup / slot penuh
     return (
       <div className="tr-detail-action">
         <button
@@ -150,6 +144,12 @@ function TournamentDetail() {
             aktivitas turnamen ditunda sampai peninjauan selesai.
           </span>
         </div>
+      )}
+      {state.status === "ok" && stopped && (
+        <TournamentStopBanner
+          info={state.data.stopInfo}
+          viewer={reg?.state === "penyelenggara" ? "penyelenggara" : "peserta"}
+        />
       )}
       {state.status === "ok" && (
         <TournamentInfo

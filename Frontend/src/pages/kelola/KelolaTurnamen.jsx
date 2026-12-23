@@ -17,6 +17,7 @@ import {
 } from "../../services/tournamentManageApi";
 import "../../styles/kelola.css";
 import CancellationIcon from "../../components/kelola/CancellationIcon";
+import TournamentStopBanner from "../../components/tournament/TournamentStopBanner";
 import "../../styles/tournament-cancellation.css";
 
 const STATUS_LABEL = {
@@ -32,7 +33,6 @@ const STATUS_LABEL = {
 function KelolaTurnamen() {
   const { id } = useParams();
   const navigate = useNavigate();
-  // Tab awal dari tombol "Buat pengumuman" (setelah perpanjangan jadwal)
   const loc = useLocation();
   const startTab =
     loc.state?.tab ?? new URLSearchParams(loc.search).get("tab") ?? "";
@@ -52,14 +52,12 @@ function KelolaTurnamen() {
     ready: false,
     error: "",
   });
-  // Detail peserta: { item, data, loading, error }
   const [detailOf, setDetailOf] = useState(null);
 
   const [reviewing, setReviewing] = useState(null);
   const [toast, setToast] = useState("");
 
   const paid = head?.feeType === "berbayar";
-  // "dihentikan" (PB-11/12) diperlakukan seperti dibatalkan, tanpa tab Pengembalian Dana
   const stopped = head?.status === "dihentikan";
   const cancelled = head?.status === "dibatalkan" || stopped;
 
@@ -89,10 +87,7 @@ function KelolaTurnamen() {
   const loadPart = useCallback(
     () =>
       getParticipants(id)
-        .then((res) =>
-          // Nickname & ID in-game sudah ada di list peserta
-          setPart({ items: res.items, ready: true, error: "" }),
-        )
+        .then((res) => setPart({ items: res.items, ready: true, error: "" }))
         .catch((err) =>
           setPart((p) => ({
             ...p,
@@ -103,8 +98,6 @@ function KelolaTurnamen() {
     [id],
   );
 
-  // Header dan peserta dimuat paralel (peserta tidak bergantung pada header).
-  // Hasil lama tidak menimpa state kalau id berganti atau halaman ditutup.
   useEffect(() => {
     let off = false;
     setHead(null);
@@ -145,13 +138,11 @@ function KelolaTurnamen() {
     return () => {
       off = true;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
 
-  // Pendaftar hanya dimuat setelah header, karena hanya turnamen berbayar yang punya tab verifikasi
   useEffect(() => {
     if (head && paid && !cancelled) loadRegs();
-  }, [head?.id, paid]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [head?.id, paid]);
 
   const back = (
     <button
@@ -173,7 +164,6 @@ function KelolaTurnamen() {
   }
   if (!head) return <div className="kl-page">{back}</div>;
 
-  // Indikator tampilan dari BE (bukan nilai status): Tertunda menggantikan Berlangsung
   const statusKey = cancelled
     ? head.status
     : head.delayed
@@ -208,7 +198,6 @@ function KelolaTurnamen() {
     { key: "pengumuman", label: "Pengumuman" },
   ];
 
-  // Buka detail peserta: daftar anggota (roster) diambil dari endpoint detail
   const openDetail = (item) => {
     setDetailOf({ item, data: null, loading: true, error: "" });
     getParticipantDetail(id, item.id)
@@ -230,7 +219,6 @@ function KelolaTurnamen() {
       );
   };
 
-  // Setelah Terima / Tolak: segarkan daftar, peserta, dan slot di header
   const afterVerify = async (message) => {
     setReviewing(null);
     setToast(message);
@@ -281,16 +269,7 @@ function KelolaTurnamen() {
       </section>
 
       {stopped && (
-        <div className="cancel-banner danger">
-          <Icon name="ban" size={20} />
-          <div>
-            <b>Turnamen dihentikan</b>
-            <small>
-              Turnamen ini dihentikan oleh Admin Platform. Kelola bracket, skor,
-              laporan, dan pengumuman tidak tersedia lagi.
-            </small>
-          </div>
-        </div>
+        <TournamentStopBanner info={head.stopInfo} viewer="penyelenggara" />
       )}
 
       {cancelled && !stopped && (
