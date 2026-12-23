@@ -7,6 +7,8 @@ import { getTournamentDetail } from "../../services/tournamentApi";
 import { getRegistrationInfo } from "../../services/tournamentRegApi";
 import "../../styles/turnamen-daftar.css";
 import "../../styles/tournament-appeal.css";
+import AccessDenied from "../../components/common/AccessDenied";
+import { isPermissionDenied } from "../../utils/permission";
 
 function TournamentDetail() {
   const { id } = useParams();
@@ -33,6 +35,10 @@ function TournamentDetail() {
         if (off) return;
         if (err.status === 401) {
           navigate("/login", { replace: true, state: { from: here } });
+          return;
+        }
+        if (isPermissionDenied(err)) {
+          setState({ status: "denied", data: null, message: err.message });
           return;
         }
         setState({
@@ -131,6 +137,7 @@ function TournamentDetail() {
       </button>
       <h1 className="admin-title">Detail Turnamen</h1>
 
+      {state.status === "denied" && <AccessDenied message={state.message} />}
       {state.status === "error" && (
         <p className="admin-message error" role="alert">
           {state.message}

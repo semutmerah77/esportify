@@ -5,6 +5,8 @@ import Avatar from "../components/user/Avatar";
 import PasswordModal from "../components/user/PasswordModal";
 import ProfileSelect from "../components/user/ProfileSelect";
 import TrophyCards from "../components/player/TrophyCards";
+import AccessDenied from "../components/common/AccessDenied";
+import { can } from "../utils/permission";
 import { useAuth } from "../context/AuthContext";
 import { SKIP_AUTH } from "../config/env";
 import {
@@ -16,10 +18,9 @@ import {
   uploadAvatar,
 } from "../services/profileApi";
 
-const MAX_AVATAR_SIZE = 2 * 1024 * 1024; // ASSUMPTION: batas belum dikonfirmasi backend
-// value = string yang dikirim ke backend, HARUS sama persis dengan isi ENUM
-// jenis_kelamin di database (cek migration). label = teks yang tampil di UI.
-// ENUM database: 'laki-laki', 'perempuan', 'rahasia'
+const MAX_AVATAR_SIZE = 2 * 1024 * 1024;
+const USERNAME_MAX = 50;
+
 const GENDER_OPTIONS = [
   { value: "laki-laki", label: "Laki-laki" },
   { value: "perempuan", label: "Perempuan" },
@@ -27,8 +28,6 @@ const GENDER_OPTIONS = [
 ];
 const DEFAULT_GENDER = "rahasia";
 
-// Nilai kosong/tidak dikenal dari backend ditampilkan sebagai default (hanya tampilan,
-// tidak dikirim ke backend kalau user tidak mengubahnya).
 const resolveGender = (v) =>
   GENDER_OPTIONS.find(
     (o) =>
@@ -38,8 +37,6 @@ const resolveGender = (v) =>
         .toLowerCase(),
   )?.value ?? DEFAULT_GENDER;
 
-// Tiap field tetap dikirim lewat endpoint-nya masing-masing.
-// errorKey = nama key error dari backend.
 const FIELDS = [
   { key: "username", api: updateUsername, errorKey: "username" },
   { key: "bio", api: updateBio, errorKey: "bio" },
@@ -52,27 +49,25 @@ const readError = (err, errorKey) => {
 };
 
 function ProfileContent({ profile, setProfile }) {
-  const { refreshUser } = useAuth();
+  const { user, refreshUser } = useAuth();
+  const canEdit = can(user, "ubah_profil");
+  const canChangePassword = can(user, "ubah_password");
   const navigate = useNavigate();
   const fileRef = useRef(null);
 
-  // Mode halaman: false = hanya lihat (default), true = form bisa diedit
   const [isEditing, setIsEditing] = useState(false);
 
-  // ---------- Avatar ----------
-  const [avatarFile, setAvatarFile] = useState(null); // file terpilih, belum di-upload
-  const [avatarPreview, setAvatarPreview] = useState(""); // blob URL untuk preview
+  const [avatarFile, setAvatarFile] = useState(null);
+  const [avatarPreview, setAvatarPreview] = useState("");
   const [lightbox, setLightbox] = useState(false);
   const [avatarMsg, setAvatarMsg] = useState({ text: "", type: "" });
 
-  // Bersihkan blob URL supaya tidak bocor memori
   useEffect(() => {
     return () => {
       if (avatarPreview) URL.revokeObjectURL(avatarPreview);
     };
   }, [avatarPreview]);
 
-  // Tutup lightbox dengan tombol Escape
   useEffect(() => {
     if (!lightbox) return;
     const onKey = (e) => e.key === "Escape" && setLightbox(false);
@@ -85,7 +80,6 @@ function ProfileContent({ profile, setProfile }) {
     setAvatarPreview("");
   };
 
-  // HANYA validasi + preview, upload baru dilakukan saat klik "Simpan"
   const handleAvatar = (e) => {
     const file = e.target.files[0];
     e.target.value = "";
@@ -105,13 +99,10 @@ function ProfileContent({ profile, setProfile }) {
     setAvatarPreview(URL.createObjectURL(file));
   };
 
-  // Upload sungguhan, dipanggil dari handleSave
   const uploadAvatarNow = async () => {
     const localUrl = await uploadAvatar(avatarFile);
     let next = localUrl ? { ...profile, avatar: localUrl } : await getProfile();
 
-    // Browser sering menampilkan gambar lama kalau URL-nya sama. Tambahkan
-    // ?v=timestamp supaya dimuat ulang.
     if (next.avatar && !/^(data:|blob:)/.test(next.avatar)) {
       const sep = next.avatar.includes("?") ? "&" : "?";
       next = { ...next, avatar: `${next.avatar}${sep}v=${Date.now()}` };
@@ -119,7 +110,6 @@ function ProfileContent({ profile, setProfile }) {
     return next;
   };
 
-  // ---------- Form informasi pribadi (satu tombol simpan) ----------
   const base = {
     username: profile.username ?? "",
     bio: profile.bio ?? "",
@@ -132,14 +122,13 @@ function ProfileContent({ profile, setProfile }) {
   const [toast, setToast] = useState("");
   const [pwOpen, setPwOpen] = useState(false);
 
-  // Input terkunci saat mode lihat atau saat sedang menyimpan
   const locked = !isEditing || saving;
 
   const valueOf = (key) =>
     key === "username" ? form.username.trim() : form[key];
 
   const changed = FIELDS.filter((f) => valueOf(f.key) !== base[f.key]);
-  // Avatar baru juga dihitung sebagai perubahan
+
   const dirty = changed.length > 0 || !!avatarFile;
 
   useEffect(() => {
@@ -153,14 +142,12 @@ function ProfileContent({ profile, setProfile }) {
     setErrors((e) => ({ ...e, [key]: "" }));
   };
 
-  // Klik "Edit profil": mulai dari data yang tersimpan
   const handleEdit = () => {
     setForm(base);
     setErrors({});
     setIsEditing(true);
   };
 
-  // Klik "Batal": buang semua perubahan (termasuk foto terpilih)
   const handleReset = () => {
     setForm(base);
     setErrors({});
@@ -173,12 +160,13 @@ function ProfileContent({ profile, setProfile }) {
     e.preventDefault();
     if (!isEditing || !dirty || saving) return;
 
-    // Validasi hanya untuk field yang diubah
     const local = {};
     changed.forEach((f) => {
       const v = valueOf(f.key);
       if (f.key === "username" && v.length < 3)
         local.username = "Username minimal 3 karakter.";
+      if (f.key === "username" && v.length > USERNAME_MAX)
+        local.username = `Username maksimal ${USERNAME_MAX} karakter.`;
       if (f.key === "gender" && !v) local.gender = "Pilih jenis kelamin.";
     });
     if (Object.keys(local).length) {
@@ -193,7 +181,6 @@ function ProfileContent({ profile, setProfile }) {
     let avatarSaved = false;
     let nextProfile = profile;
 
-    // Berurutan, bukan paralel, supaya perilaku ke backend tetap aman
     for (const f of changed) {
       const v = valueOf(f.key);
       try {
@@ -205,7 +192,6 @@ function ProfileContent({ profile, setProfile }) {
     }
     nextProfile = { ...nextProfile, ...saved };
 
-    // Upload avatar kalau ada yang dipilih
     if (avatarFile) {
       try {
         const withAvatar = await uploadAvatarNow();
@@ -234,8 +220,6 @@ function ProfileContent({ profile, setProfile }) {
     setErrors(failed);
     setSaving(false);
 
-    // Semua berhasil: kembali ke mode lihat. Kalau ada yang gagal, tetap di
-    // mode edit supaya pesan error-nya terlihat.
     if (!Object.keys(failed).length && !avatarFailed) {
       setAvatarMsg({ text: "", type: "" });
       setToast("Profil berhasil diperbarui");
@@ -244,7 +228,7 @@ function ProfileContent({ profile, setProfile }) {
   };
 
   const shownAvatar = avatarPreview || profile.avatar;
-  const bioMax = 150; // sesuai desain (11/150)
+  const bioMax = 150;
 
   return (
     <div className="pr-page">
@@ -268,10 +252,8 @@ function ProfileContent({ profile, setProfile }) {
       <h1 className="pr-title">Profil</h1>
       <p className="pr-sub">Kelola informasi akun kamu.</p>
 
-      {/* ===== Kartu atas: avatar, nama, bio, tombol Edit profil ===== */}
       <section className="pr-card pm-hero">
         <div className="pm-avatar">
-          {/* Klik avatar = lihat preview besar (mode lihat maupun edit) */}
           <button
             type="button"
             className="pr-avatar-btn"
@@ -281,7 +263,6 @@ function ProfileContent({ profile, setProfile }) {
             <Avatar src={shownAvatar} name={profile.username} size={76} />
           </button>
 
-          {/* Ganti foto hanya bisa saat mode edit */}
           {isEditing && (
             <button
               type="button"
@@ -315,8 +296,7 @@ function ProfileContent({ profile, setProfile }) {
           )}
         </div>
 
-        {/* Edit profil: hanya di mode lihat. Di mode edit, Batal ada di bawah form. */}
-        {!isEditing && (
+        {!isEditing && canEdit && (
           <button
             type="button"
             className="pm-edit-btn"
@@ -342,14 +322,12 @@ function ProfileContent({ profile, setProfile }) {
         )}
       </section>
 
-      {/* ===== Prestasi (PB-23: piala individu dari GET /profile -> piala) ===== */}
       <section className="pr-card pm-card">
         <h3>Prestasi</h3>
         <p className="pm-card-sub">Piala kemenanganmu.</p>
         <TrophyCards trophies={profile.trophies} />
       </section>
 
-      {/* ===== Informasi pribadi ===== */}
       <form
         className={`pr-card pm-card ${isEditing ? "editing" : "pr-view"}`}
         onSubmit={handleSave}
@@ -373,6 +351,7 @@ function ProfileContent({ profile, setProfile }) {
                 id="pr-username"
                 className="pm-input"
                 value={form.username}
+                maxLength={USERNAME_MAX}
                 onChange={(e) => setField("username", e.target.value)}
                 disabled={locked}
               />
@@ -439,7 +418,6 @@ function ProfileContent({ profile, setProfile }) {
         )}
       </form>
 
-      {/* ===== Akun: email (read-only) dan password ===== */}
       <section className="pr-card pm-card">
         <h3>Akun</h3>
         <p className="pm-card-sub">
@@ -467,7 +445,7 @@ function ProfileContent({ profile, setProfile }) {
               <small>Email</small>
               <b>{profile.email}</b>
             </div>
-            {/* Email tidak bisa diubah (tidak ada endpoint ubah email) */}
+
             <span className="pm-lock" title="Tidak dapat diubah">
               <svg
                 width="15"
@@ -506,20 +484,20 @@ function ProfileContent({ profile, setProfile }) {
               <small>Password</small>
               <b className="dots">••••••••</b>
             </div>
-            <button
-              type="button"
-              className="pm-pw-btn"
-              onClick={() => setPwOpen(true)}
-            >
-              Ubah password
-            </button>
+            {canChangePassword && (
+              <button
+                type="button"
+                className="pm-pw-btn"
+                onClick={() => setPwOpen(true)}
+              >
+                Ubah password
+              </button>
+            )}
           </div>
         </div>
       </section>
 
-      {/* changePassword dipanggil dengan kontrak yang sama:
-          { currentPassword, password, confirmPassword } */}
-      {pwOpen && (
+      {pwOpen && canChangePassword && (
         <PasswordModal
           onSubmit={changePassword}
           onClose={() => setPwOpen(false)}
@@ -527,7 +505,6 @@ function ProfileContent({ profile, setProfile }) {
         />
       )}
 
-      {/* ===== Lightbox preview avatar (4:3, dipangkas) ===== */}
       {lightbox && (
         <div
           className="pr-lightbox"
@@ -582,13 +559,33 @@ function ProfileContent({ profile, setProfile }) {
   );
 }
 
-// SESUDAH
-function Profile() {
-  const { profile, setProfile } = useOutletContext() ?? {};
+function ProfileSkeleton() {
+  return (
+    <div className="pr-page" aria-hidden="true">
+      <div className="pr-card pp-skel-card">
+        <i className="pp-skel round" />
+        <div className="pp-skel-lines">
+          <i className="pp-skel w40" />
+          <i className="pp-skel w60" />
+        </div>
+      </div>
+      <div className="pr-card pp-skel-card block">
+        <i className="pp-skel w20" />
+        <div className="pp-skel-row">
+          <i className="pp-skel box" />
+          <i className="pp-skel box" />
+          <i className="pp-skel box" />
+        </div>
+      </div>
+    </div>
+  );
+}
 
-  if (!profile) {
-    return <p className="admin-message">Memuat profil...</p>;
-  }
+function Profile() {
+  const { profile, setProfile, profileDenied } = useOutletContext() ?? {};
+
+  if (profileDenied) return <AccessDenied message={profileDenied} />;
+  if (!profile) return <ProfileSkeleton />;
 
   return <ProfileContent profile={profile} setProfile={setProfile} />;
 }

@@ -1,8 +1,15 @@
 import { Link } from "react-router-dom";
 import Avatar from "./Avatar";
 
-// Avatar di topbar: langsung ke halaman profil. Logout ada di sidebar.
-function ProfileMenu({ username, avatar }) {
+function ProfileMenu({ username, avatar, canOpen = true }) {
+  if (!canOpen) {
+    return (
+      <span className="profile-menu-trigger" title={username}>
+        <Avatar src={avatar} name={username} size={36} />
+      </span>
+    );
+  }
+
   return (
     <Link
       to="/profile"

@@ -12,6 +12,8 @@ import {
   getInvitations,
   getMySquadsOverview,
 } from "../../services/squadApi";
+import { useAuth } from "../../context/AuthContext";
+import { can } from "../../utils/permission";
 import "../../styles/squad.css";
 
 function MySquads() {
@@ -27,10 +29,11 @@ function MySquads() {
   const navigate = useNavigate();
   const location = useLocation();
   const [notice, setNotice] = useState(location.state?.notice || "");
+  const { user } = useAuth();
+  const canCreateSquad = can(user, "buat_squad");
 
-  // Datang dari Home (belum punya squad): buka modal Buat Squad langsung
   useEffect(() => {
-    if (location.state?.openCreate) setCreating(true);
+    if (location.state?.openCreate && canCreateSquad) setCreating(true);
     if (location.state?.notice || location.state?.openCreate)
       navigate(location.pathname, { replace: true, state: null });
   }, []);
@@ -58,11 +61,10 @@ function MySquads() {
     };
   }, []);
 
-  // Muat undangan (badge Inbox). Dipanggil saat halaman dibuka dan setiap Inbox dibuka.
   const loadInvites = () =>
     getInvitations()
       .then(setInvites)
-      .catch(() => {}); // gagal dimuat: tombol tetap tampil tanpa angka
+      .catch(() => {});
 
   useEffect(() => {
     loadInvites();
@@ -132,15 +134,17 @@ function MySquads() {
               <span className="sq-count">{invites.length}</span>
             )}
           </button>
-          <button
-            type="button"
-            className="sq-btn outline"
-            onClick={() => setCreating(true)}
-            disabled={!limit.canCreate}
-            title={!limit.canCreate ? SQUAD_LIMIT_MESSAGE : undefined}
-          >
-            <Icon name="plus" size={16} /> Buat Squad Kamu
-          </button>
+          {canCreateSquad && (
+            <button
+              type="button"
+              className="sq-btn outline"
+              onClick={() => setCreating(true)}
+              disabled={!limit.canCreate}
+              title={!limit.canCreate ? SQUAD_LIMIT_MESSAGE : undefined}
+            >
+              <Icon name="plus" size={16} /> Buat Squad Kamu
+            </button>
+          )}
         </div>
       </div>
 
@@ -180,7 +184,7 @@ function MySquads() {
           onClose={() => setInboxOpen(false)}
         />
       )}
-      {creating && (
+      {creating && canCreateSquad && (
         <CreateSquadModal
           onClose={() => setCreating(false)}
           onCreated={handleCreated}
