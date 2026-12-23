@@ -164,26 +164,6 @@ class SquadController extends Controller
     }
 
     /**
-     * F2-US02 — Melihat Detail Squad
-     */
-    public function show(Request $request, $id)
-    {
-        $player = $request->user()->player;
-
-        $squad = $this->findSquad($id);
-
-        if (!$squad) {
-            return $this->squadNotFound();
-        }
-
-        return response()->json([
-            'success' => true,
-            'message' => 'Detail Squad berhasil ditampilkan.',
-            'data' => $this->formatSquadDetail($squad, $player),
-        ], 200);
-    }
-
-    /**
      * F2-US03 — Mengelola Informasi Squad (khusus Leader)
      * Kirim sebagai POST multipart + _method=PUT jika mengganti logo.
      */
@@ -519,7 +499,7 @@ class SquadController extends Controller
         ];
     }
 
-    private function formatSquadDetail(Squad $squad, $player): array
+    public function formatSquadDetail(Squad $squad, $player): array
     {
         $squad->loadMissing(['leader', 'anggotaAktif.player.user']);
 
@@ -581,8 +561,7 @@ class SquadController extends Controller
             'permintaan_saya' => $this->permintaanSaya($squad, $player),
             'undangan_saya' => $this->undanganSaya($squad, $player),
 
-            // Diisi pada Sprint 3 (PB-18 s.d. PB-20)
-            'statistik' => [],
+            'statistik' => LihatWinRateSquadController::getWinRateTerbaru($squad->id_squad),
             'pencapaian' => [],
         ];
     }
