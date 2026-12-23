@@ -42,11 +42,17 @@ class Game extends Model
     /** SD: getDaftarGameBySquad(id_squad) */
     public static function getDaftarGameBySquad(int $idSquad)
     {
-        $idGame = PendaftaranTurnamen::hasilAkhirSquad($idSquad)->select('pg.id_game')->toBase();
+        $turnamenTerakhir = PendaftaranTurnamen::hasilAkhirSquad($idSquad)
+            ->selectRaw('pg.id_game')
+            ->selectRaw('MAX(COALESCE(t.jadwal_main_baru, t.jadwal_main, pg.jadwal_main)) as jadwal_terakhir')
+            ->selectRaw('MAX(t.id_turnamen) as id_turnamen_terakhir')
+            ->groupBy('pg.id_game')
+            ->toBase();
 
-        return static::whereIn('id_game', $idGame)
-            ->orderBy('nama_game')
-            ->get(['id_game', 'nama_game', 'avatar']);
+        return static::joinSub($turnamenTerakhir, 'tt', fn ($join) => $join->on('tt.id_game', '=', 'games.id_game'))
+            ->orderByDesc('tt.jadwal_terakhir')
+            ->orderByDesc('tt.id_turnamen_terakhir')
+            ->get(['games.id_game', 'games.nama_game', 'games.avatar']);
     }
 
     /** SD: getGameById(id_game) */

@@ -157,6 +157,11 @@ class Squad extends Model
         return self::jumlahSquadAktifPlayer($idPlayer) >= self::MAKS_SQUAD_PER_PLAYER;
     }
 
+    public static function getDetailSquad($idSquad): ?self
+    {
+        return static::cariDenganKunci($idSquad);
+    }
+
     /**
      * Mencari Squad berdasarkan id_squad (angka) atau kode_squad (contoh: SQD-7K2M9Q).
      */

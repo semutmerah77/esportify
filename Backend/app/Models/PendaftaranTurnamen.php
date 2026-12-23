@@ -144,12 +144,6 @@ class PendaftaranTurnamen extends Model
             ->when($idGame, fn ($q) => $q->where('pg.id_game', $idGame));
     }
 
-    /** SD: getWinRateBySquad(id_squad) — jumlah turnamen selesai & jumlah Juara 1. */
-    public static function getWinRateBySquad(int $idSquad): array
-    {
-        return self::hitungJuara($idSquad);
-    }
-
     /** SD: getStatistikKemenanganBySquad(id_squad) — jumlah Juara 1. */
     public static function getStatistikKemenanganBySquad(int $idSquad): int
     {
