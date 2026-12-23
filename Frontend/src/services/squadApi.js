@@ -136,7 +136,11 @@ function mapDetail(d) {
       })),
     })),
     winrates: mapWinRateGames(
-      d.win_rate ?? d.winrate ?? d.win_rate_squad ?? d.daftar_win_rate,
+      d.statistik ??
+        d.win_rate ??
+        d.winrate ??
+        d.win_rate_squad ??
+        d.daftar_win_rate,
     ).slice(0, 3),
     badges: { tier: "", verified: "0/0", items: [] },
   };
