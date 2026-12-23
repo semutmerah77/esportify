@@ -173,7 +173,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/turnamen/{id}', [
         TurnamenController::class,
         'show'
-    ]);
+    ])->middleware('permission:lihat_detail_turnamen');
 
     // Informasi akun pengguna yang sedang login
     Route::get('/user', function (Request $request) {
@@ -186,6 +186,7 @@ Route::middleware('auth:sanctum')->group(function () {
                 'username' => $user->username,
                 'email' => $user->email,
                 'roles' => $user->getRoleNames(),
+                'permissions' => $user->getAllPermissions()->pluck('name')->values(),
             ],
         ]);
     });
@@ -234,12 +235,12 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/profile', [
             ProfileController::class,
             'show'
-        ]);
+        ])->middleware('permission:lihat_profil');
 
         Route::put('/profile', [
             ProfileController::class,
             'update'
-        ]);
+        ])->middleware('permission:ubah_profil');
 
 
         // ==========================================
