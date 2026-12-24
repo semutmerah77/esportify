@@ -1142,3 +1142,79 @@
     flex-direction: column;
   }
 }
+
+@media (max-width: 640px) {
+  .cancel-page.admin .cancel-back {
+    font-size: 18px;
+  }
+
+  .cancel-page.admin .cancel-admin-title {
+    font-size: 22px;
+    line-height: 1.3;
+  }
+
+  .cancel-page.admin .cancel-card {
+    padding: 16px;
+  }
+
+  .cancel-tour-head {
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 12px !important;
+  }
+
+  .cancel-tour-head h2 {
+    font-size: 18px;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+  }
+
+  .cancel-tour-head .cancel-btn {
+    width: 100%;
+    height: 38px;
+    padding: 0 14px;
+    font-size: 13px;
+  }
+
+  .cancel-tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .cancel-tiles > div:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+
+  .cancel-tiles > div {
+    padding: 10px 12px;
+  }
+
+  .cancel-tiles small {
+    font-size: 10px;
+  }
+
+  .cancel-tiles b {
+    margin-top: 4px;
+    font-size: 14px;
+  }
+
+  .cancel-page.admin .cancel-banner {
+    gap: 10px;
+    padding: 12px 14px;
+  }
+
+  .cancel-page.admin .cancel-banner b {
+    font-size: 14px;
+  }
+
+  .cancel-page.admin .cancel-actions.end {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+
+  .cancel-page.admin .cancel-actions.end .cancel-btn {
+    width: 100%;
+    padding: 0 12px;
+  }
+}

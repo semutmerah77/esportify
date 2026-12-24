@@ -1295,3 +1295,16 @@
     padding: 20px 16px;
   }
 }
+
+@media (max-width: 640px) {
+  .kl-head-actions .pp-menu {
+    position: relative;
+  }
+
+  .kl-head-actions .pp-menu-pop {
+    left: 0;
+    right: auto;
+    min-width: 190px;
+    max-width: calc(100vw - 32px);
+  }
+}

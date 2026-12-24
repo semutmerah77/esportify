@@ -3,6 +3,7 @@ import Icon from "../../components/icon";
 import AddUserModal from "../../components/admin/AddUserModal";
 import { useAuth } from "../../context/AuthContext";
 import Pagination from "../../components/admin/Pagination";
+import { ResultDialog } from "../../components/report/ReportBits";
 import {
   getUsers,
   getRoles,
@@ -10,11 +11,14 @@ import {
   deleteUser,
   createUser,
 } from "../../services/adminApi";
-// 403 bisa berarti tidak punya izin atau aksi dilarang (mis. hapus akun sendiri)
+import "../../styles/report.css";
+
 const errorText = (err) =>
   err.status === 403 ? err.message || "Aksi ini tidak diizinkan." : err.message;
 
 const PAGE_SIZE = 5;
+
+const FIELD_LABEL = { role: "Role", status: "Status" };
 
 function AdminUsers() {
   const { user: me } = useAuth();
@@ -27,13 +31,18 @@ function AdminUsers() {
   const [statusFilter, setStatusFilter] = useState("");
   const [loading, setLoading] = useState(true);
   const [showAdd, setShowAdd] = useState(false);
-  const [message, setMessage] = useState({ text: "", type: "" });
+  const [result, setResult] = useState(null);
+  const [confirm, setConfirm] = useState(null);
+  const [busy, setBusy] = useState(false);
 
-  // Users dan roles dimuat terpisah: roles butuh permission berbeda (kelola_role)
+  const showSuccess = (title, text) =>
+    setResult({ tone: "success", title, text });
+  const showError = (title, text) => setResult({ tone: "error", title, text });
+
   useEffect(() => {
     getUsers()
       .then(setUsers)
-      .catch((err) => setMessage({ text: errorText(err), type: "error" }))
+      .catch((err) => showError("Data user gagal dimuat", errorText(err)))
       .finally(() => setLoading(false));
 
     getRoles()
@@ -41,7 +50,6 @@ function AdminUsers() {
       .catch(() => setRolesFailed(true));
   }, []);
 
-  // Filter dikerjakan di klien, karena backend belum punya search/filter
   const keyword = search.toLowerCase();
   const filtered = users.filter(
     (u) =>
@@ -51,27 +59,15 @@ function AdminUsers() {
       (!statusFilter || u.status === statusFilter),
   );
 
-  // safePage menjaga agar tidak melebihi halaman terakhir setelah hapus atau filter
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const safePage = Math.min(page, totalPages);
   const startIndex = (safePage - 1) * PAGE_SIZE;
   const visible = filtered.slice(startIndex, startIndex + PAGE_SIZE);
 
-  // Role user saat ini selalu ada di pilihan dropdown
   const roleOptionsFor = (user) =>
     user.role && !roles.includes(user.role) ? [user.role, ...roles] : roles;
 
-  // Role atau status berubah: langsung disimpan, dikembalikan kalau gagal
-  const handleInline = async (user, field, value) => {
-    if (
-      user.id === me?.id &&
-      field === "status" &&
-      value === "nonaktif" &&
-      !window.confirm("Kamu akan menonaktifkan akunmu sendiri. Lanjutkan?")
-    ) {
-      return;
-    }
-
+  const saveInline = async (user, field, value) => {
     const previous = user[field];
     const apply = (v) =>
       setUsers((prev) =>
@@ -79,7 +75,6 @@ function AdminUsers() {
       );
 
     apply(value);
-    setMessage({ text: "", type: "" });
 
     const { failed } = await updateUsers([
       {
@@ -93,46 +88,83 @@ function AdminUsers() {
 
     if (failed.length > 0) {
       apply(previous);
-      setMessage({ text: failed[0].message, type: "error" });
+      showError("Perubahan gagal disimpan", failed[0].message);
     } else {
-      setMessage({
-        text: `${user.username}: perubahan disimpan.`,
-        type: "success",
-      });
+      showSuccess(
+        "Perubahan disimpan",
+        `${FIELD_LABEL[field]} ${user.username} sekarang ${value}.`,
+      );
     }
   };
 
-  const handleDelete = async (user) => {
-    if (user.id === me?.id) {
-      setMessage({
-        text: "Kamu tidak dapat menghapus akunmu sendiri.",
-        type: "error",
-      });
+  const handleInline = (user, field, value) => {
+    if (user.id === me?.id && field === "status" && value === "nonaktif") {
+      setConfirm({ type: "status", user, field, value });
       return;
     }
-    if (!window.confirm(`Hapus user "${user.username}"?`)) return;
+    saveInline(user, field, value);
+  };
+
+  const handleDelete = (user) => {
+    if (user.id === me?.id) {
+      showError(
+        "Tidak dapat menghapus",
+        "Kamu tidak dapat menghapus akunmu sendiri.",
+      );
+      return;
+    }
+    setConfirm({ type: "delete", user });
+  };
+
+  const runDelete = async (user) => {
     try {
       await deleteUser(user.id);
       setUsers((prev) => prev.filter((u) => u.id !== user.id));
-      setMessage({ text: "User berhasil dihapus.", type: "success" });
+      showSuccess(
+        "User berhasil dihapus",
+        `User ${user.username} sudah dihapus.`,
+      );
     } catch (err) {
-      setMessage({ text: errorText(err), type: "error" });
+      showError("User gagal dihapus", errorText(err));
     }
   };
 
-  // Dipanggil modal tambah. Error dilempar ke modal.
+  const runConfirm = async () => {
+    if (!confirm) return;
+    setBusy(true);
+    try {
+      if (confirm.type === "delete") {
+        await runDelete(confirm.user);
+      } else {
+        await saveInline(confirm.user, confirm.field, confirm.value);
+      }
+    } finally {
+      setBusy(false);
+      setConfirm(null);
+    }
+  };
+
+  const closeConfirm = () => {
+    if (!busy) setConfirm(null);
+  };
+
   const handleCreate = async (form) => {
     await createUser(form);
     try {
       setUsers(await getUsers());
-      setMessage({ text: "User berhasil ditambahkan.", type: "success" });
+      showSuccess(
+        "User berhasil ditambahkan",
+        "User baru sudah masuk ke daftar.",
+      );
     } catch {
-      setMessage({
-        text: "User berhasil dibuat, tetapi daftar gagal dimuat ulang. Muat ulang halaman.",
-        type: "error",
-      });
+      showError(
+        "Daftar gagal dimuat ulang",
+        "User berhasil dibuat, tetapi daftar gagal dimuat ulang. Muat ulang halaman.",
+      );
     }
   };
+
+  const isDelete = confirm?.type === "delete";
 
   return (
     <>
@@ -195,9 +227,6 @@ function AdminUsers() {
             Daftar role gagal dimuat (mungkin butuh izin kelola_role), jadi
             pengubahan role dinonaktifkan.
           </p>
-        )}
-        {message.text && (
-          <p className={`admin-message ${message.type}`}>{message.text}</p>
         )}
 
         <div className="admin-table-wrap">
@@ -288,6 +317,72 @@ function AdminUsers() {
           roles={rolesFailed ? [] : roles}
           onSubmit={handleCreate}
           onClose={() => setShowAdd(false)}
+        />
+      )}
+      {confirm && (
+        <div
+          className="admin-modal-backdrop"
+          onMouseDown={(e) => e.target === e.currentTarget && closeConfirm()}
+        >
+          <div
+            className="admin-modal admin-confirm admin-notice"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="user-confirm-title"
+          >
+            {isDelete && (
+              <span className="admin-confirm-icon danger">
+                <Icon name="trash" size={26} />
+              </span>
+            )}
+            <h2 id="user-confirm-title">
+              {isDelete ? "Hapus user?" : "Nonaktifkan akunmu sendiri?"}
+            </h2>
+            <div className="admin-confirm-text">
+              {isDelete ? (
+                <p>
+                  User <b>{confirm.user.username}</b> akan dihapus dan tidak
+                  dapat dikembalikan.
+                </p>
+              ) : (
+                <p>
+                  Kamu akan menonaktifkan akunmu sendiri. Setelah ini kamu
+                  mungkin tidak bisa masuk lagi.
+                </p>
+              )}
+            </div>
+            <div className="admin-modal-actions">
+              <button
+                type="button"
+                className="admin-cancel-btn"
+                disabled={busy}
+                onClick={closeConfirm}
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                className="admin-danger-btn"
+                disabled={busy}
+                onClick={runConfirm}
+              >
+                {busy
+                  ? "Memproses..."
+                  : isDelete
+                    ? "Ya, hapus"
+                    : "Ya, nonaktifkan"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+      {result && (
+        <ResultDialog
+          tone={result.tone}
+          title={result.title}
+          text={result.text}
+          button="Tutup"
+          onClose={() => setResult(null)}
         />
       )}
     </>

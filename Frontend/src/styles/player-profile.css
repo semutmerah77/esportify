@@ -828,6 +828,13 @@ b.sqp-open:hover {
   .pp-hero-ring {
     width: 66px;
     height: 66px;
+    box-sizing: border-box;
+  }
+  .pp-hero-ring .user-avatar {
+    width: 60px !important;
+    height: 60px !important;
+    box-sizing: border-box;
+    font-size: 20px;
   }
   .pp-hero-name h2 {
     font-size: 18px;
