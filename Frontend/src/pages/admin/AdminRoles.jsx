@@ -11,6 +11,8 @@ import {
   deleteRole,
 } from "../../services/adminApi";
 import { formatPermission } from "../../utils/permission";
+import { ResultDialog } from "../../components/report/ReportBits";
+import "../../styles/report.css";
 
 const PAGE_SIZE = 5;
 
@@ -22,10 +24,11 @@ function AdminRoles() {
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
-  const [modal, setModal] = useState(null); // { item } (null = tambah)
+  const [modal, setModal] = useState(null);
   const [confirm, setConfirm] = useState(null);
   const [working, setWorking] = useState(false);
   const [message, setMessage] = useState({ text: "", type: "" });
+  const [result, setResult] = useState(null);
 
   const load = async () => setRoles(await getRolesWithPermissions());
 
@@ -43,7 +46,6 @@ function AdminRoles() {
   const startIndex = (safePage - 1) * PAGE_SIZE;
   const visible = filtered.slice(startIndex, startIndex + PAGE_SIZE);
 
-  // Dipanggil modal. Error dilempar kembali supaya tampil di modal.
   const handleSave = async ({ name, permissions }) => {
     const item = modal.item;
     let id = item?.id;
@@ -57,17 +59,24 @@ function AdminRoles() {
     if (id) {
       await setRolePermissions(id, permissions);
     } else if (permissions.length > 0) {
-      // Backend tidak mengembalikan id role baru, jadi permission belum bisa diatur
       await load();
-      setMessage({
+      setModal(null);
+      setResult({
+        tone: "error",
+        title: "Permission belum diatur",
         text: "Role dibuat, tetapi permission belum diatur. Edit role untuk menambahkannya.",
-        type: "error",
       });
       return;
     }
 
     await load();
-    setMessage({ text: "Role berhasil disimpan.", type: "success" });
+    setMessage({ text: "", type: "" });
+    setModal(null);
+    setResult({
+      tone: "success",
+      title: "Berhasil",
+      text: "Role berhasil disimpan.",
+    });
   };
 
   const handleDelete = async () => {
@@ -76,9 +85,17 @@ function AdminRoles() {
     try {
       await deleteRole(target.id);
       setRoles((prev) => prev.filter((r) => r.id !== target.id));
-      setMessage({ text: "Role berhasil dihapus.", type: "success" });
+      setResult({
+        tone: "success",
+        title: "Berhasil",
+        text: "Role berhasil dihapus.",
+      });
     } catch (err) {
-      setMessage({ text: errorText(err), type: "error" });
+      setResult({
+        tone: "error",
+        title: "Gagal menghapus role",
+        text: errorText(err),
+      });
     } finally {
       setWorking(false);
       setConfirm(null);
@@ -215,6 +232,15 @@ function AdminRoles() {
           <p>Apakah anda yakin ingin menghapus role "{confirm.name}"</p>
           <p>User yang memakai role ini bisa kehilangan akses.</p>
         </ConfirmDialog>
+      )}
+      {result && (
+        <ResultDialog
+          tone={result.tone}
+          title={result.title}
+          text={result.text}
+          button="Tutup"
+          onClose={() => setResult(null)}
+        />
       )}
     </>
   );

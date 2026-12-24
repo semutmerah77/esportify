@@ -12,8 +12,9 @@ import {
   deletePermission,
 } from "../../services/adminApi";
 import { formatPermission } from "../../utils/permission";
+import { ResultDialog } from "../../components/report/ReportBits";
+import "../../styles/report.css";
 
-// 403 bisa berarti tidak punya izin kelola_permission
 const errorText = (err) =>
   err.status === 403 ? err.message || "Aksi ini tidak diizinkan." : err.message;
 
@@ -21,10 +22,11 @@ function AdminPermissions() {
   const [permissions, setPermissions] = useState([]);
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
-  const [modal, setModal] = useState(null); // { item } (null = tambah)
-  const [confirm, setConfirm] = useState(null); // permission yang akan dihapus
+  const [modal, setModal] = useState(null);
+  const [confirm, setConfirm] = useState(null);
   const [working, setWorking] = useState(false);
   const [message, setMessage] = useState({ text: "", type: "" });
+  const [result, setResult] = useState(null);
   const [page, setPage] = useState(1);
 
   const load = async () => setPermissions(await getPermissions());
@@ -45,12 +47,17 @@ function AdminPermissions() {
   const startIndex = (safePage - 1) * PAGE_SIZE;
   const visible = filtered.slice(startIndex, startIndex + PAGE_SIZE);
 
-  // Dipanggil modal. Error dilempar kembali supaya tampil di modal.
   const handleSave = async (name) => {
     if (modal.item) await updatePermission(modal.item.id, name);
     else await createPermission(name);
-    await load(); // ambil ulang supaya id dan nama sesuai backend
-    setMessage({ text: "Permission berhasil disimpan.", type: "success" });
+    await load();
+    setMessage({ text: "", type: "" });
+    setModal(null);
+    setResult({
+      tone: "success",
+      title: "Berhasil",
+      text: "Permission berhasil disimpan.",
+    });
   };
 
   const handleDelete = async () => {
@@ -59,9 +66,17 @@ function AdminPermissions() {
     try {
       await deletePermission(target.id);
       setPermissions((prev) => prev.filter((p) => p.id !== target.id));
-      setMessage({ text: "Permission berhasil dihapus.", type: "success" });
+      setResult({
+        tone: "success",
+        title: "Berhasil",
+        text: "Permission berhasil dihapus.",
+      });
     } catch (err) {
-      setMessage({ text: errorText(err), type: "error" });
+      setResult({
+        tone: "error",
+        title: "Gagal menghapus permission",
+        text: errorText(err),
+      });
     } finally {
       setWorking(false);
       setConfirm(null);
@@ -184,6 +199,15 @@ function AdminPermissions() {
           </p>
           <p>Role dan route yang memakainya akan kehilangan permission ini.</p>
         </ConfirmDialog>
+      )}
+      {result && (
+        <ResultDialog
+          tone={result.tone}
+          title={result.title}
+          text={result.text}
+          button="Tutup"
+          onClose={() => setResult(null)}
+        />
       )}
     </>
   );

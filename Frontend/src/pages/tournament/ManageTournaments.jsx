@@ -8,6 +8,8 @@ import TournamentAppealModal from "../../components/tournament/TournamentAppealM
 import CommunitySuccessDialog from "../../components/komunitas/CommunitySuccessDialog";
 import { getManagedTournaments } from "../../services/tournamentApi";
 import { getMyAppealPeriod } from "../../services/tournamentAppealApi";
+import { useAuth } from "../../context/AuthContext";
+import { can } from "../../utils/permission";
 import "../../styles/komunitas.css";
 import "../../styles/tournament-appeal.css";
 
@@ -43,11 +45,13 @@ function ManageTournaments() {
   const [filter, setFilter] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [appeal, setAppeal] = useState(null); // PB-19: data masa banding
+  const [appeal, setAppeal] = useState(null);
   const [appealing, setAppealing] = useState(false);
   const [result, setResult] = useState(null);
   const [params] = useSearchParams();
   const boxRef = useRef(null);
+  const { user } = useAuth();
+  const canSubmit = can(user, "ajukan_turnamen");
 
   const reload = useCallback(
     () =>
@@ -61,7 +65,7 @@ function ManageTournaments() {
     () =>
       getMyAppealPeriod()
         .then(setAppeal)
-        .catch(() => setAppeal(null)), // gagal dimuat tidak menghalangi halaman
+        .catch(() => setAppeal(null)),
     [],
   );
 
@@ -70,14 +74,12 @@ function ManageTournaments() {
     loadAppeal();
   }, [reload, loadAppeal]);
 
-  // Dari notifikasi (/turnamen/kelola?banding=1): gulir ke kotak banding
   useEffect(() => {
     if (appeal && params.get("banding") === "1") {
       boxRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
     }
   }, [appeal, params]);
 
-  // status_sebelumnya dari turnamen terdampak (Dalam Peninjauan ikut filter status asalnya)
   const prevOf = (t) => {
     if (t.prevStatus) return t.prevStatus;
     const hit = (appeal?.tours ?? []).find((x) => x.id === Number(t.id));
@@ -86,8 +88,6 @@ function ManageTournaments() {
 
   const canCreate = appeal ? appeal.canCreate : true;
 
-  // Pencarian dan filter dikerjakan di klien, sementara.
-  // Filter memakai status asli turnamen (Tertunda & Pendaftaran ditutup tetap termasuk "Pendaftaran").
   const keyword = search.trim().toLowerCase();
   const visible = items.filter(
     (t) =>
@@ -130,7 +130,7 @@ function ManageTournaments() {
               onChange={(e) => setSearch(e.target.value)}
             />
           </div>
-          {canCreate ? (
+          {!canSubmit ? null : canCreate ? (
             <Link to="/turnamen/buat" className="admin-outline-btn">
               <Icon name="plus" size={16} /> Buat Turnamen
             </Link>

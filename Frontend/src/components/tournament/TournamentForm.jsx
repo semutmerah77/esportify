@@ -53,6 +53,7 @@ const FIELD_MAP = {
   deskripsi_turnamen: "description",
   total_hadiah: "prize",
   rincian: "rincian",
+  rincian_pendanaan: "rincian",
   sumber_pendanaan: "funding",
   sponsor: "funding",
   jenis_biaya: "fee",
@@ -98,8 +99,12 @@ export const emptyForm = {
   agree: false,
 };
 
-const MIN_CLOSE_DAYS = 6; // tidak boleh hari ini sampai 5 hari ke depan
-const MIN_GAP_DAYS = 1; // hari pertandingan minimal 1 hari setelah pendaftaran ditutup
+const MIN_CLOSE_DAYS = 6;
+const MIN_GAP_DAYS = 1;
+const MAX_MONEY = 9999999999;
+const MAX_SLOT = 4294967295;
+const MAX_TEXT = 5000;
+const MONEY_DIGITS = 10;
 const digits = (v) => v.replace(/\D/g, "");
 const Req = () => (
   <span className="t-required" aria-hidden="true">
@@ -108,8 +113,6 @@ const Req = () => (
   </span>
 );
 
-// mode: "create" | "edit". initial = nilai awal. existing = file lama (edit).
-// onSubmit(values) melempar error kalau gagal. header = isi di atas poster.
 function TournamentForm({
   mode = "create",
   initial = emptyForm,
@@ -144,7 +147,6 @@ function TournamentForm({
       .catch((err) => setLoadError(err.message));
   }, []);
 
-  // Kota mengikuti provinsi; balasan lama tidak boleh menimpa pilihan baru
   useEffect(() => {
     if (!form.province) {
       setCities([]);
@@ -169,12 +171,13 @@ function TournamentForm({
     value: form[key],
     onChange: (e) => set(key, e.target.value),
   });
-  const number = (key) => ({
+  const number = (key, maxLength = MONEY_DIGITS) => ({
     value: form[key],
     onChange: (e) => set(key, digits(e.target.value)),
     inputMode: "numeric",
+    maxLength,
   });
-  // Nomor telepon: huruf tidak bisa diketik, hanya angka dan + - ( ) spasi
+
   const phone = (key) => ({
     value: form[key],
     onChange: (e) => set(key, e.target.value.replace(/[^0-9+\-\s()]/g, "")),
@@ -187,7 +190,6 @@ function TournamentForm({
   const useQris = ["qris", "qris_transfer"].includes(form.paymentMethod);
   const useBank = ["transfer", "qris_transfer"].includes(form.paymentMethod);
 
-  // ---------- Sponsor ----------
   const clearSponsorErrors = () =>
     setErrors((prev) =>
       Object.fromEntries(
@@ -218,7 +220,7 @@ function TournamentForm({
       ...prev,
       sponsors: prev.sponsors.filter((_, i) => i !== index),
     }));
-    clearSponsorErrors(); // index bergeser, jadi error lama dibersihkan
+    clearSponsorErrors();
   };
 
   const toggleFunding = (value) => {
@@ -235,7 +237,6 @@ function TournamentForm({
     }
   };
 
-  // ---------- Rincian pendanaan ----------
   const clearRincianErrors = () =>
     setErrors((prev) =>
       Object.fromEntries(
@@ -275,7 +276,6 @@ function TournamentForm({
     0,
   );
 
-  // ---------- Hadiah lainnya (opsional) ----------
   const clearHadiahErrors = () =>
     setErrors((prev) =>
       Object.fromEntries(
@@ -309,7 +309,7 @@ function TournamentForm({
       ...prev,
       hadiahLainnya: prev.hadiahLainnya.filter((_, i) => i !== index),
     }));
-    clearHadiahErrors(); // index bergeser
+    clearHadiahErrors();
   };
 
   const changePayment = (value) => {
@@ -318,7 +318,6 @@ function TournamentForm({
     if (!["transfer", "qris_transfer"].includes(value)) set("account", "");
   };
 
-  // Validasi klien hanya kenyamanan. Aturan yang berlaku tetap dari backend.
   const validate = () => {
     const e = {};
     if (!edit && !form.poster) e.poster = "Poster wajib diunggah.";
@@ -353,8 +352,9 @@ function TournamentForm({
       e.maksRoster =
         "Maksimal pemain tidak boleh lebih kecil dari minimal pemain.";
     if (!(Number(form.slot) >= 1)) e.slot = "Slot minimal 1.";
+    else if (Number(form.slot) > MAX_SLOT)
+      e.slot = "Slot maksimal 4.294.967.295.";
 
-    // Di mode edit, aturan jarak tanggal hanya dicek kalau tanggalnya diubah
     const closeChanged = form.closeDate !== initial.closeDate;
     const matchChanged = form.matchDate !== initial.matchDate || closeChanged;
     if (!form.closeDate) e.closeDate = "Tetapkan tanggal pendaftaran ditutup.";
@@ -369,7 +369,13 @@ function TournamentForm({
 
     if (form.description.trim().length < 10)
       e.description = "Deskripsi minimal 10 karakter.";
+    else if (form.description.length > MAX_TEXT)
+      e.description = "Deskripsi turnamen maksimal 5.000 karakter.";
+    if (form.type === "offline" && form.address.length > MAX_TEXT)
+      e.address = "Deskripsi lokasi maksimal 5.000 karakter.";
     if (form.prize === "") e.prize = "Isi total hadiah (0 jika tidak ada).";
+    else if (Number(form.prize) > MAX_MONEY)
+      e.prize = "Total hadiah maksimal Rp9.999.999.999.";
     form.hadiahLainnya.forEach((h, i) => {
       if (!h.nama_hadiah.trim())
         e[`hadiah_lainnya.${i}.nama_hadiah`] = "Nama hadiah wajib diisi.";
@@ -392,6 +398,9 @@ function TournamentForm({
         e[`rincian.${i}.peruntukanDana`] = "Peruntukan dana wajib diisi.";
       if (!(Number(r.nominal) > 0))
         e[`rincian.${i}.nominal`] = "Nominal harus lebih dari 0.";
+      else if (Number(r.nominal) > MAX_MONEY)
+        e[`rincian.${i}.nominal`] =
+          "Nominal rincian pendanaan maksimal Rp9.999.999.999.";
     });
     if (!form.fee) e.fee = "Pilih biaya pendaftaran.";
     if (form.fee === "gratis" && form.funding.includes("biaya_peserta"))
@@ -400,6 +409,8 @@ function TournamentForm({
     if (form.fee === "berbayar") {
       if (!(Number(form.feeAmount) > 0))
         e.feeAmount = "Nominal pendaftaran harus lebih dari 0.";
+      else if (Number(form.feeAmount) > MAX_MONEY)
+        e.feeAmount = "Biaya pendaftaran maksimal Rp9.999.999.999.";
       if (!form.paymentMethod) e.paymentMethod = "Pilih metode pembayaran.";
       if (useQris && !form.qris && !existing?.qrisName)
         e.qris = "QRIS wajib diunggah.";
@@ -451,7 +462,7 @@ function TournamentForm({
       return;
     }
 
-    setConfirmOpen(true); // validasi lolos, tampilkan popup dulu
+    setConfirmOpen(true);
   };
 
   const radio = (key, value, label, disabled = false) => (
@@ -641,6 +652,7 @@ function TournamentForm({
               className={`t-box ${errors.address ? "has-error" : ""}`}
               rows={3}
               placeholder="Masukkan nama gedung atau tempat, alamat jalan, dan detail lokasi yang membantu peserta menemukan venue."
+              maxLength={MAX_TEXT}
               {...text("address")}
             />
             {errors.address && (
@@ -676,7 +688,7 @@ function TournamentForm({
             {underline("minRoster", {
               placeholder: "Contoh: 5",
               maxLength: 2,
-              ...number("minRoster"),
+              ...number("minRoster", 2),
             })}
             {errors.minRoster && (
               <p className="t-field-error">{errors.minRoster}</p>
@@ -689,7 +701,7 @@ function TournamentForm({
             {underline("maksRoster", {
               placeholder: "Contoh: 7",
               maxLength: 2,
-              ...number("maksRoster"),
+              ...number("maksRoster", 2),
             })}
             {errors.maksRoster && (
               <p className="t-field-error">{errors.maksRoster}</p>
@@ -768,6 +780,7 @@ function TournamentForm({
           className={`t-box ${errors.description ? "has-error" : ""}`}
           rows={4}
           placeholder="Jelaskan konsep, format pertandingan, aturan, dan informasi penting lainnya."
+          maxLength={MAX_TEXT}
           {...text("description")}
         />
       </FormSection>
@@ -996,6 +1009,7 @@ function TournamentForm({
                 {underline(nKey, {
                   placeholder: "Masukkan nominal",
                   inputMode: "numeric",
+                  maxLength: MONEY_DIGITS,
                   value: r.nominal,
                   onChange: (e) =>
                     updateRincian(i, "nominal", digits(e.target.value)),

@@ -3,6 +3,8 @@ import { createPortal } from "react-dom";
 import { Link, NavLink, useLocation } from "react-router-dom";
 import Icon from "../icon";
 import { ChatBubbleIcon } from "../chat/ChatIcons";
+import { useAuth } from "../../context/AuthContext";
+import { can } from "../../utils/permission";
 
 const tournamentItems = [
   {
@@ -46,6 +48,7 @@ const squadItems = [
     icon: "swords",
     locked: true,
     detailFrom: "saya",
+    permission: "lihat_squad",
   },
 ];
 
@@ -75,11 +78,12 @@ function UserSidebar({
   chatUnread = 0,
 }) {
   const { pathname, search, state } = useLocation();
+  const { user } = useAuth();
+  const hidden = (item) =>
+    !guest && Boolean(item.permission) && !can(user, item.permission);
 
-  // Halaman yang dibuka dari kartu di Home (navigate dengan state.area = "home") -> menu Home menyala
   const fromHome = state?.area === "home" && pathname !== "/home";
 
-  // Profil Player (/player/:id) dibuka dari Turnamen (state.area = "turnamen") atau dari Squad
   const playerFromTournament =
     pathname.startsWith("/player") && state?.area === "turnamen";
   const playerFromCommunity =
@@ -101,7 +105,6 @@ function UserSidebar({
   );
   const [showGate, setShowGate] = useState(false);
 
-  // Pindah halaman (mis. dari Notifikasi): buka grup menu yang sesuai agar menu aktif terlihat
   useEffect(() => {
     if (
       pathname.startsWith("/turnamen") ||
@@ -112,7 +115,7 @@ function UserSidebar({
     if (pathname.startsWith("/squad") || playerFromSquad) setSquadOpen(true);
     if (pathname.startsWith("/komunitas") || playerFromCommunity)
       setCommunityOpen(true);
-  }, [pathname]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [pathname]);
 
   const returnTo = `${pathname}${search}`;
 
@@ -124,7 +127,6 @@ function UserSidebar({
     onNavigate?.();
   };
 
-  // Ingat halaman daftar squad terakhir yang dibuka (Cari Squad / Squad Saya)
   const squadList =
     pathname === "/squad/cari"
       ? "cari"
@@ -136,7 +138,7 @@ function UserSidebar({
     try {
       sessionStorage.setItem("squad-list-from", squadList);
     } catch {
-      /* penyimpanan tidak tersedia: pakai default */
+      return;
     }
   }, [squadList]);
 
@@ -149,7 +151,6 @@ function UserSidebar({
     }
   };
 
-  // Ingat halaman daftar komunitas terakhir (Cari Komunitas / Komunitas Saya)
   const communityList =
     pathname === "/komunitas"
       ? "search"
@@ -161,7 +162,7 @@ function UserSidebar({
     try {
       sessionStorage.setItem("community-list-from", communityList);
     } catch {
-      /* penyimpanan tidak tersedia: pakai default */
+      return;
     }
   }, [communityList]);
 
@@ -174,8 +175,6 @@ function UserSidebar({
     }
   };
 
-  // Ingat halaman daftar turnamen terakhir yang dibuka (Cari Turnamen / Turnamen Saya).
-  // Hanya halaman daftarnya, bukan detail, supaya detail mengikuti asalnya.
   const tournamentArea =
     pathname === "/turnamen/saya"
       ? "saya"
@@ -187,7 +186,7 @@ function UserSidebar({
     try {
       sessionStorage.setItem("turnamen-from", tournamentArea);
     } catch {
-      /* penyimpanan tidak tersedia: pakai default */
+      return;
     }
   }, [tournamentArea]);
 
@@ -201,17 +200,15 @@ function UserSidebar({
 
   const isItemActive = (item) => {
     if (fromHome) return false;
-    // Profil komunitas (/komunitas/:id): menu mengikuti asal (Cari Komunitas atau Komunitas Saya)
+
     if (
       /^\/komunitas\/[^/]+(\/posting\/[^/]+)?$/.test(pathname) &&
       item.communityFrom
     )
       return communityFrom() === item.communityFrom;
-    // Detail squad (/squad/:id): menu yang aktif mengikuti asal halaman (Cari Squad atau Squad Saya)
-    // PB-23: profil Player (/player/:id) mengikuti asalnya.
-    // Dari Turnamen (state.area = "turnamen") -> Cari Turnamen / Turnamen Saya; selain itu -> menu Squad.
+
     const isPlayerPage = /^\/player\/[^/]+$/.test(pathname);
-    // Profil Player dari komunitas (tag @username): menu Komunitas sesuai asal daftar
+
     if (isPlayerPage && state?.area === "komunitas")
       return item.communityFrom
         ? communityFrom() === item.communityFrom
@@ -228,8 +225,6 @@ function UserSidebar({
     if (isSquadDetail && item.detailFrom)
       return squadFrom() === item.detailFrom;
 
-    // Halaman turunan turnamen (detail, form daftar, detail pendaftaran):
-    // menu yang aktif mengikuti asal (Cari Turnamen atau Turnamen Saya)
     const followsList =
       /^\/turnamen\/cari\/[^/]+$/.test(pathname) ||
       /^\/turnamen\/[^/]+\/daftar$/.test(pathname) ||
@@ -244,8 +239,7 @@ function UserSidebar({
       /^\/turnamen\/[^/]+\/(kelola|pembatalan)/.test(pathname)
     )
       return true;
-    // Ruang Turnamen peserta (/turnamen/{id}/...): alurnya Turnamen Saya -> klik turnamen -> Ruang Turnamen,
-    // jadi menu Turnamen Saya tetap menyala. Alamat kelola/daftar dan halaman turnamen lain dikecualikan.
+
     if (
       item.to === "/turnamen/saya" &&
       /^\/turnamen\/(?!cari|saya|kelola|buat|detail|status-pengajuan|pengajuan)[^/]+\/(?!kelola|daftar|pembatalan)[^/]+/.test(
@@ -259,7 +253,6 @@ function UserSidebar({
     );
   };
 
-  // Tutup modal dengan tombol Escape
   useEffect(() => {
     if (!showGate) return undefined;
     const onKey = (e) => e.key === "Escape" && setShowGate(false);
@@ -269,7 +262,6 @@ function UserSidebar({
 
   return (
     <aside className={`admin-sidebar ${open ? "open" : ""}`}>
-      {/* Home hanya untuk user yang sudah login */}
       {!guest && (
         <NavLink
           to="/home"
@@ -283,7 +275,6 @@ function UserSidebar({
         </NavLink>
       )}
 
-      {/* Menu turnamen tersedia untuk guest dan user */}
       <button
         type="button"
         className="admin-nav-item admin-nav-toggle"
@@ -330,7 +321,6 @@ function UserSidebar({
         </div>
       )}
 
-      {/* Menu komunitas (PB-01/03): Cari Komunitas terbuka untuk guest */}
       <button
         type="button"
         className="admin-nav-item admin-nav-toggle"
@@ -375,7 +365,6 @@ function UserSidebar({
         </div>
       )}
 
-      {/* Menu squad */}
       <button
         type="button"
         className="admin-nav-item admin-nav-toggle"
@@ -389,6 +378,7 @@ function UserSidebar({
       {squadOpen && (
         <div className="admin-submenu">
           {squadItems.map((item) => {
+            if (hidden(item)) return null;
             if (guest && item.locked) {
               return (
                 <button
@@ -419,7 +409,6 @@ function UserSidebar({
         </div>
       )}
 
-      {/* Obrolan (PB-27): menyala di /obrolan dan /obrolan/:id */}
       {!guest && chatEnabled && (
         <NavLink to="/obrolan" className={navClass} onClick={onNavigate}>
           <ChatBubbleIcon size={16} /> Obrolan
@@ -429,7 +418,6 @@ function UserSidebar({
         </NavLink>
       )}
 
-      {/* Aksi di dasar sidebar: sama posisinya untuk guest dan user */}
       {guest ? (
         <Link
           to="/"
@@ -448,7 +436,6 @@ function UserSidebar({
         </button>
       )}
 
-      {/* Modal akses khusus guest. Lewat portal supaya tidak terikat transform sidebar di ponsel. */}
       {guest &&
         showGate &&
         createPortal(

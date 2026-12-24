@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import { Link, Outlet, useNavigate } from "react-router-dom";
+import { useEffect, useRef, useState } from "react";
+import { Link, Outlet, useLocation, useNavigate } from "react-router-dom";
 import Icon from "../components/icon";
 import UserSidebar from "../components/user/UserSidebar";
 import ProfileMenu from "../components/user/ProfileMenu";
@@ -11,28 +11,31 @@ import { getProfile } from "../services/profileApi";
 import useChatList from "../hooks/useChatList";
 import useNotifMarker from "../hooks/useNotifMarker";
 import "../styles/chat.css";
+import { can } from "../utils/permission";
 
 function UserLayout() {
-  const { user, loading, signOut } = useAuth();
+  const { user, loading, signOut, syncUser } = useAuth();
   const navigate = useNavigate();
+  const { pathname } = useLocation();
   const guest = !user;
+  const firstPath = useRef(true);
 
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [profile, setProfile] = useState(null);
   const [error, setError] = useState("");
+  const [profileDenied, setProfileDenied] = useState("");
 
   const closeSidebar = () => setSidebarOpen(false);
 
-  // Daftar percakapan + jumlah belum dibaca (titik biru di sidebar). Dipakai juga oleh halaman Obrolan.
-  const chat = useChatList(!guest && !loading);
+  const chat = useChatList(!guest && !loading && can(user, "chat_player"));
 
-  // Titik biru di lonceng (polling 45 detik, berhenti saat tab tersembunyi)
   const notif = useNotifMarker(!guest && !loading);
 
   useEffect(() => {
     if (loading || !user) {
       setProfile(null);
       setError("");
+      setProfileDenied("");
       return;
     }
 
@@ -40,18 +43,39 @@ function UserLayout() {
 
     getProfile()
       .then((data) => {
-        if (!cancelled) setProfile(data);
+        if (cancelled) return;
+        setProfile(data);
+        setProfileDenied("");
+        setError("");
       })
       .catch((err) => {
-        if (!cancelled) {
-          setError(err.message || "Gagal memuat profil.");
+        if (cancelled) return;
+        if (err.status === 403) {
+          setProfile(null);
+          setProfileDenied(
+            err.message ||
+              "Kamu tidak memiliki izin (permission) untuk mengakses fitur ini.",
+          );
+          return;
         }
+        setError(err.message || "Gagal memuat profil.");
       });
 
     return () => {
       cancelled = true;
     };
   }, [user, loading]);
+
+  const authNow = useRef({ user, loading });
+  authNow.current = { user, loading };
+
+  useEffect(() => {
+    if (firstPath.current) {
+      firstPath.current = false;
+      return;
+    }
+    if (authNow.current.user && !authNow.current.loading) syncUser();
+  }, [pathname, syncUser]);
 
   const handleLogout = async () => {
     navigate("/", { replace: true });
@@ -75,9 +99,7 @@ function UserLayout() {
           </div>
         </header>
         <div className="admin-body">
-          <main className="admin-main">
-            <p className="admin-message">Memuat...</p>
-          </main>
+          <main className="admin-main" />
         </div>
       </div>
     );
@@ -142,6 +164,7 @@ function UserLayout() {
               <ProfileMenu
                 username={profile?.username ?? user?.username ?? ""}
                 avatar={profile?.avatar}
+                canOpen={can(user, "lihat_profil")}
               />
             </>
           )}
@@ -154,7 +177,7 @@ function UserLayout() {
           onNavigate={closeSidebar}
           onLogout={handleLogout}
           guest={guest}
-          chatEnabled={!chat.denied}
+          chatEnabled={!chat.denied && can(user, "chat_player")}
           chatUnread={chat.unread}
         />
 
@@ -165,7 +188,9 @@ function UserLayout() {
         <main className="admin-main">
           {error && <p className="admin-message error">{error}</p>}
 
-          <Outlet context={{ profile, setProfile, chat, notif }} />
+          <Outlet
+            context={{ profile, setProfile, profileDenied, chat, notif }}
+          />
         </main>
       </div>
     </div>

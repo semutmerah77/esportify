@@ -14,6 +14,8 @@ import {
   isAbort,
 } from "../../services/komunitasApi";
 import { shortDate } from "../../utils/shortDate";
+import { useAuth } from "../../context/AuthContext";
+import { can } from "../../utils/permission";
 import "../../styles/komunitas.css";
 
 const CARDS_PER_PAGE = 6;
@@ -39,15 +41,24 @@ function MyCommunities() {
   const [rowPage, setRowPage] = useState(1);
 
   const [formOpen, setFormOpen] = useState(false);
-  const [revising, setRevising] = useState(null); // pengajuan Perlu Revisi yang direvisi
-  const [viewing, setViewing] = useState(null); // detail pengajuan Ditolak
+  const [revising, setRevising] = useState(null);
+  const [viewing, setViewing] = useState(null);
   const [success, setSuccess] = useState(null);
-  const [notice, setNotice] = useState(null); // pesan batas pengajuan / error cek form
+  const [notice, setNotice] = useState(null);
   const [checking, setChecking] = useState(false);
+  const { user } = useAuth();
+  const canSubmit = can(user, "ajukan_komunitas");
 
-  // R11.08: cek ke BE sebelum form pengajuan baru dibuka (Menunggu + Perlu Revisi maks 3)
   const openForm = async () => {
     if (checking) return;
+    if (!canSubmit) {
+      setNotice({
+        title: "Akses ditolak",
+        message:
+          "Kamu tidak memiliki izin (permission) untuk mengajukan komunitas.",
+      });
+      return;
+    }
     setChecking(true);
     try {
       const res = await checkSubmitForm();
@@ -94,7 +105,6 @@ function MyCommunities() {
     return () => ctrl.abort();
   }, [load]);
 
-  // Tautan notifikasi Perlu Revisi: /komunitas-saya?tab=status-pengajuan&revisi={id}
   const revisiParam = params.get("revisi");
   useEffect(() => {
     if (!revisiParam || !submissions) return;
@@ -145,7 +155,6 @@ function MyCommunities() {
     });
   };
 
-  // PB-17: revisi terkirim -> status kembali Menunggu, tombol Revisi hilang
   const onRevised = (res) => {
     const id = revising.id;
     setRevising(null);
@@ -170,7 +179,6 @@ function MyCommunities() {
     });
   };
 
-  // Batas revisi terlewati: pengajuan otomatis Ditolak (R11.11), muat ulang daftar
   const onRevisionExpired = (message) => {
     setRevising(null);
     setNotice({
@@ -238,14 +246,16 @@ function MyCommunities() {
                 }}
               />
             </label>
-            <button
-              type="button"
-              className="cm-btn outline"
-              disabled={checking}
-              onClick={() => openForm()}
-            >
-              <Icon name="plus" size={16} /> Buat komunitas
-            </button>
+            {canSubmit && (
+              <button
+                type="button"
+                className="cm-btn outline"
+                disabled={checking}
+                onClick={() => openForm()}
+              >
+                <Icon name="plus" size={16} /> Buat komunitas
+              </button>
+            )}
           </div>
 
           <h2 className="cm-sub">Komunitas diikuti</h2>
