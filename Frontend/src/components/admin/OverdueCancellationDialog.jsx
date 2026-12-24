@@ -1,10 +1,8 @@
 import CancellationIcon from "../kelola/CancellationIcon";
+import { cancellationLimitText } from "../../utils/priority";
 import "../../styles/match-report.css";
 import "../../styles/tournament-cancellation.css";
 
-// Popup follow-up (HTTP 423, data.jenis = "pembatalan_turnamen"):
-// daftar pengajuan pembatalan yang menunggu lebih dari batas hari verifikasi.
-// items: [{ id, tournament: { name }, organizer, waitingDays }]
 function OverdueCancellationDialog({ items, onReview }) {
   return (
     <div className="rp-ov">
@@ -22,9 +20,9 @@ function OverdueCancellationDialog({ items, onReview }) {
           {items.length} Pengajuan Pembatalan Perlu Segera Diverifikasi
         </h2>
         <p className="cancel-overdue-text">
-          Ada pengajuan pembatalan yang belum diverifikasi lebih dari 3 hari.
-          Tinjau pengajuan pembatalan terlebih dahulu sebelum melanjutkan
-          aktivitas di Admin Panel.
+          Ada pengajuan pembatalan yang belum diverifikasi lebih dari{" "}
+          {cancellationLimitText()}. Tinjau pengajuan pembatalan terlebih dahulu
+          sebelum melanjutkan aktivitas di Admin Panel.
         </p>
         <ul className="cancel-overdue-list">
           {items.map((item) => (
@@ -32,7 +30,7 @@ function OverdueCancellationDialog({ items, onReview }) {
               <span>
                 <i /> {item.name} · {item.organizer}
               </span>
-              <b>Menunggu {item.waitingDays} hari</b>
+              <b>{item.waitingLabel}</b>
             </li>
           ))}
         </ul>

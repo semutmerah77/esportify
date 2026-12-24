@@ -2,6 +2,7 @@ import { API_BASE_URL } from "../config/env";
 import * as tokenStorage from "./tokenStorage";
 import { homeCache } from "./homeCache";
 import { PERMISSION_DENIED_EVENT } from "../utils/permission";
+import { ADMIN_LOCKED_EVENT } from "../utils/priority";
 
 export class ApiError extends Error {
   constructor(message, status = 0, fields = {}, data = null, code = null) {
@@ -129,6 +130,9 @@ export async function apiRequest(
     sessionToken
   ) {
     window.dispatchEvent(new CustomEvent(PERMISSION_DENIED_EVENT));
+  }
+  if (response.status === 423 && sessionToken) {
+    window.dispatchEvent(new CustomEvent(ADMIN_LOCKED_EVENT));
   }
   throw new ApiError(
     data?.message || "Permintaan gagal.",

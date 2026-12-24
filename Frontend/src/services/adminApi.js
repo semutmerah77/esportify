@@ -1,5 +1,6 @@
 import { USE_ADMIN_MOCK, USE_GAME_MOCK, API_BASE_URL } from "../config/env";
 import { apiRequest, ApiError } from "./httpClient";
+import { setPriorityLimitText } from "../utils/priority";
 import {
   mockUsers,
   mockRoles,
@@ -17,14 +18,12 @@ const wait = (ms = 300) => new Promise((resolve) => setTimeout(resolve, ms));
 const toList = (response) => {
   const inner = response?.data ?? response;
   if (Array.isArray(inner)) return inner;
-  if (Array.isArray(inner?.data)) return inner.data; // paginator Laravel
+  if (Array.isArray(inner?.data)) return inner.data;
   return [];
 };
 
-// Mengambil nama role.
 const roleName = (r) => (typeof r === "string" ? r : (r?.name ?? ""));
 
-// Backend -> frontend.
 const mapUser = (u) => ({
   id: u.id_user,
   username: u.username,
@@ -33,7 +32,6 @@ const mapUser = (u) => ({
   status: u.status,
 });
 
-// GET /api/admin/users
 export async function getUsers() {
   if (USE_ADMIN_MOCK) {
     await wait();
@@ -44,7 +42,6 @@ export async function getUsers() {
   return toList(response).map(mapUser);
 }
 
-// GET /api/admin/roles
 export async function getRoles() {
   if (USE_ADMIN_MOCK) return [...mockRoles];
 
@@ -52,7 +49,6 @@ export async function getRoles() {
   return toList(response).map(roleName);
 }
 
-// Update beberapa user.
 export async function updateUsers(changes) {
   if (USE_ADMIN_MOCK) {
     await wait();
@@ -104,7 +100,6 @@ export async function updateUsers(changes) {
   return { succeeded, failed };
 }
 
-// DELETE /api/admin/users/{id}
 export async function deleteUser(id) {
   if (USE_ADMIN_MOCK) {
     await wait();
@@ -122,7 +117,6 @@ export async function deleteUser(id) {
   return true;
 }
 
-// POST /api/admin/users (role wajib, dikirim bersamaan sesuai backend)
 export async function createUser({
   username,
   email,
@@ -159,7 +153,6 @@ export async function createUser({
   });
 }
 
-// POST /api/admin/users/{id}/roles
 export async function setUserRole(id, role) {
   if (USE_ADMIN_MOCK) {
     await wait();
@@ -176,16 +169,10 @@ export async function setUserRole(id, role) {
   });
 }
 
-// ==================================================
-// PERMISSIONS
-// ==================================================
-
 const permName = (p) => (typeof p === "string" ? p : (p?.name ?? ""));
 
 const namesOf = (list) => (Array.isArray(list) ? list : []).map(permName);
 
-// GET /api/admin/users/permissions
-// Mengambil permission banyak user dalam SATU request.
 export async function getUsersPermissions(ids) {
   if (!Array.isArray(ids) || ids.length === 0) {
     return {};
@@ -217,7 +204,6 @@ export async function getUsersPermissions(ids) {
     return copy(result);
   }
 
-  // Kirim sebagai ids[]=1&ids[]=2 agar sesuai validasi Laravel.
   const query = new URLSearchParams();
 
   ids.forEach((id) => {
@@ -242,8 +228,6 @@ export async function getUsersPermissions(ids) {
   return result;
 }
 
-// GET /api/admin/users/{id}/permissions
-// Mengambil permission satu user.
 export async function getUserPermissions(id) {
   if (USE_ADMIN_MOCK) {
     await wait(150);
@@ -273,7 +257,6 @@ export async function getUserPermissions(id) {
   };
 }
 
-// POST /api/admin/users/{id}/permissions
 export async function setUserPermissions(id, permissions) {
   if (USE_ADMIN_MOCK) {
     await wait();
@@ -287,8 +270,6 @@ export async function setUserPermissions(id, permissions) {
   });
 }
 
-// ----- Permission (CRUD) -----
-// ASSUMPTION: response berisi objek { id, name }. Body POST/PATCH: { name }.
 const mapPermission = (p) => ({
   id: Number(p.id ?? p.id_permission),
   name: permName(p),
@@ -303,7 +284,6 @@ export async function getPermissions() {
   return toList(response).map(mapPermission);
 }
 
-// Hanya nama, dipakai bagian lain yang butuh daftar nama permission
 export async function getAllPermissions() {
   return (await getPermissions()).map((p) => p.name);
 }
@@ -347,25 +327,14 @@ export async function deletePermission(id) {
   return true;
 }
 
-// ==================================================
-// KELOLA GAME
-// Respons: { success, message, data }.
-// Request tambah/edit game: multipart/form-data
-//   nama_game, avatar, category_ids[], status
-// Edit multipart: POST + _method=PATCH
-// ==================================================
 const API_ORIGIN = API_BASE_URL ? new URL(API_BASE_URL).origin : "";
 
-// ASSUMPTION: avatar bisa URL lengkap atau path. Kalau backend memakai /storage,
-// ubah di sini saja.
 const toMediaUrl = (value) => {
   if (!value) return null;
   if (/^(https?:|data:|blob:)/.test(value)) return value;
   return `${API_ORIGIN}/storage/${String(value).replace(/^\/?(storage\/)?/, "")}`;
 };
 
-// ID selalu dijadikan angka supaya perbandingan di checkbox
-// (categoryIds.includes(c.id)) dan chip kategori selalu cocok.
 const toId = (value) => Number(value);
 
 const mapCategory = (c) => ({
@@ -382,7 +351,6 @@ const mapGame = (g) => ({
   ),
 });
 
-// ----- Kategori -----
 export async function getCategories() {
   if (USE_GAME_MOCK) {
     await wait();
@@ -392,7 +360,6 @@ export async function getCategories() {
   return toList(response).map(mapCategory);
 }
 
-// ASSUMPTION: body { nama_kategori } belum dikonfirmasi
 export async function createCategory(name) {
   if (USE_GAME_MOCK) {
     await wait();
@@ -434,8 +401,6 @@ export async function updateCategory(id, name) {
   });
 }
 
-// Belum dipakai di UI (desain tidak punya tombol hapus kategori).
-// Kategori yang masih dipakai game akan ditolak backend.
 export async function deleteCategory(id) {
   if (USE_GAME_MOCK) {
     await wait();
@@ -447,7 +412,6 @@ export async function deleteCategory(id) {
   return true;
 }
 
-// ----- Game -----
 export async function getGames() {
   if (USE_GAME_MOCK) {
     await wait();
@@ -465,7 +429,6 @@ const buildGameForm = ({ name, avatarFile, categoryIds }) => {
   return form;
 };
 
-// values: { name, avatarFile (File | null), categoryIds }
 export async function createGame(values) {
   if (USE_GAME_MOCK) {
     await wait();
@@ -485,7 +448,6 @@ export async function createGame(values) {
   });
 }
 
-// values: { name, avatarFile (null = tidak diganti), categoryIds, status }
 export async function updateGame(id, values) {
   if (USE_GAME_MOCK) {
     await wait();
@@ -502,11 +464,10 @@ export async function updateGame(id, values) {
     return true;
   }
   const form = buildGameForm(values);
-  form.append("_method", "PATCH"); // Laravel tidak membaca file dari PATCH asli
+  form.append("_method", "PATCH");
   return apiRequest(`/admin/games/${id}`, { method: "POST", body: form });
 }
 
-// Game yang dipakai turnamen dijawab HTTP 409 oleh backend
 export async function deleteGame(id) {
   if (USE_GAME_MOCK) {
     await wait();
@@ -525,19 +486,16 @@ export async function deleteGame(id) {
   return true;
 }
 
-// ----- Role (CRUD) -----
-// ASSUMPTION: body { name } dan { permissions: [nama] } belum dikonfirmasi backend.
 const roleDuplicate = () =>
   new ApiError("Data tidak valid.", 422, { name: ["Role sudah ada."] });
 
-// [{ id, name, permissions: [nama] }]
 export async function getRolesWithPermissions() {
   if (USE_ADMIN_MOCK) {
     await wait();
     return copy(mockRoleList);
   }
   const response = await apiRequest("/admin/roles");
-  // BE sudah menyertakan permissions tiap role: cukup 1 request.
+
   return toList(response).map((r) => ({
     id: Number(r.id),
     name: roleName(r),
@@ -578,7 +536,6 @@ export async function updateRoleName(id, name) {
   return apiRequest(`/admin/roles/${id}`, { method: "PATCH", body: { name } });
 }
 
-// syncPermissions di backend: daftar ini MENGGANTIKAN seluruh permission role
 export async function setRolePermissions(id, permissions) {
   if (USE_ADMIN_MOCK) {
     await wait();
@@ -603,20 +560,16 @@ export async function deleteRole(id) {
   return true;
 }
 
-// ----- Pengajuan turnamen (admin): SELALU memakai backend, tanpa mock -----
-// Respons admin: { message, data }.
 const fileName = (path) => (path ? String(path).split("/").pop() : "");
 const mediaOf = (url, path) => url ?? toMediaUrl(path);
 
-// GET /api/admin/pengajuan-turnamen
-// Jangan panggil GET /{id} dari sini: endpoint itu mengubah status.
 export async function getAdminSubmissions() {
   const url = "/admin/pengajuan-turnamen";
   const first = await apiRequest(url);
+  const receivedAt = Date.now();
+  setPriorityLimitText(first?.meta?.teks_batas_verifikasi);
   const rows = [...toList(first)];
 
-  // Backend memakai paginate(15): ambil semua halaman supaya pengajuan lama
-  // (ada di halaman belakang) ikut dihitung. Batas 20 halaman = 300 data.
   const lastPage = Math.min(Number(first?.data?.last_page) || 1, 20);
   if (lastPage > 1) {
     const rest = await Promise.all(
@@ -639,20 +592,37 @@ export async function getAdminSubmissions() {
     agencyName: s.nama_instansi ?? "",
     agencyPhone: s.nomor_instansi ?? "",
     createdAt: s.created_at ?? "",
-    // Terakhir kali player mengajukan ulang setelah revisi (null = belum pernah).
+
     resubmittedAt: s.diajukan_ulang_pada ?? null,
     status: s.status ?? "",
+    deadline: s.batas_verifikasi ?? null,
+    overdue: s.melewati_batas === true,
+    secondsLeft: s.sisa_detik == null ? null : Number(s.sisa_detik),
+    receivedAt,
   }));
 }
 
-// GET /api/admin/pengajuan-turnamen/{id}
-// "Menunggu Verifikasi" -> "Sedang ditinjau" (efek samping). 409 = sedang diedit.
+export async function getAdminLockStatus() {
+  const res = await apiRequest("/admin/status-kunci");
+  const d = res?.data ?? {};
+  const sub = d.pengajuan_turnamen ?? {};
+  const cancel = d.pembatalan_turnamen ?? {};
+  return {
+    locked: d.terkunci === true,
+    submissionLateIds: (sub.terlambat ?? []).map((t) => Number(t.id_pengajuan)),
+    cancellationLateIds: (cancel.terlambat ?? []).map((t) =>
+      Number(t.id_pengajuan_pembatalan),
+    ),
+    submissionLimitText: sub.teks_batas_verifikasi ?? "",
+    cancellationLimitText: cancel.teks_batas_verifikasi ?? "",
+  };
+}
+
 export async function getAdminSubmissionDetail(id) {
   const response = await apiRequest(`/admin/pengajuan-turnamen/${id}`);
   return mapAdminSubmissionDetail(response?.data ?? response);
 }
 
-// Dipakai juga oleh halaman objek laporan turnamen (PB-11, tanpa KTP)
 export function mapAdminSubmissionDetail(d = {}) {
   const pay = d.pembayaran ?? {};
   const fee = d.pendanaan ?? {};
@@ -697,13 +667,12 @@ export function mapAdminSubmissionDetail(d = {}) {
     })),
     feeType: String(fee.jenis_biaya ?? d.jenis_biaya ?? "").toLowerCase(),
     fee: fee.biaya_pendaftaran,
-    // ASSUMPTION: nama field pembayaran belum ada contohnya
+
     paymentMethod: String(pay.metode_pembayaran ?? "").toLowerCase(),
     qrisUrl: mediaOf(pay.qris_url, pay.qris),
     qrisName: fileName(pay.qris),
     account: pay.no_rekening ?? "",
-    // ASSUMPTION: KTP dibuka lewat ktp_url, atau path /storage/. Kalau backend
-    // menyimpannya privat, URL ini 404 dan perlu endpoint khusus dari backend.
+
     ktpUrl: mediaOf(d.ktp_url, d.ktp),
     ktpName: fileName(d.ktp) || "ktp",
   };
@@ -724,7 +693,5 @@ export const requestRevision = (id, alasan) =>
     body: { alasan_admin: alasan },
   });
 
-// POST /api/admin/pengajuan-turnamen/{id}/release (tanpa body)
-// Mengembalikan status "Sedang ditinjau" -> "Menunggu Verifikasi" saat admin keluar tanpa keputusan.
 export const releaseSubmission = (id) =>
   apiRequest(`/admin/pengajuan-turnamen/${id}/release`, { method: "POST" });
