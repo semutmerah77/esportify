@@ -7,6 +7,7 @@ use App\Models\Notification;
 use App\Models\PengajuanTurnamen;
 use App\Models\Penyelenggara;
 use App\Models\Turnamen;
+use App\Support\BatasVerifikasiAdmin;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -46,9 +47,22 @@ class PengajuanTurnamenController extends Controller
         ->orderByRaw('COALESCE(diajukan_ulang_pada, created_at) DESC')
         ->paginate(15);
 
+    $pengajuan->getCollection()->transform(function (PengajuanTurnamen $p) {
+        foreach (BatasVerifikasiAdmin::infoPengajuanTurnamen($p) as $kolom => $nilai) {
+            $p->setAttribute($kolom, $nilai);
+        }
+
+        return $p;
+    });
+
     return response()->json([
         'message' => 'Daftar pengajuan turnamen berhasil diambil.',
         'data' => $pengajuan,
+        'meta' => [
+            'batas_menit_verifikasi' => BatasVerifikasiAdmin::menitPengajuanTurnamen(),
+            'teks_batas_verifikasi' => BatasVerifikasiAdmin::teks(BatasVerifikasiAdmin::menitPengajuanTurnamen()),
+            'waktu_server' => now()->toIso8601String(),
+        ],
     ]);
 }
 

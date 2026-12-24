@@ -10,6 +10,7 @@ use App\Models\PengajuanPembatalanTurnamen;
 use App\Models\Pertandingan;
 use App\Models\Notification;
 use App\Models\Turnamen;
+use App\Support\BatasVerifikasiAdmin;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 
@@ -46,9 +47,6 @@ class PembatalanTurnamenService
         'estimasi_tidak_realistis' => 'Estimasi pengembalian dana tidak realistis',
         'lainnya' => 'Lainnya',
     ];
-
-    /** Pengajuan yang belum diproses lebih dari ini mengunci halaman Admin lain. */
-    public const BATAS_HARI_VERIFIKASI = 3;
 
     // ==========================================
     // PENYELENGGARA
@@ -184,14 +182,14 @@ class PembatalanTurnamenService
 
     public function batasVerifikasi(PengajuanPembatalanTurnamen $pengajuan): Carbon
     {
-        return Carbon::parse($pengajuan->tanggal_pengajuan)->addDays(self::BATAS_HARI_VERIFIKASI);
+        return Carbon::parse($pengajuan->tanggal_pengajuan)->addMinutes(BatasVerifikasiAdmin::menitPembatalanTurnamen());
     }
 
-    /** Pengajuan menunggu yang sudah melewati 3 hari (untuk forced action Admin). */
+    /** Pengajuan menunggu yang sudah melewati batas verifikasi (untuk forced action Admin). */
     public function pengajuanTerlambat()
     {
         return PengajuanPembatalanTurnamen::menunggu()
-            ->where('tanggal_pengajuan', '<=', now()->subDays(self::BATAS_HARI_VERIFIKASI))
+            ->where('tanggal_pengajuan', '<=', now()->subMinutes(BatasVerifikasiAdmin::menitPembatalanTurnamen()))
             ->with('turnamen.pengajuan:id_pengajuan,nama_turnamen')
             ->orderBy('tanggal_pengajuan')
             ->get();
@@ -248,7 +246,9 @@ class PembatalanTurnamenService
             ];
             $data['diverifikasi_oleh'] = $p->admin?->user?->username;
             $data['batas_verifikasi'] = $batas->toIso8601String();
-            $data['melewati_batas'] = $p->status_pengajuan === PengajuanPembatalanTurnamen::STATUS_MENUNGGU && now()->gte($batas);
+            $menunggu = $p->status_pengajuan === PengajuanPembatalanTurnamen::STATUS_MENUNGGU;
+            $data['melewati_batas'] = $menunggu && now()->gte($batas);
+            $data['sisa_detik'] = $menunggu ? BatasVerifikasiAdmin::sisaDetik($batas) : null;
         }
 
         return $data;

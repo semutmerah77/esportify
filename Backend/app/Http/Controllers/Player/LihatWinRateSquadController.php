@@ -7,7 +7,6 @@ use App\Models\Game;
 use App\Models\PendaftaranTurnamen;
 use App\Models\Squad;
 use App\Models\Turnamen;
-use Illuminate\Http\Request;
 
 /**
  * PB-21 — SD Lihat Win Rate Squad.
@@ -17,43 +16,6 @@ use Illuminate\Http\Request;
  */
 class LihatWinRateSquadController extends Controller
 {
-    public const MAKS_GAME_DETAIL_SQUAD = 3;
-
-    /** GET /squad/{id} */
-    public function getDetailSquad(Request $request, $id)
-    {
-        $dataSquad = Squad::getDetailSquad($id);
-        if (!$dataSquad) {
-            return $this->squadNotFound();
-        }
-
-        return response()->json([
-            'success' => true,
-            'message' => 'Detail Squad berhasil ditampilkan.',
-            'data' => app(SquadController::class)->formatSquadDetail($dataSquad, $request->user()->player),
-        ], 200);
-    }
-
-    public static function getWinRateTerbaru(int $idSquad): array
-    {
-        return Game::getDaftarGameBySquad($idSquad)
-            ->take(self::MAKS_GAME_DETAIL_SQUAD)
-            ->map(function (Game $game) use ($idSquad) {
-                $statistikGame = PendaftaranTurnamen::getStatistikByGame($idSquad, $game->id_game);
-
-                return [
-                    'id_game' => $game->id_game,
-                    'nama_game' => $game->nama_game,
-                    'avatar_url' => $game->avatar ? asset('storage/' . $game->avatar) : null,
-                    'total_turnamen' => $statistikGame['total_turnamen'],
-                    'total_juara_1' => $statistikGame['total_juara_1'],
-                    'win_rate' => self::calculateWinRate($statistikGame['total_juara_1'], $statistikGame['total_turnamen']),
-                ];
-            })
-            ->values()
-            ->all();
-    }
-
     /** GET /squad/{id}/win-rate/detail ("Lihat Semua") */
     public function getDetailWinRateSquad($id)
     {
@@ -155,7 +117,7 @@ class LihatWinRateSquadController extends Controller
      * SD: calculateWinRate()
      * Win Rate = (Jumlah Juara 1 / Total Turnamen Selesai) x 100%, dibulatkan 1 desimal.
      */
-    private static function calculateWinRate(int $jumlahJuara1, int $totalTurnamen): float
+    public static function calculateWinRate(int $jumlahJuara1, int $totalTurnamen): float
     {
         return $totalTurnamen > 0 ? round($jumlahJuara1 / $totalTurnamen * 100, 1) : 0.0;
     }

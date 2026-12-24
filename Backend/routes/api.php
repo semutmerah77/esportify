@@ -32,6 +32,7 @@ use App\Http\Controllers\Admin\RolePermissionController;
 use App\Http\Controllers\Admin\UserRoleController;
 use App\Http\Controllers\Admin\UserPermissionController;
 use App\Http\Controllers\Admin\PengajuanTurnamenController as AdminPengajuanTurnamenController;
+use App\Http\Controllers\Admin\StatusKunciAdminController;
 
 // ==========================================
 // ADMIN API CONTROLLERS
@@ -315,8 +316,8 @@ Route::middleware('auth:sanctum')->group(function () {
 
             // Detail Squad + win rate maksimal 3 game terbaru (PB-21)
             Route::get('/squad/{id}', [
-                LihatWinRateSquadController::class,
-                'getDetailSquad'
+                SquadController::class,
+                'lihatDetailSquad'
             ]);
 
             Route::get('/squad/{id}/win-rate/detail', [
@@ -1070,6 +1071,11 @@ Route::middleware(['auth:sanctum', 'role:admin'])
     ->group(function () {
 
        
+    Route::get('/status-kunci', [
+        StatusKunciAdminController::class,
+        'lihatStatusKunci'
+    ]);
+
     // ==========================================
     // KELOLA PENGAJUAN TURNAMEN
     // TETAP BISA DIAKSES MESKIPUN TENGGAT HABIS

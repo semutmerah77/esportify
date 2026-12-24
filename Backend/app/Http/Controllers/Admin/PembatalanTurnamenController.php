@@ -8,6 +8,7 @@ use App\Models\PengajuanPembatalanTurnamen;
 use App\Models\PengajuanTurnamen;
 use App\Models\Turnamen;
 use App\Services\PembatalanTurnamenService;
+use App\Support\BatasVerifikasiAdmin;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -51,7 +52,10 @@ class PembatalanTurnamenController extends Controller
             'meta' => [
                 'jumlah_menunggu' => PengajuanPembatalanTurnamen::menunggu()->count(),
                 'jumlah_melewati_batas' => $terlambat->count(),
-                'batas_hari_verifikasi' => PembatalanTurnamenService::BATAS_HARI_VERIFIKASI,
+                'batas_hari_verifikasi' => round(BatasVerifikasiAdmin::menitPembatalanTurnamen() / 1440, 4),
+                'batas_menit_verifikasi' => BatasVerifikasiAdmin::menitPembatalanTurnamen(),
+                'teks_batas_verifikasi' => BatasVerifikasiAdmin::teks(BatasVerifikasiAdmin::menitPembatalanTurnamen()),
+                'waktu_server' => now()->toIso8601String(),
                 'pilihan_alasan_penolakan' => collect(PembatalanTurnamenService::ALASAN_PENOLAKAN)
                     ->map(fn ($label, $kode) => ['kode' => $kode, 'label' => $label])->values(),
             ],
