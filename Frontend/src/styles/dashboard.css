@@ -209,3 +209,97 @@
     white-space: normal;
   }
 }
+
+@media (max-width: 640px) {
+  .admin-title.db-title {
+    font-size: 24px;
+  }
+
+  .db-sub {
+    font-size: 13px;
+  }
+
+  .db-section {
+    margin: 20px 0 10px;
+    font-size: 16px;
+  }
+
+  .db-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .db-card {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+    padding: 14px 12px;
+    text-align: left;
+  }
+
+  .db-card .db-ic {
+    order: -1;
+    width: 34px;
+    height: 34px;
+    border-radius: 9px;
+  }
+
+  .db-card .db-ic svg {
+    width: 17px;
+    height: 17px;
+  }
+
+  .db-card .db-text {
+    width: 100%;
+  }
+
+  .db-card-title,
+  .db-card.big .db-card-title {
+    font-size: 12px;
+    line-height: 1.35;
+  }
+
+  .db-num {
+    margin: 4px 0 2px;
+    font-size: 24px;
+  }
+
+  .db-card.big .db-num {
+    font-size: 28px;
+  }
+
+  .db-cap,
+  .db-card.big .db-cap {
+    font-size: 11px;
+    line-height: 1.4;
+    white-space: normal;
+  }
+
+  .db-link {
+    margin-top: 6px;
+    font-size: 11px;
+  }
+
+  .db-skel-num,
+  .db-card.big .db-skel-num {
+    width: 48px;
+    height: 26px;
+    margin: 6px 0 4px;
+  }
+    .db-card {
+    height: 100%;
+    align-items: stretch;
+  }
+
+  .db-card .db-ic {
+    align-self: flex-start;
+  }
+
+  .db-card .db-text {
+    flex: 1;
+  }
+
+  .db-card .db-card-title {
+    flex: 1 0 auto;
+  }
+}

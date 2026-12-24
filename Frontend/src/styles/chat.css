@@ -1068,3 +1068,52 @@
     max-width: none;
   }
 }
+
+@media (max-width: 640px) {
+  .ch-pane-info {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .ch-pane-status {
+    display: block;
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+    font-size: 11px;
+    line-height: 1.35;
+    word-break: break-word;
+  }
+
+  .ch-pane-status.on {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+  }
+}
+
+@media (max-width: 640px) {
+  form:has(.ch-send) textarea,
+  form:has(.ch-send) input[type="text"] {
+    font-size: 13px;
+  }
+
+  form:has(.ch-send) textarea::placeholder,
+  form:has(.ch-send) input[type="text"]::placeholder {
+    font-size: 13px;
+  }
+}
+
+@media (max-width: 640px) {
+  [class*="ch-"] input[type="text"],
+  [class*="ch-"] input[type="search"],
+  [class*="ch-"] input:not([type]),
+  [class*="ch-"] textarea {
+    font-size: 13px;
+  }
+
+  [class*="ch-"] input::placeholder,
+  [class*="ch-"] textarea::placeholder {
+    font-size: 13px;
+  }
+}

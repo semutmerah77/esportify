@@ -3475,3 +3475,444 @@ a.cm-mention:hover {
     display: none;
   }
 }
+
+@media (max-width: 640px) {
+  .cm-toolbar .cm-sort-menu {
+    left: 0;
+    right: auto;
+    min-width: 200px;
+    max-width: calc(100vw - 32px);
+  }
+
+  .cm-page.wide > .cm-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+
+  .cm-page.wide > .cm-grid .cm-card {
+    gap: 8px;
+    padding: 12px;
+  }
+
+  .cm-page.wide > .cm-grid .cm-card.cm-skel {
+    height: 190px;
+  }
+
+  .cm-page.wide > .cm-grid .cm-card-badge {
+    min-height: 16px;
+    margin-bottom: 0;
+  }
+
+  .cm-page.wide > .cm-grid .cm-chip {
+    padding: 1px 8px;
+    font-size: 10px;
+  }
+
+  .cm-page.wide > .cm-grid .cm-card-head {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+  }
+
+  .cm-page.wide > .cm-grid .cm-card-head .cm-logo {
+    width: 36px !important;
+    height: 36px !important;
+  }
+
+  .cm-page.wide > .cm-grid .cm-card-head .cm-logo img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  .cm-page.wide > .cm-grid .cm-card-head h3 {
+    font-size: 14px;
+    line-height: 1.35;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  .cm-page.wide > .cm-grid .cm-card-desc {
+    min-height: 0;
+    font-size: 12px;
+    line-height: 1.5;
+  }
+
+  .cm-page.wide > .cm-grid .cm-card-foot {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+    padding-top: 8px;
+  }
+
+  .cm-page.wide > .cm-grid .cm-joined-tag {
+    margin-right: 0;
+    font-size: 11px;
+  }
+
+  .cm-page.wide > .cm-grid .cm-members {
+    font-size: 11px;
+  }
+
+  .cm-page.wide > .cm-grid .cm-card > .cm-btn.wide {
+    padding: 7px 8px;
+    font-size: 12px;
+  }
+}
+
+@media (max-width: 640px) {
+  .cm-ov {
+    padding: 12px;
+  }
+
+  .cm-dialog.cm-form {
+    max-width: 360px;
+    max-height: calc(100vh - 24px);
+    padding: 18px 16px;
+    border-radius: 12px;
+  }
+
+  .cm-dialog.cm-form h3 {
+    margin-bottom: 4px;
+    font-size: 16px;
+  }
+
+  .cm-dialog.cm-form .cm-form-sub {
+    margin-bottom: 10px !important;
+    font-size: 12px;
+    line-height: 1.5;
+  }
+
+  .cm-dialog.cm-form label {
+    margin: 10px 0 4px;
+    font-size: 12px;
+  }
+
+  .cm-dialog.cm-form input:not([type="checkbox"]),
+  .cm-dialog.cm-form textarea {
+    padding: 8px 10px;
+    font-size: 13px;
+  }
+
+  .cm-dialog.cm-form input::placeholder,
+  .cm-dialog.cm-form textarea::placeholder {
+    font-size: 13px;
+  }
+
+  .cm-dialog.cm-form textarea {
+    height: 88px;
+    resize: none;
+  }
+
+  .cm-dialog.cm-form .cm-field-foot {
+    font-size: 11px;
+  }
+
+  .cm-dialog.cm-form .cm-agree {
+    gap: 10px;
+    margin-top: 12px;
+    font-size: 12px;
+  }
+
+  .cm-dialog.cm-form .cm-agree input {
+    width: 18px;
+    height: 18px;
+    margin-top: 1px;
+    border-radius: 5px;
+  }
+
+  .cm-dialog.cm-form .cm-agree input:checked::after {
+    font-size: 12px;
+  }
+
+  .cm-dialog.cm-form .cm-link-btn {
+    font-size: 12px;
+  }
+
+  .cm-dialog.cm-form .cm-reason {
+    padding: 10px 12px;
+  }
+
+  .cm-dialog.cm-form .cm-reason p {
+    font-size: 12px;
+  }
+
+  .cm-dialog.cm-form .cm-form-actions {
+    margin-top: 14px;
+  }
+
+  .cm-dialog.cm-form .cm-form-actions .cm-btn {
+    flex: 1;
+    padding: 9px 10px;
+    font-size: 13px;
+  }
+
+  .cm-page:not(.wide) > .cm-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+
+  .cm-page:not(.wide) > .cm-grid .cm-card.cm-skel {
+    height: 170px;
+  }
+
+  .cm-card.mine {
+    gap: 10px;
+    padding: 12px;
+  }
+
+  .cm-card.mine .cm-card-head {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+  }
+
+  .cm-card.mine .cm-card-head .cm-logo {
+    width: 36px !important;
+    height: 36px !important;
+  }
+
+  .cm-card.mine .cm-card-head .cm-logo img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  .cm-card.mine .cm-card-head h3 {
+    font-size: 14px;
+    line-height: 1.35;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  .cm-card.mine .cm-new,
+  .cm-card.mine .cm-stop-chip {
+    margin-left: 0;
+    padding: 1px 8px;
+    font-size: 10px;
+  }
+
+  .cm-card.mine .cm-card-foot.divided {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+    padding-top: 8px;
+  }
+
+  .cm-card.mine .cm-role {
+    font-size: 11px;
+  }
+
+  .cm-card.mine .cm-members {
+    font-size: 11px;
+  }
+
+  .cm-card.mine > .cm-btn.wide {
+    padding: 7px 8px;
+    font-size: 12px;
+  }
+
+  .cm-page:not(.adm) .cm-table .cm-row {
+    grid-template-columns: minmax(0, 1fr) 80px 100px;
+    gap: 10px;
+    height: auto;
+    min-height: 56px;
+    padding: 10px 12px;
+    font-size: 12px;
+  }
+
+  .cm-page:not(.adm) .cm-table .cm-row.head {
+    min-height: 40px;
+    font-size: 10px;
+    letter-spacing: 0.04em;
+  }
+
+  .cm-page:not(.adm) .cm-table .cm-row b {
+    font-size: 13px;
+    overflow-wrap: anywhere;
+  }
+
+  .cm-page:not(.adm) .cm-table .cm-row > :nth-child(2) {
+    white-space: nowrap;
+  }
+
+  .cm-page:not(.adm) .cm-table .cm-status {
+    padding: 2px 8px;
+    font-size: 11px;
+    white-space: nowrap;
+  }
+
+  .cm-page:not(.adm) .cm-table .cm-rv-deadline {
+    font-size: 10px;
+  }
+
+  .cm-page:not(.adm) .cm-table .cm-row > .cm-row-act:not(:empty) {
+    display: flex;
+    grid-column: 1 / -1;
+    justify-content: flex-start;
+  }
+
+  .cm-page:not(.adm) .cm-table .cm-row-act .cm-btn {
+    padding: 6px 14px;
+    font-size: 12px;
+  }
+  .cm-page:not(.adm) .cm-table .cm-row.head > * {
+    white-space: normal;
+    line-height: 1.3;
+  }
+}
+
+@media (max-width: 640px) {
+  .cm-page.adm .cm-title {
+    font-size: 22px;
+    line-height: 1.3;
+  }
+
+  .cm-page.adm .cm-adm-tabs {
+    gap: 20px;
+    margin-bottom: 16px;
+  }
+
+  .cm-page.adm .cm-table-tools {
+    padding: 12px;
+  }
+
+  .cm-page.adm .cm-search.small input {
+    font-size: 13px;
+  }
+
+  .cm-page.adm .cm-row.adm {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    gap: 10px;
+    height: auto;
+    min-height: 54px;
+    padding: 10px 12px;
+    font-size: 12px;
+  }
+
+  .cm-page.adm .cm-row.adm.head {
+    min-height: 36px;
+    font-size: 10px;
+    letter-spacing: 0.04em;
+  }
+
+  .cm-page.adm .cm-row.adm > * {
+    min-width: 0;
+  }
+
+  .cm-page.adm .cm-row.adm > :nth-child(2) {
+    white-space: nowrap;
+  }
+
+  .cm-page.adm .cm-row.adm.head > * {
+    white-space: nowrap;
+  }
+
+  .cm-page.adm .cm-row.adm b {
+    font-size: 13px;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+  }
+
+  .cm-page.adm .cm-rev-label {
+    display: table;
+    margin: 4px 0 0;
+    padding: 0 6px;
+    font-size: 10px;
+  }
+
+  .cm-page.adm .cm-row.adm .cm-status {
+    padding: 2px 8px;
+    font-size: 11px;
+    white-space: nowrap;
+  }
+
+  .cm-page.adm .cm-nav {
+    padding: 10px 12px 12px;
+  }
+
+  .cm-page.adm .cm-admin-grid {
+    gap: 16px;
+  }
+
+  .cm-page.adm .cm-detail:has(.cm-detail-empty) {
+    display: none;
+  }
+
+  .cm-page.adm .cm-detail-head {
+    padding: 14px 16px;
+  }
+
+  .cm-page.adm .cm-meta,
+  .cm-page.adm .cm-detail-body {
+    padding: 14px 16px;
+  }
+
+  .cm-page.adm .cm-actions {
+    padding: 14px 16px;
+  }
+
+  .cm-page.adm .cm-actions.three {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 640px) {
+  .cm-page.adm .cm-admin-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .cm-page.adm .cm-admin-grid > *,
+  .cm-page.adm .cm-table,
+  .cm-page.adm .cm-detail {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .cm-page.adm .cm-table-tools {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .cm-page.adm .cm-table-tools .cm-search {
+    flex: 1 1 100%;
+    min-width: 0;
+  }
+
+  .cm-page.adm .cm-table-tools .cm-select {
+    flex: 1 1 100%;
+    justify-content: space-between;
+    font-size: 12px;
+  }
+
+  .cm-page.adm .cm-table-tools .cm-select select {
+    flex: 1;
+    min-width: 0;
+    height: 36px;
+    font-size: 13px;
+  }
+
+  .cm-page.adm .cm-meta div {
+    gap: 12px;
+    font-size: 12px;
+  }
+
+  .cm-page.adm .cm-meta dt {
+    flex: none;
+  }
+
+  .cm-page.adm .cm-meta dd {
+    min-width: 0;
+    font-size: 13px;
+    text-align: right;
+    overflow-wrap: anywhere;
+  }
+
+  .cm-page.adm .cm-box {
+    font-size: 13px;
+  }
+}
