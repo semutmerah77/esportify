@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\RiwayatSanksi;
 use App\Models\User;
+use App\Rules\PasswordKuat;
+use App\Support\RoleDasar;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use Illuminate\Support\Facades\Hash;
@@ -53,17 +55,18 @@ class UserManagementController extends Controller
             'password' => [
                 'required',
                 'string',
-                'min:8',
-                'confirmed',
+                new PasswordKuat($request->input('password_confirmation')),
             ],
             'role' => [
                 'required',
                 'string',
+                Rule::in(RoleDasar::DAFTAR),
                 Rule::exists('roles', 'name')
                     ->where('guard_name', 'web'),
             ],
         ], [
             'username.max' => 'Username maksimal 50 karakter.',
+            'role.in' => RoleDasar::PESAN_ROLE_DASAR,
         ]);
 
         // Membuat user, memberikan role, dan membuat profil
@@ -76,17 +79,9 @@ class UserManagementController extends Controller
                 'status' => 'aktif',
             ]);
 
-            // Memberikan role kepada user
             $user->assignRole($validated['role']);
 
-            // Membuat profil otomatis jika role adalah player
-            if ($validated['role'] === 'player') {
-                $user->player()->create([
-                    'avatar' => null,
-                    'bio' => null,
-                    'jenis_kelamin' => null,
-                ]);
-            }
+            RoleDasar::pastikanProfil($user, $validated['role']);
 
             return $user;
         });
@@ -143,6 +138,22 @@ class UserManagementController extends Controller
                 'success' => false,
                 'message' => 'User tidak ditemukan.',
             ], 404);
+        }
+
+        $menonaktifkan = $request->input('status') === 'nonaktif' && $user->status !== 'nonaktif';
+
+        if ($menonaktifkan && (int) $request->user()->id_user === (int) $user->id_user) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Kamu tidak dapat menonaktifkan akunmu sendiri.',
+            ], 403);
+        }
+
+        if ($menonaktifkan && RoleDasar::adminAktifTerakhir($user)) {
+            return response()->json([
+                'success' => false,
+                'message' => RoleDasar::PESAN_ADMIN_TERAKHIR,
+            ], 422);
         }
 
         $validated = $request->validate([
