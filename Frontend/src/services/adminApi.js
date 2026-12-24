@@ -66,38 +66,43 @@ export async function updateUsers(changes) {
     return {
       succeeded: changes.map((c) => c.id),
       failed: [],
+      notes: {},
     };
   }
 
   const succeeded = [];
   const failed = [];
+  const notes = {};
 
   for (const c of changes) {
     try {
       if (c.roleChanged) {
-        await apiRequest(`/admin/users/${c.id}/roles`, {
+        const res = await apiRequest(`/admin/users/${c.id}/roles`, {
           method: "POST",
           body: { role: c.role },
         });
+        if (res?.message) notes[c.id] = res.message;
       }
 
       if (c.statusChanged) {
-        await apiRequest(`/admin/users/${c.id}`, {
+        const res = await apiRequest(`/admin/users/${c.id}`, {
           method: "PATCH",
           body: { status: c.status },
         });
+        if (res?.message && !notes[c.id]) notes[c.id] = res.message;
       }
 
       succeeded.push(c.id);
     } catch (err) {
       failed.push({
         id: c.id,
+        status: err instanceof ApiError ? err.status : 0,
         message: err instanceof ApiError ? err.message : "Gagal menyimpan.",
       });
     }
   }
 
-  return { succeeded, failed };
+  return { succeeded, failed, notes };
 }
 
 export async function deleteUser(id) {

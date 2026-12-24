@@ -1,13 +1,17 @@
 import { useState } from "react";
 import Icon from "../icon";
+import { isStrongPassword, passwordProblem } from "../../utils/passwordRule";
 
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-// Nama field backend -> nama field di form
 const fieldMap = { password_confirmation: "confirmPassword" };
 
-// onSubmit(form) harus melempar ApiError kalau gagal. Modal menampilkan errornya.
-function AddUserModal({ roles, onSubmit, onClose }) {
+const ROLE_OPTIONS = [
+  { value: "admin", label: "Admin" },
+  { value: "player", label: "Player" },
+];
+
+function AddUserModal({ onSubmit, onClose }) {
   const [form, setForm] = useState({
     username: "",
     email: "",
@@ -19,23 +23,29 @@ function AddUserModal({ roles, onSubmit, onClose }) {
   const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(false);
 
+  const passwordValid = isStrongPassword(form.password);
+  const confirmFilled = form.confirmPassword.length > 0;
+  const passwordMatch = confirmFilled && form.password === form.confirmPassword;
+
   const handleChange = (e) => {
-    setForm({ ...form, [e.target.name]: e.target.value });
-    setErrors({ ...errors, [e.target.name]: "" });
+    const { name, value } = e.target;
+    setForm((prev) => ({ ...prev, [name]: value }));
+    setErrors((prev) => ({ ...prev, [name]: "" }));
     setMessage("");
   };
 
-  // Validasi klien hanya untuk kenyamanan. Aturan yang berlaku tetap dari backend.
   const validate = () => {
     const result = {};
-    if (form.username.trim().length < 3)
-      result.username = "Username minimal 3 karakter.";
+    const username = form.username.trim();
+    if (username.length < 3) result.username = "Username minimal 3 karakter.";
+    else if (username.length > 50)
+      result.username = "Username maksimal 50 karakter.";
     if (!emailPattern.test(form.email))
       result.email = "Format email tidak valid.";
-
-    if (form.password.length < 8)
-      result.password = "Password minimal 8 karakter.";
-    if (form.password !== form.confirmPassword)
+    else if (form.email.length > 255)
+      result.email = "Email maksimal 255 karakter.";
+    if (!passwordValid) result.password = passwordProblem(form.password);
+    if (!passwordMatch)
       result.confirmPassword = "Konfirmasi password tidak sama.";
     if (!form.role) result.role = "Role wajib dipilih.";
     return result;
@@ -73,7 +83,20 @@ function AddUserModal({ roles, onSubmit, onClose }) {
     }
   };
 
-  const field = (name, label, type = "text", placeholder = "") => (
+  const passwordError =
+    errors.password ||
+    (form.password && !passwordValid ? passwordProblem(form.password) : "");
+
+  const field = ({
+    name,
+    label,
+    type = "text",
+    placeholder = "",
+    maxLength,
+    error,
+    hint,
+    below,
+  }) => (
     <div className="admin-form-field">
       <label htmlFor={`add-${name}`}>{label}</label>
       <input
@@ -82,11 +105,14 @@ function AddUserModal({ roles, onSubmit, onClose }) {
         type={type}
         placeholder={placeholder}
         value={form[name]}
+        maxLength={maxLength}
         onChange={handleChange}
-        className={errors[name] ? "has-error" : ""}
+        className={error ? "has-error" : ""}
         autoComplete={type === "password" ? "new-password" : "off"}
       />
-      {errors[name] && <p className="admin-form-error">{errors[name]}</p>}
+      {hint && !error && <p className="admin-hint">{hint}</p>}
+      {error && <p className="admin-form-error">{error}</p>}
+      {below}
     </div>
   );
 
@@ -111,10 +137,44 @@ function AddUserModal({ roles, onSubmit, onClose }) {
         </div>
 
         <form onSubmit={handleSubmit} noValidate>
-          {field("username", "Username", "text", "Masukkan Username")}
-          {field("email", "Email", "email", "Masukkan Email")}
-          {field("password", "Password", "password", "Min. 8 karakter")}
-          {field("confirmPassword", "Konfirmasi Password", "password")}
+          {field({
+            name: "username",
+            label: "Username",
+            placeholder: "Masukkan Username",
+            maxLength: 50,
+            error: errors.username,
+          })}
+          {field({
+            name: "email",
+            label: "Email",
+            type: "email",
+            placeholder: "Masukkan Email",
+            maxLength: 255,
+            error: errors.email,
+          })}
+          {field({
+            name: "password",
+            label: "Password",
+            type: "password",
+            placeholder: "••••••••",
+            error: passwordError,
+            hint: "Min. 8, A-Z, 0-9 & simbol",
+          })}
+          {field({
+            name: "confirmPassword",
+            label: "Konfirmasi Password",
+            type: "password",
+            placeholder: "••••••••",
+            error: errors.confirmPassword,
+            below:
+              confirmFilled && !errors.confirmPassword ? (
+                <p
+                  className={passwordMatch ? "admin-hint" : "admin-form-error"}
+                >
+                  {passwordMatch ? "Password sesuai" : "Password belum sama"}
+                </p>
+              ) : null,
+          })}
 
           <div className="admin-form-field">
             <label htmlFor="add-role">Role</label>
@@ -123,17 +183,12 @@ function AddUserModal({ roles, onSubmit, onClose }) {
               name="role"
               value={form.role}
               onChange={handleChange}
-              disabled={roles.length === 0}
               className={errors.role ? "has-error" : ""}
             >
-              <option value="">
-                {roles.length === 0
-                  ? "Daftar role tidak tersedia"
-                  : "Pilih role"}
-              </option>
-              {roles.map((role) => (
-                <option key={role} value={role}>
-                  {role}
+              <option value="">Pilih role</option>
+              {ROLE_OPTIONS.map((r) => (
+                <option key={r.value} value={r.value}>
+                  {r.label}
                 </option>
               ))}
             </select>

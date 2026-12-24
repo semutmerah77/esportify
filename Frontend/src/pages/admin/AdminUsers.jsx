@@ -6,7 +6,6 @@ import Pagination from "../../components/admin/Pagination";
 import { ResultDialog } from "../../components/report/ReportBits";
 import {
   getUsers,
-  getRoles,
   updateUsers,
   deleteUser,
   createUser,
@@ -18,14 +17,20 @@ const errorText = (err) =>
 
 const PAGE_SIZE = 5;
 
-const FIELD_LABEL = { role: "Role", status: "Status" };
+const ROLE_OPTIONS = [
+  { value: "admin", label: "Admin" },
+  { value: "player", label: "Player" },
+];
+
+const ROLE_VALUES = ROLE_OPTIONS.map((r) => r.value);
+
+const roleLabel = (role) =>
+  ROLE_OPTIONS.find((r) => r.value === role)?.label ?? role;
 
 function AdminUsers() {
   const { user: me } = useAuth();
   const [users, setUsers] = useState([]);
   const [page, setPage] = useState(1);
-  const [roles, setRoles] = useState([]);
-  const [rolesFailed, setRolesFailed] = useState(false);
   const [search, setSearch] = useState("");
   const [roleFilter, setRoleFilter] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
@@ -39,16 +44,26 @@ function AdminUsers() {
     setResult({ tone: "success", title, text });
   const showError = (title, text) => setResult({ tone: "error", title, text });
 
+  const isSelf = (user) => me?.id != null && String(user.id) === String(me.id);
+
+  const reloadUsers = async () => {
+    try {
+      setUsers(await getUsers());
+    } catch (err) {
+      showError("Data user gagal dimuat", errorText(err));
+    }
+  };
+
   useEffect(() => {
     getUsers()
       .then(setUsers)
       .catch((err) => showError("Data user gagal dimuat", errorText(err)))
       .finally(() => setLoading(false));
-
-    getRoles()
-      .then(setRoles)
-      .catch(() => setRolesFailed(true));
   }, []);
+
+  const roleFilterOptions = [
+    ...new Set([...ROLE_VALUES, ...users.map((u) => u.role).filter(Boolean)]),
+  ];
 
   const keyword = search.toLowerCase();
   const filtered = users.filter(
@@ -64,9 +79,6 @@ function AdminUsers() {
   const startIndex = (safePage - 1) * PAGE_SIZE;
   const visible = filtered.slice(startIndex, startIndex + PAGE_SIZE);
 
-  const roleOptionsFor = (user) =>
-    user.role && !roles.includes(user.role) ? [user.role, ...roles] : roles;
-
   const saveInline = async (user, field, value) => {
     const previous = user[field];
     const apply = (v) =>
@@ -76,7 +88,7 @@ function AdminUsers() {
 
     apply(value);
 
-    const { failed } = await updateUsers([
+    const { failed, notes } = await updateUsers([
       {
         id: user.id,
         role: field === "role" ? value : user.role,
@@ -88,35 +100,56 @@ function AdminUsers() {
 
     if (failed.length > 0) {
       apply(previous);
-      showError("Perubahan gagal disimpan", failed[0].message);
+      showError(
+        field === "role" ? "Role gagal diubah" : "Status gagal diubah",
+        failed[0].message,
+      );
+      return;
+    }
+
+    if (field === "role") {
+      showSuccess(
+        "Role berhasil diubah",
+        notes?.[user.id] ||
+          `Role ${user.username} sekarang ${roleLabel(value)}. User perlu login ulang.`,
+      );
+      await reloadUsers();
     } else {
       showSuccess(
-        "Perubahan disimpan",
-        `${FIELD_LABEL[field]} ${user.username} sekarang ${value}.`,
+        "Status berhasil diubah",
+        `Status ${user.username} sekarang ${value}.`,
       );
     }
   };
 
   const handleInline = (user, field, value) => {
-    if (user.id === me?.id && field === "status" && value === "nonaktif") {
-      setConfirm({ type: "status", user, field, value });
+    if (isSelf(user)) {
+      showError(
+        "Tidak dapat diubah",
+        field === "role"
+          ? "Kamu tidak dapat mengubah role akunmu sendiri. Minta admin lain untuk mengubahnya."
+          : "Kamu tidak dapat menonaktifkan akunmu sendiri.",
+      );
       return;
     }
     saveInline(user, field, value);
   };
 
   const handleDelete = (user) => {
-    if (user.id === me?.id) {
+    if (isSelf(user)) {
       showError(
         "Tidak dapat menghapus",
         "Kamu tidak dapat menghapus akunmu sendiri.",
       );
       return;
     }
-    setConfirm({ type: "delete", user });
+    setConfirm({ user });
   };
 
-  const runDelete = async (user) => {
+  const runConfirm = async () => {
+    if (!confirm) return;
+    const { user } = confirm;
+    setBusy(true);
     try {
       await deleteUser(user.id);
       setUsers((prev) => prev.filter((u) => u.id !== user.id));
@@ -126,18 +159,6 @@ function AdminUsers() {
       );
     } catch (err) {
       showError("User gagal dihapus", errorText(err));
-    }
-  };
-
-  const runConfirm = async () => {
-    if (!confirm) return;
-    setBusy(true);
-    try {
-      if (confirm.type === "delete") {
-        await runDelete(confirm.user);
-      } else {
-        await saveInline(confirm.user, confirm.field, confirm.value);
-      }
     } finally {
       setBusy(false);
       setConfirm(null);
@@ -163,8 +184,6 @@ function AdminUsers() {
       );
     }
   };
-
-  const isDelete = confirm?.type === "delete";
 
   return (
     <>
@@ -194,9 +213,9 @@ function AdminUsers() {
             }}
           >
             <option value="">Semua Role</option>
-            {roles.map((role) => (
+            {roleFilterOptions.map((role) => (
               <option key={role} value={role}>
-                {role}
+                {roleLabel(role)}
               </option>
             ))}
           </select>
@@ -222,13 +241,6 @@ function AdminUsers() {
           </button>
         </div>
 
-        {rolesFailed && (
-          <p className="admin-message error">
-            Daftar role gagal dimuat (mungkin butuh izin kelola_role), jadi
-            pengubahan role dinonaktifkan.
-          </p>
-        )}
-
         <div className="admin-table-wrap">
           <table className="admin-table">
             <thead>
@@ -242,52 +254,74 @@ function AdminUsers() {
               </tr>
             </thead>
             <tbody>
-              {visible.map((user, index) => (
-                <tr key={user.id}>
-                  <td>{startIndex + index + 1}</td>
-                  <td>{user.username}</td>
-                  <td>{user.email}</td>
-                  <td>
-                    <select
-                      className="admin-select role-select"
-                      value={user.role}
-                      disabled={rolesFailed}
-                      onChange={(e) =>
-                        handleInline(user, "role", e.target.value)
-                      }
-                    >
-                      {roleOptionsFor(user).map((role) => (
-                        <option key={role} value={role}>
-                          {role}
-                        </option>
-                      ))}
-                    </select>
-                  </td>
-                  <td>
-                    <select
-                      className={`admin-select status-${user.status}`}
-                      value={user.status}
-                      onChange={(e) =>
-                        handleInline(user, "status", e.target.value)
-                      }
-                    >
-                      <option value="aktif">Aktif</option>
-                      <option value="nonaktif">Nonaktif</option>
-                    </select>
-                  </td>
-                  <td className="col-action">
-                    <div className="admin-actions">
-                      <button
-                        className="admin-icon-btn delete"
-                        onClick={() => handleDelete(user)}
-                        aria-label={`Hapus ${user.username}`}
+              {visible.map((user, index) => {
+                const self = isSelf(user);
+                const customRole =
+                  user.role && !ROLE_VALUES.includes(user.role);
+                return (
+                  <tr key={user.id}>
+                    <td>{startIndex + index + 1}</td>
+                    <td>{user.username}</td>
+                    <td>{user.email}</td>
+                    <td>
+                      <select
+                        className="admin-select role-select"
+                        value={user.role}
+                        disabled={self}
+                        title={
+                          self
+                            ? "Role akunmu sendiri hanya bisa diubah admin lain"
+                            : undefined
+                        }
+                        onChange={(e) =>
+                          handleInline(user, "role", e.target.value)
+                        }
                       >
-                        <Icon name="trash" size={18} />
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-              ))}
+                        {customRole && (
+                          <option value={user.role} disabled>
+                            {user.role}
+                          </option>
+                        )}
+                        {ROLE_OPTIONS.map((r) => (
+                          <option key={r.value} value={r.value}>
+                            {r.label}
+                          </option>
+                        ))}
+                      </select>
+                    </td>
+                    <td>
+                      <select
+                        className={`admin-select status-${user.status}`}
+                        value={user.status}
+                        title={
+                          self
+                            ? "Kamu tidak dapat menonaktifkan akunmu sendiri"
+                            : undefined
+                        }
+                        onChange={(e) =>
+                          handleInline(user, "status", e.target.value)
+                        }
+                      >
+                        <option value="aktif">Aktif</option>
+                        <option value="nonaktif" disabled={self}>
+                          Nonaktif
+                        </option>
+                      </select>
+                    </td>
+                    <td className="col-action">
+                      <div className="admin-actions">
+                        <button
+                          className="admin-icon-btn delete"
+                          onClick={() => handleDelete(user)}
+                          aria-label={`Hapus ${user.username}`}
+                        >
+                          <Icon name="trash" size={18} />
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
               {loading && (
                 <tr>
                   <td colSpan={6} className="admin-empty">
@@ -314,7 +348,6 @@ function AdminUsers() {
       />
       {showAdd && (
         <AddUserModal
-          roles={rolesFailed ? [] : roles}
           onSubmit={handleCreate}
           onClose={() => setShowAdd(false)}
         />
@@ -330,26 +363,15 @@ function AdminUsers() {
             aria-modal="true"
             aria-labelledby="user-confirm-title"
           >
-            {isDelete && (
-              <span className="admin-confirm-icon danger">
-                <Icon name="trash" size={26} />
-              </span>
-            )}
-            <h2 id="user-confirm-title">
-              {isDelete ? "Hapus user?" : "Nonaktifkan akunmu sendiri?"}
-            </h2>
+            <span className="admin-confirm-icon danger">
+              <Icon name="trash" size={26} />
+            </span>
+            <h2 id="user-confirm-title">Hapus user?</h2>
             <div className="admin-confirm-text">
-              {isDelete ? (
-                <p>
-                  User <b>{confirm.user.username}</b> akan dihapus dan tidak
-                  dapat dikembalikan.
-                </p>
-              ) : (
-                <p>
-                  Kamu akan menonaktifkan akunmu sendiri. Setelah ini kamu
-                  mungkin tidak bisa masuk lagi.
-                </p>
-              )}
+              <p>
+                User <b>{confirm.user.username}</b> akan dihapus dan tidak dapat
+                dikembalikan.
+              </p>
             </div>
             <div className="admin-modal-actions">
               <button
@@ -366,11 +388,7 @@ function AdminUsers() {
                 disabled={busy}
                 onClick={runConfirm}
               >
-                {busy
-                  ? "Memproses..."
-                  : isDelete
-                    ? "Ya, hapus"
-                    : "Ya, nonaktifkan"}
+                {busy ? "Memproses..." : "Ya, hapus"}
               </button>
             </div>
           </div>
