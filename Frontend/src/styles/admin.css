@@ -1721,6 +1721,24 @@ p.admin-message {
   user-select: none;
 }
 
+.admin-select,
+.admin-filter-select,
+.admin-form-field select {
+  cursor: pointer;
+}
+
+.admin-select:disabled,
+.admin-filter-select:disabled,
+.admin-form-field select:disabled {
+  cursor: not-allowed;
+}
+
+.admin-select option:disabled,
+.admin-filter-select option:disabled,
+.admin-form-field select option:disabled {
+  color: #6b7280;
+}
+
 /* ========== Responsive ========== */
 @media (max-width: 768px) {
   .admin-menu-btn {
