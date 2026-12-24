@@ -5,6 +5,12 @@ import CancellationIcon from "../kelola/CancellationIcon";
 import Icon from "../icon";
 import { getAdminCancellations } from "../../services/adminCancellationApi";
 import { formatShortDate } from "../../services/tournamentCancellationApi";
+import { useAdminPriority } from "../../context/AdminPriorityContext";
+import {
+  cancellationLimitText,
+  isPastDeadline,
+  waitingText,
+} from "../../utils/priority";
 import "../../styles/tournament-cancellation.css";
 
 const PAGE_SIZE = 7;
@@ -21,15 +27,6 @@ const BADGE_TEXT = {
   ditolak: "Ditolak",
 };
 
-// Lama menunggu dalam hari penuh, dihitung di browser dari tanggal pengajuan (tanpa polling).
-function waitingDays(request, now) {
-  const start = new Date(request.submittedAt ?? "").getTime();
-  if (Number.isNaN(start)) return 0;
-  return Math.max(0, Math.floor((now - start) / 86400000));
-}
-
-// Isi tab "Pembatalan Turnamen" di halaman Pengajuan Turnamen (admin).
-// 2 request paralel saat dibuka: status=menunggu dan status=riwayat.
 function AdminCancellationList() {
   const [state, setState] = useState({
     waiting: null,
@@ -39,7 +36,7 @@ function AdminCancellationList() {
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("");
   const [page, setPage] = useState(1);
-  const [now] = useState(() => Date.now());
+  const { now } = useAdminPriority();
 
   useEffect(() => {
     let off = false;
@@ -70,9 +67,11 @@ function AdminCancellationList() {
     () => [...(state.waiting?.items ?? []), ...(state.history?.items ?? [])],
     [state.waiting, state.history],
   );
-  const overdueCount = state.waiting?.overdue ?? 0;
+  const isLate = (r) =>
+    r.status === "menunggu" && (r.overdue || isPastDeadline(r, now));
+  const overdueCount = (state.waiting?.items ?? []).filter(isLate).length;
   const waitingCount = state.waiting?.waiting ?? 0;
-  const deadlineDays = state.waiting?.deadlineDays ?? 3;
+  const limitText = state.waiting?.limitText || cancellationLimitText();
 
   const keyword = search.trim().toLowerCase();
   const filtered = items.filter(
@@ -96,7 +95,7 @@ function AdminCancellationList() {
           <div className="sub-banner-text">
             <strong>
               {overdueCount} pengajuan pembatalan belum diverifikasi lebih dari{" "}
-              {deadlineDays} hari
+              {limitText}
               <span className="sub-pri-tag">HIGH PRIORITY</span>
             </strong>
             <p>
@@ -172,16 +171,11 @@ function AdminCancellationList() {
             </thead>
             <tbody>
               {visible.map((r, index) => (
-                <tr
-                  key={r.id}
-                  className={
-                    r.overdue && r.status === "menunggu" ? "priority" : ""
-                  }
-                >
+                <tr key={r.id} className={isLate(r) ? "priority" : ""}>
                   <td>{startIndex + index + 1}</td>
                   <td>
                     <span className="sub-name">{r.tournament.name}</span>
-                    {r.overdue && r.status === "menunggu" && (
+                    {isLate(r) && (
                       <span className="sub-warn" title="Prioritas verifikasi">
                         <CancellationIcon name="warn" size={14} />
                       </span>
@@ -193,8 +187,8 @@ function AdminCancellationList() {
                       {formatShortDate(r.submittedAt)}
                     </span>
                     {r.status === "menunggu" && (
-                      <small className={`sub-wait ${r.overdue ? "late" : ""}`}>
-                        Menunggu {waitingDays(r, now)} hari
+                      <small className={`sub-wait ${isLate(r) ? "late" : ""}`}>
+                        {waitingText(r.submittedAt, now)}
                       </small>
                     )}
                   </td>

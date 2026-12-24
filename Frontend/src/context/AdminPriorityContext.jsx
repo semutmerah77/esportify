@@ -8,14 +8,24 @@ import {
   useState,
 } from "react";
 import { useLocation } from "react-router-dom";
-import { getAdminSubmissions } from "../services/adminApi";
+import { getAdminLockStatus, getAdminSubmissions } from "../services/adminApi";
 import { getAdminCancellations } from "../services/adminCancellationApi";
-import { isPriority, toMs, waitingSince } from "../utils/priority";
+import {
+  ADMIN_LOCKED_EVENT,
+  isPastDeadline,
+  isPriority,
+  isWaiting,
+  setCancelLimitText,
+  setPriorityLimitText,
+  toMs,
+  waitingSince,
+} from "../utils/priority";
 
 const Ctx = createContext(null);
 
-const TICK_MS = 5000; // geser jam (di browser saja, tanpa request)
-const MIN_GAP_MS = 15000; // jarak minimal muat ulang saat tab kembali aktif
+const TICK_MS = 5000;
+const MIN_GAP_MS = 15000;
+const EMPTY_LOCK = { submissionLateIds: [], cancellationLateIds: [] };
 
 export function AdminPriorityProvider({ children }) {
   const { pathname } = useLocation();
@@ -23,25 +33,30 @@ export function AdminPriorityProvider({ children }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [now, setNow] = useState(Date.now());
-  // Pengajuan pembatalan turnamen (PB-25): jumlah menunggu (badge sidebar) + yang lewat batas (kunci)
   const [cancelWaiting, setCancelWaiting] = useState(0);
-  const [cancelOverdue, setCancelOverdue] = useState([]);
+  const [cancelItems, setCancelItems] = useState([]);
+  const [lock, setLock] = useState(EMPTY_LOCK);
 
-  const requestNo = useRef(0); // hasil muat ulang yang lebih lama tidak boleh menimpa yang lebih baru
+  const requestNo = useRef(0);
   const lastLoadAt = useRef(0);
 
   const refresh = useCallback(async () => {
     const mine = ++requestNo.current;
     try {
-      // Paralel. Kalau pembatalan gagal dimuat (mis. tanpa izin), pengajuan turnamen tetap jalan.
-      const [list, cancellation] = await Promise.all([
+      const [list, cancellation, status] = await Promise.all([
         getAdminSubmissions(),
         getAdminCancellations("menunggu").catch(() => null),
+        getAdminLockStatus().catch(() => null),
       ]);
       if (mine !== requestNo.current) return;
       setItems(list);
       setCancelWaiting(cancellation?.waiting ?? 0);
-      setCancelOverdue((cancellation?.items ?? []).filter((r) => r.overdue));
+      setCancelItems(cancellation?.items ?? []);
+      setLock(status ?? EMPTY_LOCK);
+      if (status) {
+        setPriorityLimitText(status.submissionLimitText);
+        setCancelLimitText(status.cancellationLimitText);
+      }
       setError("");
     } catch (err) {
       if (mine !== requestNo.current) return;
@@ -54,16 +69,15 @@ export function AdminPriorityProvider({ children }) {
       if (mine === requestNo.current) {
         lastLoadAt.current = Date.now();
         setLoading(false);
+        setNow(Date.now());
       }
     }
   }, []);
 
-  // Muat ulang tiap pindah halaman admin (termasuk setelah setujui/tolak/revisi)
   useEffect(() => {
     refresh();
   }, [pathname, refresh]);
 
-  // Provider ditutup: abaikan hasil yang masih berjalan
   useEffect(
     () => () => {
       requestNo.current += 1;
@@ -71,13 +85,11 @@ export function AdminPriorityProvider({ children }) {
     [],
   );
 
-  // Jam: supaya popup muncul tepat waktu tanpa menunggu muat ulang (hanya di browser)
   useEffect(() => {
     const t = setInterval(() => setNow(Date.now()), TICK_MS);
     return () => clearInterval(t);
   }, []);
 
-  // Saat tab kembali aktif: geser jam, dan muat ulang kalau data sudah agak lama
   useEffect(() => {
     const onVisible = () => {
       if (document.visibilityState !== "visible") return;
@@ -88,15 +100,27 @@ export function AdminPriorityProvider({ children }) {
     return () => document.removeEventListener("visibilitychange", onVisible);
   }, [refresh]);
 
-  // Prioritas, yang paling lama menunggu di atas.
-  // Acuan waktu = terakhir diajukan ulang (kalau ada), bukan tanggal pengajuan pertama.
-  const priority = useMemo(
-    () =>
-      items
-        .filter((s) => isPriority(s, now))
-        .sort((a, b) => toMs(waitingSince(a)) - toMs(waitingSince(b))),
-    [items, now],
-  );
+  useEffect(() => {
+    const onLocked = () => refresh();
+    window.addEventListener(ADMIN_LOCKED_EVENT, onLocked);
+    return () => window.removeEventListener(ADMIN_LOCKED_EVENT, onLocked);
+  }, [refresh]);
+
+  const priority = useMemo(() => {
+    const lateIds = new Set(lock.submissionLateIds);
+    return items
+      .filter(
+        (s) => isPriority(s, now) || (isWaiting(s.status) && lateIds.has(s.id)),
+      )
+      .sort((a, b) => toMs(waitingSince(a)) - toMs(waitingSince(b)));
+  }, [items, now, lock]);
+
+  const cancelOverdue = useMemo(() => {
+    const lateIds = new Set(lock.cancellationLateIds);
+    return cancelItems.filter(
+      (r) => r.overdue || isPastDeadline(r, now) || lateIds.has(r.id),
+    );
+  }, [cancelItems, now, lock]);
 
   return (
     <Ctx.Provider

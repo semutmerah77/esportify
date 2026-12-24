@@ -17,6 +17,7 @@ import {
 } from "../context/AdminPriorityContext";
 import { useAuth } from "../context/AuthContext";
 import { getAdminProfile } from "../services/profileApi";
+import { waitingText } from "../utils/priority";
 import logo from "../assets/ESPORTIFY-Logo.png";
 import "../styles/admin.css";
 import "../styles/user.css";
@@ -45,17 +46,14 @@ function AdminShell() {
       .catch(() => {});
   }, []);
 
-  // Terkunci kalau ada pengajuan turnamen ATAU pembatalan turnamen yang lewat batas verifikasi
   const cancelLocked = !loading && cancelOverdue.length > 0;
   const locked = (!loading && priority.length > 0) || cancelLocked;
-  // Kalau hanya pembatalan yang terlambat, arahkan ke tab Pembatalan
+
   const lockTarget =
     priority.length === 0 && cancelLocked
       ? CANCEL_TAB_PATH
       : "/admin/pengajuan";
 
-  // Kalau tidak ada lagi pengajuan prioritas, reset penanda popup supaya
-  // popup muncul lagi saat ada prioritas baru di sesi yang sama.
   useEffect(() => {
     if (!loading && priority.length === 0) {
       sessionStorage.removeItem(POPUP_KEY);
@@ -71,7 +69,6 @@ function AdminShell() {
   }, [loading, cancelOverdue.length]);
 
   const handleLogout = async () => {
-    // Popup prioritas harus muncul lagi di sesi login berikutnya
     sessionStorage.removeItem(POPUP_KEY);
     sessionStorage.removeItem(CANCEL_POPUP_KEY);
     try {
@@ -95,7 +92,6 @@ function AdminShell() {
     navigate(CANCEL_TAB_PATH);
   };
 
-  // Kenyamanan saja. Penguncian yang sebenarnya dilakukan backend.
   if (locked && !pathname.startsWith("/admin/pengajuan")) {
     return <Navigate to={lockTarget} replace />;
   }
@@ -159,12 +155,7 @@ function AdminShell() {
             id: r.id,
             name: r.tournament.name,
             organizer: r.tournament.organizer,
-            waitingDays: Math.max(
-              0,
-              Math.floor(
-                (now - new Date(r.submittedAt ?? "").getTime()) / 86400000,
-              ) || 0,
-            ),
+            waitingLabel: waitingText(r.submittedAt, now),
           }))}
           onReview={goReviewCancellation}
         />

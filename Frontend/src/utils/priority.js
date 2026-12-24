@@ -1,6 +1,5 @@
-import { PRIORITY_AFTER_MINUTES } from "../config/env";
+export const ADMIN_LOCKED_EVENT = "esportify:admin-locked";
 
-// Hanya untuk tampilan. Aturan prioritas yang sebenarnya dijalankan backend.
 const WAITING = ["menunggu verifikasi", "sedang ditinjau"];
 
 export const isWaiting = (status) =>
@@ -10,8 +9,6 @@ export const isWaiting = (status) =>
       .toLowerCase(),
   );
 
-// Tanggal dari backend -> milidetik. Tanpa zona ("2026-10-30 14:00:00")
-// dianggap WIB, supaya tidak meleset kalau kolomnya tidak ber-cast datetime.
 export const toMs = (value) => {
   if (!value) return NaN;
   let text = String(value)
@@ -23,8 +20,6 @@ export const toMs = (value) => {
   return Date.parse(text);
 };
 
-// Acuan waktu tunggu: terakhir diajukan ulang, kalau belum pernah pakai tanggal
-// pengajuan pertama. Sama dengan COALESCE(diajukan_ulang_pada, created_at) di backend.
 export const waitingSince = (s) => s.resubmittedAt || s.createdAt;
 
 export const ageMinutes = (iso, now = Date.now()) => {
@@ -32,19 +27,32 @@ export const ageMinutes = (iso, now = Date.now()) => {
   return Number.isNaN(t) ? 0 : Math.max(0, Math.floor((now - t) / 60000));
 };
 
-export const isPriority = (s, now = Date.now()) => {
-  if (!isWaiting(s.status)) return false;
-  const since = toMs(waitingSince(s));
-  return !Number.isNaN(since) && now - since >= PRIORITY_AFTER_MINUTES * 60000;
+export const deadlineMs = (s) =>
+  s.secondsLeft == null || !s.receivedAt
+    ? NaN
+    : s.receivedAt + s.secondsLeft * 1000;
+
+export const isPastDeadline = (s, now = Date.now()) => {
+  const batas = deadlineMs(s);
+  return !Number.isNaN(batas) && now >= batas;
 };
 
-// Teks ambang untuk banner dan popup: "3 hari", "2 jam", atau "3 menit"
-export const priorityLimitText = () => {
-  const m = PRIORITY_AFTER_MINUTES;
-  if (m % 1440 === 0) return `${m / 1440} hari`;
-  if (m % 60 === 0) return `${m / 60} jam`;
-  return `${m} menit`;
+export const isPriority = (s, now = Date.now()) =>
+  isWaiting(s.status) && isPastDeadline(s, now);
+
+let limitText = "";
+let cancelLimitText = "";
+
+export const setPriorityLimitText = (text) => {
+  if (text) limitText = text;
 };
+export const priorityLimitText = () => limitText || "batas waktu verifikasi";
+
+export const setCancelLimitText = (text) => {
+  if (text) cancelLimitText = text;
+};
+export const cancellationLimitText = () =>
+  cancelLimitText || "batas waktu verifikasi";
 
 export const waitingText = (iso, now = Date.now()) => {
   const m = ageMinutes(iso, now);
