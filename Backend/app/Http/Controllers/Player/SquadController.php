@@ -4,7 +4,9 @@ namespace App\Http\Controllers\Player;
 
 use App\Http\Controllers\Controller;
 use App\Models\AnggotaSquad;
+use App\Models\Game;
 use App\Models\LeaderSquad;
+use App\Models\PendaftaranTurnamen;
 use App\Models\Squad;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -13,6 +15,8 @@ use Illuminate\Validation\Rule;
 
 class SquadController extends Controller
 {
+    private const MAKS_GAME_DETAIL_SQUAD = 3;
+
     /**
      * F2-US05 — Mencari Squad
      * GET /squad?q=<nama atau kode>
@@ -161,6 +165,44 @@ class SquadController extends Controller
             'message' => 'Squad kamu berhasil dibuat.',
             'data' => $this->formatSquadDetail($squad->fresh(), $player),
         ], 201);
+    }
+
+    /**
+     * F2-US02 — Melihat Detail Squad (+ win rate maksimal 3 game terbaru)
+     */
+    public function lihatDetailSquad(Request $request, $id)
+    {
+        $dataSquad = Squad::getDetailSquad($id);
+
+        if (!$dataSquad) {
+            return $this->squadNotFound();
+        }
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Detail Squad berhasil ditampilkan.',
+            'data' => $this->formatSquadDetail($dataSquad, $request->user()->player),
+        ], 200);
+    }
+
+    private function getWinRateTerbaru(int $idSquad): array
+    {
+        return Game::getDaftarGameBySquad($idSquad)
+            ->take(self::MAKS_GAME_DETAIL_SQUAD)
+            ->map(function (Game $game) use ($idSquad) {
+                $statistikGame = PendaftaranTurnamen::getStatistikByGame($idSquad, $game->id_game);
+
+                return [
+                    'id_game' => $game->id_game,
+                    'nama_game' => $game->nama_game,
+                    'avatar_url' => $game->avatar ? asset('storage/' . $game->avatar) : null,
+                    'total_turnamen' => $statistikGame['total_turnamen'],
+                    'total_juara_1' => $statistikGame['total_juara_1'],
+                    'win_rate' => LihatWinRateSquadController::calculateWinRate($statistikGame['total_juara_1'], $statistikGame['total_turnamen']),
+                ];
+            })
+            ->values()
+            ->all();
     }
 
     /**
@@ -499,7 +541,7 @@ class SquadController extends Controller
         ];
     }
 
-    public function formatSquadDetail(Squad $squad, $player): array
+    private function formatSquadDetail(Squad $squad, $player): array
     {
         $squad->loadMissing(['leader', 'anggotaAktif.player.user']);
 
@@ -561,7 +603,7 @@ class SquadController extends Controller
             'permintaan_saya' => $this->permintaanSaya($squad, $player),
             'undangan_saya' => $this->undanganSaya($squad, $player),
 
-            'statistik' => LihatWinRateSquadController::getWinRateTerbaru($squad->id_squad),
+            'statistik' => $this->getWinRateTerbaru($squad->id_squad),
             'pencapaian' => [],
         ];
     }
