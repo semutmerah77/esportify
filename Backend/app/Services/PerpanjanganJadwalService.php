@@ -13,8 +13,8 @@ use Carbon\Carbon;
  * - Penyelenggara langsung mengubah jadwal (tanpa verifikasi Admin).
  * - Yang bisa diperpanjang: jadwal tutup pendaftaran & jadwal main.
  * - Masing-masing maksimal 14 hari dari jadwal AWAL (saat pengajuan disetujui),
- *   tidak boleh lebih awal dari jadwal aktif, dan jadwal main minimal 1 hari
- *   setelah jadwal tutup pendaftaran. Tidak ada batas jumlah perpanjangan.
+ *   tidak boleh lebih awal dari jadwal aktif, dan tanggal jadwal main minimal 1 hari
+ *   setelah tanggal tutup pendaftaran (jam tidak dihitung). Tidak ada batas jumlah perpanjangan.
  * - Hasil disimpan di turnamen.*_baru (ditimpa, tanpa riwayat).
  *   pengajuan_turnamen tidak diubah (arsip).
  * - Tidak bisa jika: turnamen selesai/dibatalkan, ada pengajuan pembatalan
@@ -109,7 +109,7 @@ class PerpanjanganJadwalService
             $errors['jadwal_main_baru'] = 'Jadwal main baru maksimal 14 hari dari jadwal awal (paling lambat ' . $format($this->batasMain($turnamen)) . ').';
         } elseif ($mainBerubah && $mainBaru->lte(now())) {
             $errors['jadwal_main_baru'] = 'Jadwal main baru harus setelah waktu sekarang.';
-        } elseif ($mainBaru->lt($tutupBaru->copy()->addDay())) {
+        } elseif ($mainBaru->copy()->startOfDay()->lt($tutupBaru->copy()->startOfDay()->addDay())) {
             $errors['jadwal_main_baru'] = 'Jadwal main minimal 1 hari setelah jadwal tutup pendaftaran.';
         }
 
