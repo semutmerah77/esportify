@@ -133,12 +133,16 @@ function ScheduleExtensionDialog({ id, name, onClose, onExtended }) {
       );
     const closeAt = wibInputToDate(closeVal);
     const playAt = wibInputToDate(playVal);
+    const tanggalWib = (d) =>
+      new Date(d.getTime() + 7 * 3600000).toISOString().slice(0, 10);
     if (
       !next.play &&
       !next.close &&
       closeAt &&
       playAt &&
-      playAt.getTime() < closeAt.getTime() + data.limits.minGapDays * DAY_MS
+      (Date.parse(tanggalWib(playAt)) - Date.parse(tanggalWib(closeAt))) /
+        DAY_MS <
+        data.limits.minGapDays
     ) {
       next.play = `Jadwal main minimal ${data.limits.minGapDays} hari setelah jadwal tutup pendaftaran.`;
     }

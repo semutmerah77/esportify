@@ -75,7 +75,6 @@ function Field({ label, children }) {
   );
 }
 
-// Baris file. disabled = file tidak bisa dilihat. onOpen dipanggil saat tombol Lihat ditekan.
 function FileRow({ name, note, onOpen, disabled, loading }) {
   return (
     <div className="t-file-row">
@@ -102,7 +101,6 @@ function FileRow({ name, note, onOpen, disabled, loading }) {
 
 const isPdf = (file) => /\.pdf($|\?)/i.test(file.name || file.url || "");
 
-// Modal pratinjau sederhana. file: { url, name }. url bisa blob: (KTP privat) atau URL biasa.
 const overlayStyle = {
   position: "fixed",
   inset: 0,
@@ -214,17 +212,17 @@ function AdminSubmissionDetail() {
   const ktp = useKtpPreview(id, "admin");
   const navigate = useNavigate();
   const location = useLocation();
+  const hanyaLihat = location.state?.hanyaLihat === true;
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [modal, setModal] = useState(null); // "revision" | "reject"
+  const [modal, setModal] = useState(null);
   const [approving, setApproving] = useState(false);
   const [working, setWorking] = useState(false);
   const [message, setMessage] = useState("");
   const [leaving, setLeaving] = useState(false);
-  const [preview, setPreview] = useState(null); // { url, name } untuk file publik (QRIS)
+  const [preview, setPreview] = useState(null);
 
-  // Membuka halaman ini memanggil endpoint yang mengubah status menjadi "Sedang ditinjau"
   useEffect(() => {
     getAdminSubmissionDetail(id)
       .then(setData)
@@ -232,10 +230,8 @@ function AdminSubmissionDetail() {
       .finally(() => setLoading(false));
   }, [id]);
 
-  // Kembali ke halaman asal kalau dibuka dari detail pembatalan; selain itu ke daftar pengajuan
   const back = () => navigate(location.state?.from ?? "/admin/pengajuan");
 
-  // Dipakai tombol Kembali: lepaskan pengajuan kalau masih "Sedang ditinjau"
   const handleBack = async () => {
     if (leaving) return;
     if (!reviewing) {
@@ -272,7 +268,6 @@ function AdminSubmissionDetail() {
   const statusKey = String(data?.status ?? "").toLowerCase();
   const canViewKtp = reviewing || statusKey === "disetujui";
 
-  // Yang sedang dilihat: KTP (blob dari backend, privat) atau file publik (QRIS)
   const viewing = ktp.preview ?? preview;
   const closeViewer = () => {
     ktp.close();
@@ -470,7 +465,6 @@ function AdminSubmissionDetail() {
 
           <section className="d-card">
             <p className="d-label">KTP</p>
-            {/* KTP privat: diambil lewat endpoint /admin/pengajuan-turnamen/{id}/ktp dengan token */}
             <FileRow
               name={data.ktpName}
               note="KTP hanya bisa dilihat saat ditinjau atau setelah disetujui"
@@ -483,33 +477,37 @@ function AdminSubmissionDetail() {
 
           {message && <p className="admin-message error">{message}</p>}
 
-          <div className="d-actions">
-            <button
-              className="d-btn reject"
-              disabled={!reviewing}
-              onClick={() => setModal("reject")}
-            >
-              Tolak Pengajuan
-            </button>
-            <button
-              className="d-btn revision"
-              disabled={!reviewing}
-              onClick={() => setModal("revision")}
-            >
-              Revisi Pengajuan
-            </button>
-            <button
-              className="d-btn approve"
-              disabled={!reviewing}
-              onClick={() => setApproving(true)}
-            >
-              Setujui Pengajuan
-            </button>
-          </div>
-          {!reviewing && (
-            <p className="admin-message">
-              Keputusan hanya bisa diberikan saat status "Sedang Ditinjau".
-            </p>
+          {!hanyaLihat && (
+            <>
+              <div className="d-actions">
+                <button
+                  className="d-btn reject"
+                  disabled={!reviewing}
+                  onClick={() => setModal("reject")}
+                >
+                  Tolak Pengajuan
+                </button>
+                <button
+                  className="d-btn revision"
+                  disabled={!reviewing}
+                  onClick={() => setModal("revision")}
+                >
+                  Revisi Pengajuan
+                </button>
+                <button
+                  className="d-btn approve"
+                  disabled={!reviewing}
+                  onClick={() => setApproving(true)}
+                >
+                  Setujui Pengajuan
+                </button>
+              </div>
+              {!reviewing && (
+                <p className="admin-message">
+                  Keputusan hanya bisa diberikan saat status "Sedang Ditinjau".
+                </p>
+              )}
+            </>
           )}
         </div>
       )}
