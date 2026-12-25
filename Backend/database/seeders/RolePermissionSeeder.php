@@ -138,8 +138,6 @@ class RolePermissionSeeder extends Seeder
         // Sinkronisasi Permission Player
         $player->syncPermissions($playerPermissions);
 
-        // Role Owner sengaja tidak disentuh.
-
         app(PermissionRegistrar::class)->forgetCachedPermissions();
     }
 }
