@@ -20,7 +20,6 @@ const RESULT_BANNER = {
   ditolak: { tone: "plain", title: "Pembatalan ditolak", icon: "x-circle" },
 };
 
-// Jarak halaman dipaksa lewat inline style supaya tidak terpengaruh CSS global admin
 const PAGE_STYLE = {
   display: "block",
   minHeight: 0,
@@ -35,7 +34,6 @@ const BACK_STYLE = {
 };
 const TITLE_STYLE = { margin: "0 0 18px", padding: 0 };
 
-// Halaman detail pembatalan turnamen (admin): /admin/pengajuan/pembatalan/:id
 function AdminCancellationDetail() {
   const { id } = useParams();
   const navigate = useNavigate();
@@ -44,7 +42,7 @@ function AdminCancellationDetail() {
   const [rejecting, setRejecting] = useState(false);
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState("");
-  const [done, setDone] = useState(null); // { title, text }
+  const [done, setDone] = useState(null);
 
   useEffect(() => {
     let off = false;
@@ -84,7 +82,7 @@ function AdminCancellationDetail() {
   };
 
   const reject = async ({ reason, otherText }) => {
-    await rejectCancellation(id, { reason, otherText }); // error ditangani dialog
+    await rejectCancellation(id, { reason, otherText });
     setRejecting(false);
     setDone({
       title: "Pengajuan ditolak",
@@ -148,9 +146,6 @@ function AdminCancellationDetail() {
           <h2 style={{ margin: 0, padding: 0, border: "none" }}>
             {data.tournament.name}
           </h2>
-          {/* Membuka halaman detail pengajuan pembuatan (arsip). Pengajuan itu sudah Disetujui,
-              jadi statusnya tidak berubah dan tombol keputusan di sana nonaktif.
-              KTP penyelenggara dilihat dari halaman itu. */}
           <button
             type="button"
             className="cancel-btn ghost"
@@ -158,7 +153,10 @@ function AdminCancellationDetail() {
             disabled={!data.submissionId}
             onClick={() =>
               navigate(`/admin/pengajuan/${data.submissionId}`, {
-                state: { from: `/admin/pengajuan/pembatalan/${id}` },
+                state: {
+                  from: `/admin/pengajuan/pembatalan/${id}`,
+                  hanyaLihat: true,
+                },
               })
             }
           >
