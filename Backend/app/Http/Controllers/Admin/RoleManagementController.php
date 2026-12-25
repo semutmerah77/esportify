@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Support\RoleDasar;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
@@ -13,11 +14,7 @@ use Throwable;
 
 class RoleManagementController extends Controller
 {
-    private array $protectedRoles = [
-        'admin',
-        'player',
-        'owner',
-    ];
+    private array $protectedRoles = RoleDasar::DAFTAR;
 
     /**
      * Subquery untuk menghitung jumlah user pada setiap role.

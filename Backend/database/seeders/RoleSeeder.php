@@ -14,7 +14,6 @@ class RoleSeeder extends Seeder
 
         Role::findOrCreate('admin', 'web');
         Role::findOrCreate('player', 'web');
-        Role::findOrCreate('owner', 'web');
     }
 }
 ?>
