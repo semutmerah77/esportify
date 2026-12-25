@@ -62,7 +62,7 @@ class LupaPasswordController extends Controller
         }
         RateLimiter::hit($kunciJeda, KodeResetPassword::DETIK_KIRIM_ULANG);
 
-        // Penghitung percobaan per email (terdaftar maupun tidak), berlaku selama masa kode 10 menit
+        // Penghitung percobaan per email (terdaftar maupun tidak), berlaku selama masa kode (MENIT_BERLAKU)
         $berakhir = now()->addMinutes(KodeResetPassword::MENIT_BERLAKU);
         Cache::put($this->kunciPercobaan($email), ['percobaan' => 0, 'berakhir' => $berakhir->timestamp], $berakhir);
 
@@ -201,7 +201,7 @@ class LupaPasswordController extends Controller
             && $kodeAktif->status === KodeResetPassword::STATUS_AKTIF
             && !$kodeAktif->sudahKedaluwarsa();
 
-        // Penghitung per email: dimulai saat kode diminta; hilang setelah 10 menit (= kode kedaluwarsa)
+        // Penghitung per email: dimulai saat kode diminta; hilang setelah MENIT_BERLAKU (= kode kedaluwarsa)
         $kunci = $email !== null ? $this->kunciPercobaan($email) : null;
         $penghitung = $kunci !== null ? Cache::get($kunci) : null;
         $percobaan = $penghitung['percobaan'] ?? null;
@@ -214,7 +214,7 @@ class LupaPasswordController extends Controller
             $percobaan++;
         }
 
-        // Simpan tanpa memperpanjang batas 10 menit
+        // Simpan tanpa memperpanjang batas MENIT_BERLAKU
         if ($penghitung !== null && $percobaan !== null) {
             Cache::put($kunci, ['percobaan' => $percobaan, 'berakhir' => $penghitung['berakhir']],
                 \Illuminate\Support\Carbon::createFromTimestamp($penghitung['berakhir']));

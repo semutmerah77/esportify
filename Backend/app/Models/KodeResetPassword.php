@@ -24,7 +24,7 @@ class KodeResetPassword extends Model
 
     /** R19.05, R19.06 */
     public const PANJANG_KODE = 6;
-    public const MENIT_BERLAKU = 10;
+    public const MENIT_BERLAKU = 3;
     public const MAKS_PERCOBAAN = 5;
     public const DETIK_KIRIM_ULANG = 60;
 
@@ -53,7 +53,7 @@ class KodeResetPassword extends Model
     /**
      * SD Lupa Password: buatKode(id_user) : string.
      * Kode Aktif sebelumnya menjadi Hangus, lalu dibuat kode 6 angka acak yang disimpan dalam bentuk hash
-     * dengan kedaluwarsa sekarang + 10 menit. Mengembalikan kode asli untuk dikirim ke email.
+     * dengan kedaluwarsa sekarang + MENIT_BERLAKU. Mengembalikan kode asli untuk dikirim ke email.
      */
     public static function buatKode(int $idUser): string
     {
@@ -112,7 +112,7 @@ class KodeResetPassword extends Model
         return $this->update(['status' => self::STATUS_DIGUNAKAN]);
     }
 
-    /** Kode sudah lewat masa berlaku 10 menit. */
+    /** Kode sudah lewat masa berlaku (MENIT_BERLAKU). */
     public function sudahKedaluwarsa(): bool
     {
         return now()->gte($this->kedaluwarsa);

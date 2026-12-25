@@ -11,7 +11,7 @@ use Illuminate\Queue\SerializesModels;
 
 /**
  * Fase 3 PB-16 — Email kode OTP lupa password (SD Lupa Password: kirimKodeOTP(email, kodeOTP)).
- * Berisi kode 6 angka dan keterangan berlaku 10 menit.
+ * Berisi kode 6 angka dan keterangan masa berlaku (MENIT_BERLAKU).
  */
 class KodeResetPasswordMail extends Mailable
 {

@@ -100,11 +100,11 @@ class User extends Authenticatable
             return null;
         }
 
-        $lamaHari = RiwayatSanksi::LAMA_SUSPEND_HARI[$tingkatSanksi];
+        $lamaMenit = RiwayatSanksi::menitLamaSuspend($tingkatSanksi);
 
         $user->forceFill([
             'status_akun' => self::STATUS_AKUN_SUSPEND,
-            'suspend_berakhir' => $lamaHari === null ? null : now()->addDays($lamaHari),
+            'suspend_berakhir' => $lamaMenit === null ? null : now()->addMinutes($lamaMenit),
         ])->save();
 
         $user->tokens()->delete();

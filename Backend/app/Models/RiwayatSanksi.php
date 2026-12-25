@@ -87,6 +87,15 @@ class RiwayatSanksi extends Model
         return (int) config('banding.masa_banding_menit', 10080);
     }
 
+    public static function menitLamaSuspend(string $tingkatSanksi): ?int
+    {
+        return match ($tingkatSanksi) {
+            self::SUSPEND_7_HARI => (int) config('sanksi.lama_suspend_7_hari_menit', 10080),
+            self::SUSPEND_30_HARI => (int) config('sanksi.lama_suspend_30_hari_menit', 43200),
+            default => null,
+        };
+    }
+
     public static function isSuspend(string $tingkatSanksi): bool
     {
         return array_key_exists($tingkatSanksi, self::LAMA_SUSPEND_HARI);
@@ -125,12 +134,12 @@ class RiwayatSanksi extends Model
      */
     public function berlakukan(): bool
     {
-        $lamaHari = self::LAMA_SUSPEND_HARI[$this->tingkat_sanksi] ?? null;
+        $lamaMenit = self::menitLamaSuspend($this->tingkat_sanksi);
 
         return $this->update([
             'status_sanksi' => self::STATUS_BERLAKU,
             'tanggal_mulai' => now(),
-            'tanggal_berakhir' => $lamaHari === null ? null : now()->addDays($lamaHari),
+            'tanggal_berakhir' => $lamaMenit === null ? null : now()->addMinutes($lamaMenit),
         ]);
     }
 
