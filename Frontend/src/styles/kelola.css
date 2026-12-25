@@ -1,0 +1,1310 @@
+/* ===== Kelola Turnamen (verifikasi pendaftar / peserta) — prefix kl- ===== */
+.kl-page {
+  max-width: 1100px;
+  margin: 0 auto;
+}
+.kl-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 12px -6px;
+  padding: 4px 8px 4px 0;
+  border: none;
+  background: none;
+  color: var(--white);
+  font-size: 22px;
+  font-weight: 600;
+  font-family: inherit;
+  cursor: pointer;
+}
+.kl-back:hover {
+  color: #6aa3ff;
+}
+.kl-title {
+  margin-bottom: 20px;
+}
+
+/* Kartu ringkasan */
+.kl-head {
+  padding: 22px 24px;
+  border: 1px solid #243044;
+  border-radius: 14px;
+  background: #111827;
+}
+.kl-head-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid #243044;
+}
+.kl-head-top h2 {
+  font-size: 22px;
+  color: var(--white);
+}
+.kl-head-top p {
+  font-size: 14px;
+  color: var(--muted);
+}
+.kl-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 14px;
+  border: 1px solid #14532d;
+  border-radius: 999px;
+  background: rgba(22, 101, 52, 0.3);
+  color: #22c55e;
+  font-size: 13px;
+  font-weight: 600;
+}
+.kl-pill i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.kl-pill.berlangsung {
+  border-color: #78350f;
+  background: rgba(146, 64, 14, 0.3);
+  color: #fbbf24;
+}
+.kl-pill.selesai {
+  border-color: #475569;
+  background: rgba(71, 85, 105, 0.3);
+  color: #cbd5e1;
+}
+
+.kl-pill.ditutup {
+  border-color: #475569;
+  background: rgba(71, 85, 105, 0.3);
+  color: #cbd5e1;
+}
+
+.kl-pill.tertunda {
+  border-color: #7c2d12;
+  background: rgba(154, 52, 18, 0.3);
+  color: #fb923c;
+}
+
+.kl-head-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px 28px;
+  padding-top: 16px;
+  font-size: 13px;
+  color: #94a3b8;
+}
+.kl-head-meta > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.kl-slot {
+  align-items: flex-start !important;
+}
+.kl-bar {
+  display: block;
+  width: 80px;
+  height: 4px;
+  margin-top: 4px;
+  border-radius: 4px;
+  background: #1f2937;
+  overflow: hidden;
+}
+.kl-bar b {
+  display: block;
+  height: 100%;
+  background: var(--blue);
+}
+.kl-head-actions {
+  display: flex;
+  gap: 10px;
+  margin-left: auto;
+}
+.kl-detail-btn,
+.kl-finish {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 38px;
+  padding: 0 22px;
+  border: 1px solid var(--white);
+  border-radius: 8px;
+  background: none;
+  color: var(--white);
+  font-size: 15px;
+  font-weight: 500;
+  font-family: inherit;
+  cursor: pointer;
+}
+.kl-detail-btn:hover,
+.kl-finish:hover {
+  background: #1f2535;
+}
+.kl-finish {
+  border-color: #7f1d1d;
+  color: #f87171;
+}
+.kl-finish:hover {
+  background: #451a1a;
+}
+
+/* Tab */
+.kl-tabs {
+  display: flex;
+  justify-content: center;
+  gap: 28px;
+  margin: 18px 0 20px;
+  border-bottom: 1px solid #1f2a3d;
+}
+.kl-tab {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 4px;
+  border: none;
+  background: none;
+  color: #94a3b8;
+  font-size: 15px;
+  font-weight: 500;
+  font-family: inherit;
+  cursor: pointer;
+}
+.kl-tab:hover {
+  color: var(--white);
+}
+.kl-tab.on {
+  color: var(--white);
+  font-weight: 600;
+}
+.kl-tab.on::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 2px;
+  background: var(--blue);
+}
+.kl-badge {
+  min-width: 24px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--blue);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  text-align: center;
+}
+
+/* Panel & daftar */
+.kl-panel {
+  border: 1px solid #1f2a3d;
+  border-radius: 14px;
+  background: #0f1524;
+}
+.kl-panel-head {
+  padding: 20px 22px;
+  border-bottom: 1px solid #1f2a3d;
+  font-size: 15px;
+  color: #94a3b8;
+}
+.kl-empty {
+  padding: 36px 22px;
+  text-align: center;
+  color: var(--muted);
+}
+.kl-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-height: 520px;
+  margin: 0;
+  padding: 16px 18px;
+  list-style: none;
+  overflow-y: auto;
+}
+.kl-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1.4fr) minmax(0, 1.4fr) 110px;
+  align-items: center;
+  gap: 16px;
+  padding: 14px 20px;
+  border-radius: 10px;
+  background: #151b2b;
+}
+.kl-row-main b {
+  display: block;
+  font-size: 17px;
+  color: var(--white);
+}
+.kl-row-main small {
+  font-size: 12px;
+  color: var(--muted);
+}
+.kl-row-rep {
+  text-align: center;
+  font-size: 14px;
+  color: var(--white);
+}
+.kl-review-btn {
+  height: 38px;
+  border: 1px solid var(--blue);
+  border-radius: 8px;
+  background: none;
+  color: #6aa3ff;
+  font-size: 15px;
+  font-weight: 500;
+  font-family: inherit;
+  cursor: pointer;
+}
+.kl-review-btn:hover {
+  background: rgba(59, 130, 246, 0.12);
+}
+.kl-avatar {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  border-radius: 50%;
+  overflow: hidden;
+  color: #fff;
+  font-weight: 700;
+}
+.kl-avatar img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* Panel kanan (Tinjau / Tolak) */
+.kl-dr-back {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  background: rgba(3, 6, 14, 0.55);
+}
+.kl-drawer {
+  position: fixed;
+  top: 72px;
+  right: 32px;
+  z-index: 95;
+  display: flex;
+  flex-direction: column;
+  width: min(400px, calc(100vw - 32px));
+  max-height: calc(100vh - 88px);
+  border: 1px solid #1f2a3d;
+  border-radius: 14px;
+  background: #101626;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5);
+  overflow: hidden;
+  animation: kl-slide 0.2s ease-out;
+}
+@keyframes kl-slide {
+  from {
+    transform: translateX(16px);
+    opacity: 0;
+  }
+}
+.kl-dr-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 20px;
+  border-bottom: 1px solid #1f2a3d;
+}
+.kl-dr-head h2 {
+  font-size: 16px;
+  color: var(--white);
+}
+.kl-dr-head h2.grow {
+  flex: 1;
+}
+.kl-dr-x {
+  display: flex;
+  border: none;
+  background: none;
+  color: #94a3b8;
+  cursor: pointer;
+}
+.kl-dr-x:hover {
+  color: var(--white);
+}
+.kl-dr-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 14px 20px;
+  scrollbar-width: thin;
+  scrollbar-color: #243044 transparent;
+}
+.kl-dr-body::-webkit-scrollbar {
+  width: 6px;
+}
+.kl-dr-body::-webkit-scrollbar-thumb {
+  background: #243044;
+  border-radius: 999px;
+}
+.kl-dr-body::-webkit-scrollbar-track {
+  background: transparent;
+}
+.kl-dr-squad {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid #1f2a3d;
+  border-radius: 10px;
+  background: #151b2b;
+}
+.kl-dr-squad b {
+  display: block;
+  font-size: 15px;
+  color: var(--white);
+}
+.kl-dr-squad small {
+  display: block;
+  font-size: 11px;
+  color: var(--muted);
+}
+.kl-dr-squad > div > span {
+  display: block;
+  margin-top: 4px;
+  font-size: 12px;
+  color: #cbd5e1;
+}
+.kl-dr-squad.compact {
+  padding: 10px 12px;
+}
+.kl-dr-squad.compact b {
+  font-size: 14px;
+}
+.kl-dr-label {
+  margin: 18px 0 8px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  color: #8b95a7;
+}
+.kl-dr-members {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.kl-dr-members li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: #151b2b;
+  font-size: 12px;
+  color: var(--white);
+}
+.kl-dr-members li span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.kl-dr-proof {
+  padding: 8px;
+  border: 1px solid #1f2a3d;
+  border-radius: 10px;
+  background: #151b2b;
+}
+.kl-dr-file {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid #243044;
+  border-radius: 8px;
+  background: #101626;
+}
+.kl-dr-file-ic {
+  display: flex;
+  color: #22c55e;
+}
+.kl-dr-file > div {
+  flex: 1;
+  min-width: 0;
+}
+.kl-dr-file b {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--white);
+}
+.kl-dr-file small {
+  font-size: 10px;
+  color: var(--muted);
+}
+.kl-dr-file button {
+  border: none;
+  background: none;
+  color: #6aa3ff;
+  font-size: 12px;
+  font-family: inherit;
+  cursor: pointer;
+}
+.kl-dr-foot {
+  flex: 0 0 auto;
+  margin: 0;
+  padding: 12px 20px;
+  border-top: 1px solid #1f2a3d;
+}
+.kl-dr-actions {
+  display: flex;
+  gap: 10px;
+}
+.kl-dr-actions .kl-btn {
+  flex: 1;
+}
+.kl-dr-err {
+  margin: 0 0 8px;
+  font-size: 12px;
+  color: #f87171;
+}
+.kl-dr-note {
+  margin: 14px 0 0;
+  font-size: 11px;
+  line-height: 1.6;
+  color: var(--muted);
+}
+.kl-dr-foot .kl-dr-note {
+  margin: 0;
+}
+.kl-btn {
+  height: 38px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  font-family: inherit;
+  cursor: pointer;
+}
+.kl-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.kl-btn.accept {
+  background: #22c55e;
+  color: #fff;
+}
+.kl-btn.accept:hover:not(:disabled) {
+  background: #16a34a;
+}
+.kl-btn.reject-outline {
+  border-color: #ef4444;
+  background: none;
+  color: #f87171;
+}
+.kl-btn.reject-outline:hover:not(:disabled) {
+  background: rgba(239, 68, 68, 0.12);
+}
+.kl-btn.reject {
+  background: #ef4444;
+  color: #fff;
+  box-shadow: 0 6px 18px rgba(239, 68, 68, 0.3);
+}
+.kl-btn.reject:hover:not(:disabled) {
+  background: #dc2626;
+}
+.kl-btn.reject:disabled {
+  background: #5a2430;
+  color: #a46a73;
+  box-shadow: none;
+  opacity: 1;
+}
+.kl-btn.ghost {
+  border-color: #243044;
+  background: #0b1020;
+  color: var(--white);
+}
+.kl-btn.ghost:hover:not(:disabled) {
+  background: #1f2535;
+}
+
+/* Alasan penolakan */
+.kl-reasons {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.kl-reason {
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: #151b2b;
+}
+.kl-reason.on {
+  border-color: var(--blue);
+  background: #121d3a;
+}
+.kl-reason label {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  cursor: pointer;
+}
+.kl-reason input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+.kl-radio {
+  flex-shrink: 0;
+  width: 16px;
+  height: 16px;
+  border: 2px solid #64748b;
+  border-radius: 50%;
+}
+.kl-reason.on .kl-radio {
+  border-color: var(--blue);
+  background: radial-gradient(circle, var(--blue) 0 45%, transparent 50%);
+}
+.kl-reason b {
+  display: block;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--white);
+}
+.kl-reason small {
+  display: block;
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--muted);
+}
+.kl-other {
+  padding: 0 14px 12px;
+}
+.kl-other textarea {
+  display: block;
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--blue);
+  border-radius: 8px;
+  resize: none;
+  background: #0b1020;
+  color: var(--white);
+  font-size: 12px;
+  line-height: 1.5;
+  font-family: inherit;
+}
+.kl-other textarea:focus {
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.25);
+}
+.kl-other span {
+  display: block;
+  margin-top: 4px;
+  text-align: right;
+  font-size: 10px;
+  color: var(--muted);
+}
+
+/* Dialog konfirmasi & toast */
+.kl-ov {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgba(3, 6, 14, 0.7);
+}
+.kl-dialog {
+  width: 100%;
+  max-width: 440px;
+  padding: 24px;
+  border: 1px solid #243044;
+  border-radius: 14px;
+  background: #151b2b;
+}
+.kl-dialog h2 {
+  margin-bottom: 10px;
+  font-size: 19px;
+  color: var(--white);
+}
+.kl-dialog p {
+  margin-bottom: 18px;
+  font-size: 14px;
+  line-height: 1.6;
+  color: #94a3b8;
+}
+.kl-toast {
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  z-index: 120;
+  max-width: 360px;
+  padding: 12px 16px;
+  border: 1px solid rgba(34, 197, 94, 0.4);
+  border-radius: 12px;
+  background: #182033;
+  color: var(--white);
+  font-size: 14px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.4);
+}
+.kl-preview-top {
+  z-index: 130;
+}
+
+/* Kerangka saat panel Tinjau masih memuat */
+.kl-dr-skel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.kl-dr-skel i {
+  display: block;
+  height: 36px;
+  border-radius: 10px;
+  background: linear-gradient(90deg, #151b2b 25%, #1c2438 50%, #151b2b 75%);
+  background-size: 200% 100%;
+  animation: kl-shimmer 1.2s linear infinite;
+}
+.kl-dr-skel i.tall {
+  height: 72px;
+}
+@keyframes kl-shimmer {
+  to {
+    background-position: -200% 0;
+  }
+}
+
+/* Popup berhasil */
+.kl-success {
+  text-align: center;
+}
+.kl-success-ic {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 52px;
+  height: 52px;
+  margin-bottom: 14px;
+  border-radius: 50%;
+  background: rgba(34, 197, 94, 0.15);
+  color: #22c55e;
+}
+.kl-success-btn {
+  width: 100%;
+}
+
+/* ===== Tab Peserta: pencarian, baris, tombol salin ===== */
+.kl-panel-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 22px;
+}
+.kl-search {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: min(300px, 100%);
+  height: 40px;
+  padding: 0 14px;
+  border: 1px solid #243044;
+  border-radius: 8px;
+  background: #0f1524;
+  color: #94a3b8;
+}
+.kl-search input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: #fff;
+  font-size: 13px;
+  font-family: inherit;
+}
+.kl-search input::placeholder {
+  color: #7b8798;
+}
+
+.kl-prow {
+  grid-template-columns:
+    auto minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 1.2fr)
+    96px;
+  padding: 14px 18px;
+}
+.kl-prow .kl-row-main b {
+  font-size: 16px;
+}
+.kl-prow-rep {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+}
+.kl-acc small {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 12px;
+  color: #8b95a7;
+}
+.kl-acc b {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14px;
+  font-weight: 500;
+  color: #fff;
+}
+.kl-prow-side {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+}
+.kl-prow-side small {
+  font-size: 12px;
+  color: #8b95a7;
+}
+.kl-prow-btn {
+  width: 76px;
+  height: 34px;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  background: none;
+  color: #fff;
+  font-size: 13px;
+  font-family: inherit;
+  cursor: pointer;
+}
+.kl-prow-btn:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.kl-copy {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  max-width: 100%;
+  padding: 4px 10px;
+  border: 1px solid #334155;
+  border-radius: 6px;
+  background: #0f1524;
+  color: #e2e8f0;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+  cursor: pointer;
+}
+.kl-copy:hover {
+  border-color: #475569;
+}
+.kl-copy.done {
+  min-width: 96px;
+  font-family: inherit;
+  color: #4ade80;
+  border-color: rgba(34, 197, 94, 0.5);
+}
+.kl-copy-empty {
+  font-size: 14px;
+  color: #fff;
+}
+
+/* Modal detail peserta */
+.kl-pd {
+  width: 100%;
+  max-width: 560px;
+  max-height: calc(100vh - 32px);
+  padding: 24px;
+  border: 1px solid #243044;
+  border-radius: 14px;
+  background: #151b2b;
+  overflow-y: auto;
+}
+.kl-pd-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid #243044;
+}
+.kl-pd-head h2 {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-size: 20px;
+  color: #fff;
+}
+.kl-pd-empty {
+  margin: 20px 0 0;
+  color: #94a3b8;
+}
+.kl-pd-members {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.kl-pd-members li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: #1b2336;
+  font-size: 14px;
+  color: #fff;
+}
+.kl-pd-members li > span:not(.kl-avatar) {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.kl-pd-members .kl-avatar {
+  flex-shrink: 0;
+}
+
+.kl-pd-members li em {
+  padding: 2px 8px;
+  border: 1px solid #475569;
+  border-radius: 999px;
+  font-size: 11px;
+  font-style: normal;
+  color: #cbd5e1;
+}
+.kl-pd-gap {
+  margin-top: 22px;
+}
+.kl-pd-acc {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: #1b2336;
+}
+.kl-pd-acc small {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 12px;
+  color: #8b95a7;
+}
+.kl-pd-acc b {
+  font-size: 15px;
+  color: #fff;
+}
+.kl-pd-acc > div:last-child {
+  text-align: right;
+}
+
+/* Akun in-game perwakilan (drawer Tinjau Pendaftaran) */
+.kl-dr-ingame {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #151b2b;
+}
+.kl-dr-ingame small {
+  display: block;
+  margin-bottom: 2px;
+  font-size: 11px;
+  color: #8b95a7;
+}
+.kl-dr-ingame b {
+  display: block;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+  font-weight: 600;
+  color: #fff;
+}
+
+/* ===== PB-12: tab Peserta ===== */
+.kl-search {
+  position: relative;
+}
+.kl-search input {
+  padding-right: 30px;
+}
+.kl-search-x {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 22px;
+  height: 22px;
+  display: grid;
+  place-items: center;
+  background: transparent;
+  border: 0;
+  border-radius: 50%;
+  color: #8b95ad;
+  cursor: pointer;
+}
+.kl-search-x:hover {
+  color: #fff;
+  background: #1b2336;
+}
+
+/* Daftar peserta bisa digulir */
+.kl-plist {
+  max-height: 470px;
+  overflow-y: auto;
+  padding: 16px 12px 16px 16px;
+  scrollbar-width: thin;
+  scrollbar-color: #2f3b5c transparent;
+}
+.kl-plist::-webkit-scrollbar {
+  width: 6px;
+}
+.kl-plist::-webkit-scrollbar-thumb {
+  background: #2f3b5c;
+  border-radius: 999px;
+}
+
+/* Squad milik user login */
+.kl-prow.mine {
+  box-shadow: inset 0 0 0 1.5px #3b82f6;
+}
+
+/* Keadaan kosong */
+.kl-pempty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 64px 16px;
+  text-align: center;
+}
+.kl-pempty b {
+  color: #fff;
+  font-size: 13px;
+  margin-top: 8px;
+}
+.kl-pempty p {
+  margin: 0;
+  color: #8b95ad;
+  font-size: 12px;
+}
+.kl-pempty-ic {
+  color: #4a5675;
+  display: grid;
+  place-items: center;
+}
+.kl-pempty-ic.ring {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: #151b2b;
+}
+
+/* Modal detail peserta */
+.kl-pd-head .kl-pd-mine {
+  padding: 3px 10px;
+  border-radius: 999px;
+  border: 1px solid #1e3a6e;
+  background: #0f1c38;
+  color: #60a5fa;
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.kl-pd-members li.me {
+  box-shadow: inset 0 0 0 1.5px #3b82f6;
+}
+
+@media (max-width: 900px) {
+  .kl-prow {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+  .kl-prow .kl-acc {
+    grid-column: 2 / -1;
+  }
+  .kl-panel-bar {
+    flex-wrap: wrap;
+  }
+}
+@media (max-width: 520px) {
+  .kl-pd-members {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 520px) {
+  .kl-drawer {
+    top: 64px;
+    right: 8px;
+    left: 8px;
+    width: auto;
+  }
+}
+
+@media (max-width: 800px) {
+  .kl-row {
+    grid-template-columns: auto 1fr;
+  }
+  .kl-row-rep {
+    grid-column: 2;
+    text-align: left;
+  }
+  .kl-review-btn,
+  .kl-row-spacer {
+    grid-column: 1 / -1;
+  }
+  .kl-head-actions {
+    width: 100%;
+    margin-left: 0;
+  }
+  .kl-tabs {
+    justify-content: flex-start;
+    overflow-x: auto;
+  }
+}
+
+/* ===== Responsive: kartu peserta (tab Peserta) ===== */
+/* Susunan HP/tablet:
+   [logo] Nama squad / perwakilan
+   Nickname in-game | ID in-game
+   ID squad ............ [Detail] */
+@media (max-width: 800px) {
+  .kl-row.kl-prow {
+    grid-template-columns: 44px minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-areas:
+      "av   main main"
+      "nick nick uid"
+      "side side side";
+    align-items: start;
+    gap: 12px;
+    padding: 14px;
+  }
+
+  .kl-prow > .kl-avatar {
+    grid-area: av;
+  }
+  .kl-prow > .kl-row-main {
+    grid-area: main;
+    align-self: center;
+    min-width: 0;
+  }
+  .kl-prow .kl-row-main b {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    font-size: 15px;
+  }
+
+  /* Baris akun in-game: dipisah garis tipis */
+  .kl-prow > .kl-acc:nth-child(3) {
+    grid-area: nick;
+  }
+  .kl-prow > .kl-acc:nth-child(4) {
+    grid-area: uid;
+  }
+  .kl-prow > .kl-acc {
+    min-width: 0;
+    padding-top: 12px;
+    border-top: 1px solid #243044;
+  }
+  .kl-acc small {
+    font-size: 11px;
+  }
+  .kl-acc b {
+    font-size: 13px;
+  }
+  .kl-prow .kl-copy {
+    max-width: 100%;
+    padding: 3px 8px;
+    font-size: 11px;
+    word-break: break-all;
+    text-align: left;
+  }
+
+  /* Baris bawah: ID squad di kiri, tombol Detail di kanan */
+  .kl-prow > .kl-prow-side {
+    grid-area: side;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    padding-top: 12px;
+    border-top: 1px solid #243044;
+  }
+  .kl-prow-side small {
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .kl-prow-btn {
+    flex: none;
+    width: auto;
+    height: 32px;
+    padding: 0 18px;
+  }
+}
+
+/* ===== Responsive HP: popup detail peserta lebih ringkas ===== */
+@media (max-width: 520px) {
+  .kl-pd {
+    max-height: calc(100dvh - 24px);
+    padding: 16px;
+    border-radius: 12px;
+  }
+
+  /* Header: logo kecil, nama 1 baris, badge "Squad kamu" di bawah nama */
+  .kl-pd-head {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      "av name x"
+      "av mine x";
+    align-items: center;
+    column-gap: 12px;
+    row-gap: 4px;
+    padding-bottom: 12px;
+  }
+  .kl-pd-head > .kl-avatar {
+    grid-area: av;
+    width: 44px !important;
+    height: 44px !important;
+    font-size: 15px !important;
+  }
+  .kl-pd-head h2 {
+    grid-area: name;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    font-size: 17px;
+  }
+  .kl-pd-head .kl-pd-mine {
+    grid-area: mine;
+    justify-self: start;
+    padding: 2px 8px;
+    font-size: 11px;
+  }
+  .kl-pd-head .kl-dr-x {
+    grid-area: x;
+  }
+
+  /* Daftar anggota: 2 kolom, baris lebih pendek */
+  .kl-pd-members {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .kl-pd-members li {
+    gap: 8px;
+    padding: 7px 8px;
+    font-size: 13px;
+  }
+  .kl-pd-members .kl-avatar {
+    width: 26px !important;
+    height: 26px !important;
+    font-size: 10px !important;
+  }
+  /* Baris perwakilan selebar penuh supaya label "Perwakilan" tidak menghimpit nama */
+  .kl-pd-members li:has(em) {
+    grid-column: 1 / -1;
+    order: -1; /* perwakilan di paling atas, anggota lain rapi 2 kolom */
+  }
+  .kl-pd-members li em {
+    padding: 1px 7px;
+    font-size: 10.5px;
+  }
+
+  .kl-pd .kl-dr-label {
+    margin-top: 14px;
+    margin-bottom: 8px;
+    font-size: 11px;
+  }
+  .kl-pd-gap {
+    margin-top: 16px;
+  }
+
+  /* Akun in-game: 2 kolom rapi, ID panjang tidak terpotong */
+  .kl-pd-acc {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    gap: 10px;
+    padding: 10px 12px;
+  }
+  .kl-pd-acc > div {
+    min-width: 0;
+  }
+  .kl-pd-acc small {
+    font-size: 11px;
+  }
+  .kl-pd-acc b {
+    display: block;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    font-size: 14px;
+  }
+  .kl-pd-acc .kl-copy {
+    max-width: 100%;
+    padding: 3px 8px;
+    font-size: 11px;
+    white-space: nowrap; /* ID in-game satu baris */
+  }
+}
+
+/* Banner dihentikan / dibatalkan di Ruang Turnamen & Kelola Turnamen: beri jarak dari kartu atas */
+.kl-page > .cancel-banner {
+  margin-top: 16px;
+  margin-bottom: 16px;
+}
+
+/* Pesan error di dalam panel (mis. "Daftar peserta hanya dapat dilihat oleh peserta turnamen ini."):
+   rata tengah dan diberi jarak di semua sisi */
+.kl-panel .admin-message.error {
+  margin: 0;
+  padding: 28px 24px;
+  text-align: center;
+  line-height: 1.6;
+}
+
+@media (max-width: 640px) {
+  .kl-page > .cancel-banner {
+    margin-top: 12px;
+    margin-bottom: 12px;
+  }
+  .kl-panel .admin-message.error {
+    padding: 20px 16px;
+  }
+}
+
+@media (max-width: 640px) {
+  .kl-head-actions .pp-menu {
+    position: relative;
+  }
+
+  .kl-head-actions .pp-menu-pop {
+    left: 0;
+    right: auto;
+    min-width: 190px;
+    max-width: calc(100vw - 32px);
+  }
+}

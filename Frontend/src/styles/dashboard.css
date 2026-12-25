@@ -1,0 +1,305 @@
+/* ===== PB-15: Dashboard Admin (prefix db-) ===== */
+.db-page {
+  color: #e6ebf5;
+}
+.admin-title.db-title {
+  margin-bottom: 4px;
+  font-size: 34px;
+  font-weight: 700;
+  color: #e5e7eb;
+}
+.db-sub {
+  margin: 0;
+  font-size: 15px;
+  color: #b6bdcc;
+}
+.db-section {
+  margin: 32px 0 16px;
+  font-size: 20px;
+  font-weight: 600;
+  color: #e5e7eb;
+}
+
+/* Kartu */
+.db-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 24px;
+}
+.db-card {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  padding: 26px 24px;
+  border: 1px solid #3a3f4c;
+  border-radius: 10px;
+  background: #191c26;
+  color: #e6ebf5;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background 0.15s ease,
+    border-color 0.15s ease;
+}
+.db-card:hover {
+  border-color: #3b82f6;
+  background: #232734;
+}
+.db-card:focus-visible {
+  outline: 2px solid #3b82f6;
+  outline-offset: 2px;
+}
+.db-card.big {
+  min-height: 188px;
+}
+.db-card.small {
+  min-height: 168px;
+}
+.db-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+}
+.db-card-title {
+  font-size: 15px;
+  font-weight: 600;
+  color: #c9cfdb;
+}
+.db-card.big .db-card-title {
+  font-size: 20px;
+}
+.db-num {
+  margin: 8px 0 6px;
+  font-size: 38px;
+  font-weight: 700;
+  line-height: 1.1;
+  color: #e5e7eb;
+}
+.db-card.big .db-num {
+  font-size: 52px;
+}
+.db-cap {
+  font-size: 13px;
+  color: #9aa3b5;
+  white-space: nowrap;
+}
+.db-card.big .db-cap {
+  font-size: 16px;
+}
+.db-link {
+  margin-top: 16px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #8fb4ff;
+}
+
+/* Ikon kartu */
+.db-ic {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  border: 1px solid;
+  border-radius: 10px;
+}
+.db-card.big .db-ic {
+  width: 64px;
+  height: 64px;
+  border-radius: 12px;
+}
+.db-ic.blue {
+  border-color: #33467a;
+  background: #1e2a4a;
+  color: #a5b8f5;
+}
+.db-ic.green {
+  border-color: #1f5a4c;
+  background: #12302b;
+  color: #34d399;
+}
+.db-ic.red {
+  border-color: #6b2a35;
+  background: #3a1a22;
+  color: #f87171;
+}
+.db-ic.gray {
+  border-color: #444b5c;
+  background: #262a36;
+  color: #cbd5e1;
+}
+
+/* Skeleton */
+.db-skel {
+  display: block;
+  border-radius: 8px;
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0.06) 25%,
+    rgba(255, 255, 255, 0.14) 50%,
+    rgba(255, 255, 255, 0.06) 75%
+  );
+  background-size: 200% 100%;
+  animation: db-shimmer 1.3s infinite;
+}
+.db-skel-num {
+  width: 64px;
+  height: 40px;
+  margin: 10px 0 8px;
+}
+.db-card.big .db-skel-num {
+  width: 80px;
+  height: 54px;
+}
+@keyframes db-shimmer {
+  to {
+    background-position: -200% 0;
+  }
+}
+
+/* Error di tengah area konten */
+.db-error {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  min-height: 50vh;
+  text-align: center;
+}
+.db-error p {
+  margin: 0;
+  font-size: 15px;
+  color: #f3c3c8;
+}
+.db-error button {
+  padding: 9px 20px;
+  border: 0;
+  border-radius: 8px;
+  background: #3b82f6;
+  color: #fff;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.db-error button:hover {
+  background: #2563eb;
+}
+
+/* Kartu informasi (Ringkasan Platform): tanpa pointer & hover */
+.db-card.static {
+  cursor: default;
+}
+.db-card.static:hover {
+  border-color: #3a3f4c;
+  background: #191c26;
+}
+
+@media (max-width: 900px) {
+  .db-grid {
+    grid-template-columns: 1fr;
+  }
+  .db-cap {
+    white-space: normal;
+  }
+}
+
+@media (max-width: 640px) {
+  .admin-title.db-title {
+    font-size: 24px;
+  }
+
+  .db-sub {
+    font-size: 13px;
+  }
+
+  .db-section {
+    margin: 20px 0 10px;
+    font-size: 16px;
+  }
+
+  .db-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .db-card {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+    padding: 14px 12px;
+    text-align: left;
+  }
+
+  .db-card .db-ic {
+    order: -1;
+    width: 34px;
+    height: 34px;
+    border-radius: 9px;
+  }
+
+  .db-card .db-ic svg {
+    width: 17px;
+    height: 17px;
+  }
+
+  .db-card .db-text {
+    width: 100%;
+  }
+
+  .db-card-title,
+  .db-card.big .db-card-title {
+    font-size: 12px;
+    line-height: 1.35;
+  }
+
+  .db-num {
+    margin: 4px 0 2px;
+    font-size: 24px;
+  }
+
+  .db-card.big .db-num {
+    font-size: 28px;
+  }
+
+  .db-cap,
+  .db-card.big .db-cap {
+    font-size: 11px;
+    line-height: 1.4;
+    white-space: normal;
+  }
+
+  .db-link {
+    margin-top: 6px;
+    font-size: 11px;
+  }
+
+  .db-skel-num,
+  .db-card.big .db-skel-num {
+    width: 48px;
+    height: 26px;
+    margin: 6px 0 4px;
+  }
+    .db-card {
+    height: 100%;
+    align-items: stretch;
+  }
+
+  .db-card .db-ic {
+    align-self: flex-start;
+  }
+
+  .db-card .db-text {
+    flex: 1;
+  }
+
+  .db-card .db-card-title {
+    flex: 1 0 auto;
+  }
+}

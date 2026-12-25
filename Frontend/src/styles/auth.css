@@ -1,0 +1,687 @@
+/* ========================================
+   ESPORTIFY - AUTH LAYOUT
+======================================== */
+
+.auth {
+  min-height: 100vh;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  background: var(--bg);
+}
+
+/* Sisi kiri: logo + teks.
+   Untuk memasang gambar latar, tambahkan di .auth-left:
+   background-image: url("../assets/auth-bg.jpg"); background-size: cover; */
+/* Sisi kiri: foto arena sebagai siluet, ditutup lapisan gelap */
+.auth-left {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 40px 48px;
+  background-color: #0b0f19;
+  background-size: cover;
+  background-position: center;
+  overflow: hidden;
+}
+
+/* Lapisan gelap: foto samar di kiri, menyatu dengan halaman di kanan */
+.auth-left::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(
+      to right,
+      rgba(11, 15, 25, 0.38) 0%,
+      rgba(11, 15, 25, 0.5) 60%,
+      var(--bg) 100%
+    ),
+    linear-gradient(
+      to top,
+      rgba(11, 15, 25, 0.85) 0%,
+      rgba(11, 15, 25, 0.35) 55%,
+      rgba(11, 15, 25, 0.2) 100%
+    );
+}
+
+/* Isi (logo dan teks) harus di atas lapisan gelap */
+.auth-left > * {
+  position: relative;
+  z-index: 1;
+}
+.auth-left .logo {
+  font-size: 16px;
+}
+
+.auth-intro {
+  max-width: 440px;
+  margin-bottom: 80px;
+}
+
+.auth-intro h1 {
+  font-size: 42px;
+  line-height: 1.15;
+  color: var(--white);
+  margin-bottom: 16px;
+}
+
+.auth-intro h1 span {
+  background: linear-gradient(90deg, #a9c1ff, #d4c5ff);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.auth-intro p {
+  font-size: 14px;
+  color: var(--muted);
+}
+
+/* ========== KARTU FORM ========== */
+
+.auth-right {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  padding: 32px 24px;
+}
+
+.auth-card {
+  width: 100%;
+  max-width: 440px;
+  min-width: 0;
+  padding: 36px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: #151a26;
+  position: relative;
+}
+
+.auth-title {
+  font-size: 26px;
+  color: var(--white);
+  line-height: 1.2;
+}
+
+.auth-subtitle {
+  font-size: 13px;
+  color: var(--muted);
+  margin: 6px 0 24px;
+}
+
+/* ========== INPUT FORM ========== */
+
+.field {
+  margin-bottom: 16px;
+}
+
+.field-label-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.field-label-row label {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+  color: var(--text);
+}
+
+.field-hint {
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.field-box {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 14px;
+  height: 44px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: #1c2230;
+  color: var(--muted);
+}
+
+.field-box:focus-within {
+  border-color: var(--blue);
+}
+
+.field-box.has-error {
+  border-color: #f87171;
+}
+
+.field-box input {
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: var(--white);
+  font-size: 13px;
+  font-family: inherit;
+}
+
+.field-box input::placeholder {
+  color: #4b5563;
+}
+
+.field-right {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  color: var(--green);
+}
+
+.field-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  background: transparent;
+  color: var(--muted);
+}
+
+.field-toggle:hover {
+  color: var(--white);
+}
+
+.field-error,
+.field-ok {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 6px;
+  font-size: 11px;
+}
+
+.field-error {
+  color: #f87171;
+}
+
+.field-ok {
+  color: var(--green);
+}
+
+/* ========== PESAN ERROR ========== */
+
+.auth-error {
+  margin-top: 8px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: rgba(248, 113, 113, 0.12);
+  color: #f87171;
+  font-size: 12px;
+}
+
+/* ========== TOMBOL LOGIN / REGISTER ========== */
+
+.auth-submit {
+  margin-top: 20px;
+  padding: 13px;
+  font-size: 14px;
+}
+
+.auth-submit:disabled {
+  opacity: 0.7;
+  cursor: not-allowed;
+}
+
+/* ========== TOMBOL X (TUTUP) LOGIN & REGISTER ========== */
+
+/* Login: wrapper cuma berisi tombol, jadi dibuat setinggi 0
+   supaya nggak makan ruang di atas judul */
+.login-page {
+  height: 0;
+}
+
+.login-back,
+.register-page .register-back {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  margin: 0;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
+  transition: color 0.15s ease;
+}
+
+/* Ikon X lebih tebal */
+.login-back svg,
+.register-page .register-back svg {
+  stroke-width: 2.5;
+}
+
+.login-back:hover,
+.login-back:focus-visible,
+.register-page .register-back:hover,
+.register-page .register-back:focus-visible {
+  color: #f43f5e;
+  background: transparent;
+  outline: none;
+}
+/* ========== TOMBOL BUAT AKUN FULL WIDTH ========== */
+
+.register-page .auth-form-actions {
+  display: flex;
+  width: 100%;
+  margin-top: 24px;
+}
+
+.register-page .auth-form-actions .auth-submit {
+  display: inline-flex;
+  flex: 1 1 100%;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+  min-height: 48px;
+  margin-top: 0;
+  padding: 13px 16px;
+  border-radius: 8px;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background 0.2s ease,
+    filter 0.2s ease,
+    opacity 0.2s ease;
+}
+
+.register-page .auth-form-actions .auth-submit:not(:disabled):hover {
+  filter: brightness(1.08);
+}
+
+.register-page .auth-form-actions .auth-submit:disabled {
+  opacity: 0.7;
+  cursor: not-allowed;
+}
+
+.register-page .auth-form-actions .auth-submit:focus-visible {
+  outline: 2px solid #93c5fd;
+  outline-offset: 3px;
+}
+
+/* ========== LINK LOGIN DI BAWAH ========== */
+
+.auth-switch {
+  margin-top: 28px;
+  text-align: center;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.auth-switch a {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 700;
+  color: #a9c1ff;
+}
+
+.auth-switch a:hover {
+  color: var(--white);
+}
+
+/* ===== PB-09 Persetujuan Syarat dan Ketentuan ===== */
+.auth-agree {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 4px 0 14px;
+  font-size: 13px;
+  color: #9aa5bd;
+  cursor: pointer;
+}
+.auth-agree input {
+  appearance: none;
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  border-radius: 4px;
+  border: 1px solid #3a4866;
+  background: transparent;
+  cursor: pointer;
+}
+.auth-agree input:checked {
+  border-color: #6f86ff;
+  background: #6f86ff
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 12 5 5 9-10'/%3E%3C/svg%3E")
+    center / 12px no-repeat;
+}
+.auth-agree input:focus-visible {
+  outline: 2px solid #6f86ff;
+  outline-offset: 2px;
+}
+.auth-agree-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #8ea2ff;
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.register-page .auth-form-actions .auth-submit.is-off {
+  background: #2a3550;
+  color: #8a96b3;
+  cursor: not-allowed;
+}
+
+/* Autofill Chrome: hilangkan background putih/biru muda pada input yang terisi otomatis */
+.field-box input:-webkit-autofill,
+.field-box input:-webkit-autofill:hover,
+.field-box input:-webkit-autofill:focus,
+.field-box input:-webkit-autofill:active {
+  -webkit-box-shadow: 0 0 0 1000px #1c2230 inset;
+  box-shadow: 0 0 0 1000px #1c2230 inset;
+  -webkit-text-fill-color: var(--white);
+  caret-color: var(--white);
+  transition: background-color 9999s ease-out 0s;
+}
+
+/* ===== PB-16: Lupa password (OTP) ===== */
+.auth-forgot {
+  display: flex;
+  justify-content: flex-end;
+  margin: -6px 0 4px;
+}
+.auth-forgot a {
+  font-size: 12px;
+  color: #5b9bff;
+}
+.auth-forgot a:hover {
+  color: #93bbff;
+}
+.fp-sub {
+  line-height: 1.6;
+}
+.fp-label {
+  display: block;
+  margin-bottom: 8px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.5px;
+  color: var(--text);
+}
+.fp-otp {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 10px;
+}
+.fp-box {
+  width: 100%;
+  min-width: 0;
+  height: 52px;
+  box-sizing: border-box;
+  border: 1px solid #263046;
+  border-radius: 8px;
+  background: #1c2230;
+  color: var(--white);
+  font: inherit;
+  font-size: 18px;
+  font-weight: 600;
+  text-align: center;
+}
+.fp-box:focus {
+  outline: none;
+  border-color: var(--blue);
+  box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.25);
+}
+.fp-box.err {
+  border-color: #ef4444;
+}
+.fp-box:disabled {
+  opacity: 0.6;
+}
+.fp-err {
+  margin: 10px 0 0;
+  font-size: 12px;
+  color: #f87171;
+}
+.fp-expired {
+  margin: 14px 0 0;
+  padding: 12px 14px;
+  border: 1px solid #6b5416;
+  border-radius: 8px;
+  background: #2a2412;
+  font-size: 12px;
+  line-height: 1.7;
+  color: #facc15;
+}
+.fp-resend {
+  margin: 12px 0 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+.fp-resend b {
+  font-weight: 600;
+  color: #5b9bff;
+}
+.fp-resend button,
+.fp-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-weight: 700;
+  color: #5b9bff;
+  cursor: pointer;
+}
+.fp-resend button:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+.fp-switch {
+  margin-top: 24px;
+  font-size: 12px;
+}
+.fp-switch a {
+  color: #5b9bff;
+}
+.fp-hint {
+  margin: -10px 0 14px;
+  font-size: 11px;
+  color: var(--muted);
+}
+.fp-ov {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(4, 8, 18, 0.72);
+}
+.fp-done {
+  width: 100%;
+  max-width: 360px;
+  padding: 32px 28px 28px;
+  border-radius: 16px;
+  background: #151a26;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5);
+  text-align: center;
+}
+.fp-done-ic {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: rgba(16, 185, 129, 0.15);
+  color: #34d399;
+}
+.fp-done h3 {
+  margin: 18px 0 8px;
+  font-size: 19px;
+  color: var(--white);
+}
+.fp-done p {
+  margin: 0 0 22px;
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--muted);
+}
+.fp-done .btn {
+  min-height: 44px;
+}
+
+/* ========== RESPONSIVE ========== */
+
+/* Tablet & HP: gambar arena jadi latar di belakang form,
+   tulisan besar disembunyikan, form jadi fokus utama */
+@media (max-width: 900px) {
+  .auth {
+    position: relative;
+    display: block;
+    min-height: 100vh;
+    min-height: 100dvh;
+  }
+
+  /* Gambar arena memenuhi seluruh halaman, ikut ter-scroll */
+  .auth-left {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    justify-content: flex-start;
+    padding: 20px;
+    background-color: #0b0f19;
+    background-size: cover;
+    background-position: center top;
+  }
+
+  /* Lapisan gelap lebih pekat supaya form tetap jelas */
+  .auth-left::before {
+    background: linear-gradient(
+      to bottom,
+      rgba(11, 15, 25, 0.55) 0%,
+      rgba(11, 15, 25, 0.78) 45%,
+      rgba(11, 15, 25, 0.94) 100%
+    );
+  }
+
+  .auth-left .logo {
+    font-size: 15px;
+  }
+
+  /* Tulisan "Bersainglah di Level Tertinggi" disembunyikan di layar kecil */
+  .auth-intro {
+    display: none;
+  }
+
+  /* Form di atas gambar, ada ruang untuk logo di atasnya */
+  .auth-right {
+    position: relative;
+    z-index: 1;
+    min-height: 100vh;
+    min-height: 100dvh;
+    padding: 76px 16px 32px;
+    align-items: flex-start;
+  }
+
+  .auth-card {
+    max-width: 460px;
+    margin: 0 auto;
+    padding: 28px 24px;
+    background: rgba(21, 26, 38, 0.9);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+  }
+}
+
+/* HP */
+@media (max-width: 480px) {
+  .auth-left {
+    padding: 18px 16px;
+  }
+
+  .auth-right {
+    padding: 68px 12px 24px;
+  }
+
+  .auth-card {
+    padding: 24px 18px;
+    border-radius: 14px;
+  }
+
+  .auth-title {
+    font-size: 22px;
+    padding-right: 36px; /* tidak tertimpa tombol X */
+  }
+
+  .auth-subtitle {
+    margin-bottom: 20px;
+  }
+
+  .login-back,
+  .register-page .register-back {
+    top: 10px;
+    right: 10px;
+  }
+
+  /* Input sedikit lebih tinggi & teks 16px: mudah disentuh,
+     dan iPhone tidak otomatis zoom saat mengetik */
+  .field-box {
+    height: 46px;
+  }
+  .field-box input {
+    font-size: 16px;
+  }
+
+  .field-label-row {
+    flex-wrap: wrap;
+  }
+
+  .auth-agree {
+    align-items: flex-start;
+    line-height: 1.5;
+  }
+  .auth-agree input {
+    margin-top: 2px;
+  }
+
+  .auth-switch {
+    margin-top: 22px;
+  }
+
+  /* OTP lupa password */
+  .fp-otp {
+    gap: 6px;
+  }
+  .fp-box {
+    height: 46px;
+    font-size: 16px;
+  }
+}
+
+@media (max-width: 400px) {
+  .register-page .auth-form-actions .auth-submit {
+    min-height: 46px;
+  }
+
+  .register-page .auth-switch {
+    margin-top: 22px;
+  }
+}

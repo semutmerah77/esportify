@@ -1,0 +1,913 @@
+/* Halaman Cari Turnamen. Semua class berawalan .ct- dan token di-scope ke .ct-page.
+   Tidak menyentuh admin.css, user.css, atau CSS halaman lain. */
+
+.ct-page {
+  --ct-bg: #0b0f17;
+  --ct-card: #121826;
+  --ct-elev: #182033;
+  --ct-line: #243049;
+  --ct-tx: #f1f5f9;
+  --ct-tx2: #94a3b8;
+  --ct-tx3: #64748b;
+  --ct-pri: #3b82f6;
+  --ct-pri-h: #2563eb;
+  --ct-pri-s: #60a5fa;
+  --ct-ok: #4ade80;
+  color: var(--ct-tx);
+}
+.ct-page *,
+.ct-page *::before,
+.ct-page *::after {
+  box-sizing: border-box;
+}
+.ct-page h2,
+.ct-page h3,
+.ct-page p {
+  margin: 0;
+}
+.ct-page :focus-visible {
+  outline: 2px solid var(--ct-pri-s);
+  outline-offset: 2px;
+}
+
+/* ---------- Tombol ---------- */
+.ct-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 40px;
+  padding: 0 18px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background 0.15s,
+    border-color 0.15s,
+    color 0.15s;
+}
+.ct-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.ct-btn-block {
+  width: 100%;
+}
+.ct-btn-p {
+  background: var(--ct-pri);
+  color: #fff;
+}
+.ct-btn-p:hover {
+  background: var(--ct-pri-h);
+}
+.ct-btn-s {
+  background: var(--ct-elev);
+  border-color: var(--ct-line);
+  color: var(--ct-tx);
+}
+.ct-btn-s:hover:not(:disabled) {
+  border-color: #3a4d6e;
+}
+/* Tombol "Lihat Detail" di kartu: biru saat di-hover / fokus / ditekan,
+   seperti menu Home yang aktif. Dibatasi ke .ct-card supaya tombol
+   "Coba lagi" dan "Reset filter" tidak ikut berubah. */
+.ct-card .ct-btn-s:not(:disabled):hover,
+.ct-card .ct-btn-s:not(:disabled):focus-visible {
+  background: var(--ct-pri);
+  border-color: var(--ct-pri);
+  color: #fff;
+}
+.ct-card .ct-btn-s:not(:disabled):active {
+  background: var(--ct-pri-h);
+  border-color: var(--ct-pri-h);
+  color: #fff;
+}
+.ct-btn-o {
+  background: transparent;
+  border-color: var(--ct-pri);
+  color: var(--ct-pri-s);
+}
+.ct-btn-o:hover {
+  background: rgba(59, 130, 246, 0.12);
+}
+.ct-btn-g {
+  background: none;
+  color: var(--ct-tx2);
+}
+.ct-btn-g:hover {
+  color: var(--ct-tx);
+}
+.ct-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ct-tx2);
+  font: inherit;
+  font-size: 13px;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.ct-link:hover {
+  color: var(--ct-tx);
+}
+.ct-badge {
+  display: inline-grid;
+  place-items: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--ct-pri);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+/* Tombol Filter: ada filter yang sedang diterapkan (panel tertutup) */
+.ct-btn-o.has-filter {
+  background: rgba(59, 130, 246, 0.22);
+  color: #fff;
+}
+.ct-btn-o.has-filter:hover {
+  background: rgba(59, 130, 246, 0.32);
+}
+/* Tombol Filter: panel terbuka (aktif, terisi penuh) */
+.ct-btn-o.is-open {
+  background: var(--ct-pri);
+  border-color: var(--ct-pri);
+  color: #fff;
+}
+.ct-btn-o.is-open:hover {
+  background: var(--ct-pri-h);
+  border-color: var(--ct-pri-h);
+}
+.ct-btn-o.is-open .ct-badge {
+  background: #fff;
+  color: var(--ct-pri-h);
+}
+
+/* ---------- Search bar ---------- */
+/* CHANGED: jarak bawah 16 -> 20 */
+.ct-search {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+.ct-search .ct-btn {
+  height: 44px;
+}
+.ct-search-field {
+  position: relative;
+  flex: 1 1 280px;
+  min-width: 0;
+}
+.ct-search-field .icon {
+  position: absolute;
+  left: 14px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--ct-tx3);
+  pointer-events: none;
+}
+.ct-search-field input {
+  width: 100%;
+  height: 44px;
+  padding: 0 14px 0 42px;
+  border: 1px solid var(--ct-line);
+  border-radius: 10px;
+  background: var(--ct-card);
+  color: var(--ct-tx);
+  font: inherit;
+  font-size: 14px;
+}
+.ct-search-field input::placeholder {
+  color: var(--ct-tx3);
+}
+.ct-search-field input:focus {
+  outline: none;
+  border-color: var(--ct-pri);
+}
+
+/* ---------- Chip filter aktif ---------- */
+.ct-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 20px;
+}
+.ct-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 10px 0 12px;
+  border: 1px solid rgba(59, 130, 246, 0.4);
+  border-radius: 999px;
+  background: rgba(59, 130, 246, 0.12);
+  color: var(--ct-pri-s);
+  font-size: 13px;
+  font-weight: 500;
+}
+.ct-chip button {
+  display: grid;
+  place-items: center;
+  padding: 2px;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+.ct-chip button:hover {
+  color: var(--ct-tx);
+}
+
+/* ---------- Panel filter ---------- */
+/* CHANGED: jarak bawah 28 -> 24 */
+.ct-panel {
+  margin-bottom: 24px;
+  padding: 24px;
+  border: 1px solid var(--ct-line);
+  border-radius: 14px;
+  background: var(--ct-card);
+}
+.ct-panel-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 20px;
+}
+
+/* Tiap kolom panel filter ditumpuk ke bawah sendiri-sendiri */
+.ct-col {
+  display: flex;
+  flex-direction: column;
+  gap: 16px; /* samakan dengan jarak antar-baris .ct-panel-grid kalau beda */
+  min-width: 0;
+}
+
+.ct-field {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.ct-label {
+  font-size: 13px;
+  color: var(--ct-tx2);
+}
+.ct-select-wrap {
+  position: relative;
+}
+.ct-select {
+  width: 100%;
+  height: 44px;
+  padding: 0 40px 0 14px;
+  appearance: none;
+  border: 1px solid var(--ct-line);
+  border-radius: 10px;
+  background: var(--ct-bg);
+  color: var(--ct-tx);
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+.ct-select:focus {
+  outline: none;
+  border-color: var(--ct-pri);
+}
+.ct-select:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.ct-select option {
+  background: var(--ct-card);
+  color: var(--ct-tx);
+}
+.ct-select-wrap .icon {
+  position: absolute;
+  right: 14px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--ct-tx3);
+  pointer-events: none;
+}
+.ct-seg {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+  height: 44px;
+  padding: 4px;
+  border: 1px solid var(--ct-line);
+  border-radius: 10px;
+  background: var(--ct-bg);
+}
+.ct-seg button {
+  border: 0;
+  border-radius: 7px;
+  background: none;
+  color: var(--ct-tx2);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.ct-seg button:not(.on):hover {
+  color: var(--ct-tx);
+}
+.ct-seg button.on {
+  background: var(--ct-pri);
+  color: #fff;
+}
+/* Filter jadwal: pilih tanggal kustom */
+.ct-dates {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+}
+.ct-input {
+  width: 100%;
+  height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--ct-line);
+  border-radius: 10px;
+  background: var(--ct-bg);
+  color: var(--ct-tx);
+  font: inherit;
+  font-size: 14px;
+  color-scheme: dark;
+}
+.ct-input:focus {
+  outline: none;
+  border-color: var(--ct-pri);
+}
+.ct-panel-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 24px;
+  padding-top: 20px;
+  border-top: 1px solid var(--ct-line);
+}
+
+/* ---------- Daftar & kartu ---------- */
+/* CHANGED: judul 22 -> 20, jarak bawah 20 -> 16 */
+.ct-list-title {
+  margin-bottom: 16px;
+  font-size: 20px;
+  font-weight: 700;
+  scroll-margin-top: 88px;
+}
+/* CHANGED: 4 kolom, jarak antar kartu 24 -> 16 */
+.ct-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 16px;
+}
+/* CHANGED: padding 16 -> 12, jarak isi 14 -> 10 */
+.ct-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--ct-line);
+  border-radius: 12px;
+  background: var(--ct-card);
+}
+/* CHANGED: poster 4:5 (tinggi) -> 8:7 (hampir persegi) */
+.ct-poster {
+  position: relative;
+  aspect-ratio: 8 / 7;
+  overflow: hidden;
+  border-radius: 8px;
+  background: var(--ct-elev);
+}
+.ct-poster-img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.ct-poster-fb {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(145deg, #1a2540, #151a33 55%, #231a44);
+  color: rgba(96, 165, 250, 0.25);
+}
+/* CHANGED: ikon cadangan lebih kecil */
+.ct-poster-fb .icon {
+  width: 48px;
+  height: 48px;
+}
+/* CHANGED: tag lebih kecil dan lebih dekat ke tepi */
+.ct-tag {
+  position: absolute;
+  padding: 2px 8px;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 600;
+  background: rgba(11, 15, 23, 0.82);
+  backdrop-filter: blur(6px);
+}
+.ct-tag-game {
+  top: 10px;
+  left: 10px;
+  color: var(--ct-tx);
+}
+.ct-tag-type {
+  right: 10px;
+  bottom: 10px;
+  border: 1px solid var(--ct-line);
+  color: var(--ct-tx2);
+}
+.ct-tag-type.online {
+  color: #38bdf8;
+  border-color: rgba(56, 189, 248, 0.4);
+}
+/* Label status: "Pendaftaran ditutup" (kuning) / "Sedang berlangsung" (hijau) */
+.ct-tag-status {
+  top: 10px;
+  right: 10px;
+  color: #fbbf24;
+  background: rgba(245, 158, 11, 0.15);
+  border: 1px solid rgba(245, 158, 11, 0.4);
+}
+.ct-tag-status.live {
+  color: #4ade80;
+  background: rgba(34, 197, 94, 0.15);
+  border-color: rgba(34, 197, 94, 0.4);
+}
+/* CHANGED: teks 13 -> 12, jarak ikon 8 -> 6 */
+.ct-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--ct-tx2);
+}
+
+/* CHANGED: judul 16 -> 14 */
+.ct-title {
+  overflow: hidden;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+/* CHANGED: label 12 -> 11, nilai 14 -> 13 */
+.ct-stats {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+.ct-stats span,
+.ct-slot span {
+  display: block;
+  font-size: 11px;
+  color: var(--ct-tx3);
+}
+.ct-stats b,
+.ct-slot b {
+  font-size: 13px;
+  font-weight: 600;
+}
+.ct-prize {
+  color: var(--ct-ok);
+}
+.ct-right {
+  text-align: right;
+}
+.ct-slot {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+.ct-slot span {
+  font-size: 12px;
+  color: var(--ct-tx2);
+}
+.ct-bar {
+  height: 6px;
+  margin-top: 6px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--ct-elev);
+}
+.ct-bar i {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--ct-pri);
+}
+/* CHANGED: tombol di kartu lebih pendek dan selalu menempel di dasar kartu */
+.ct-card .ct-btn {
+  height: 36px;
+  font-size: 13px;
+}
+.ct-card .ct-btn-block {
+  margin-top: auto;
+}
+
+/* ---------- Skeleton & state ---------- */
+/* CHANGED: tinggi skeleton 520 -> 380 */
+.ct-skel {
+  min-height: 380px;
+  background: linear-gradient(
+    100deg,
+    var(--ct-card) 30%,
+    var(--ct-elev) 50%,
+    var(--ct-card) 70%
+  );
+  background-size: 200% 100%;
+  animation: ct-shimmer 1.4s linear infinite;
+}
+@keyframes ct-shimmer {
+  to {
+    background-position: -200% 0;
+  }
+}
+.ct-state {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  padding: 64px 16px;
+  text-align: center;
+  border: 1px dashed var(--ct-line);
+  border-radius: 14px;
+  background: var(--ct-card);
+  color: var(--ct-tx2);
+}
+.ct-state h3 {
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--ct-tx);
+}
+.ct-state p {
+  font-size: 14px;
+}
+.ct-state .ct-btn {
+  margin-top: 8px;
+}
+.ct-state-ic {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  margin-bottom: 6px;
+  border-radius: 14px;
+  background: var(--ct-elev);
+  color: var(--ct-pri-s);
+}
+
+/* ---------- Paginasi ---------- */
+.ct-pager {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 32px;
+}
+.ct-pager button,
+.ct-pager-gap {
+  display: grid;
+  place-items: center;
+  min-width: 40px;
+  height: 40px;
+  padding: 0 10px;
+  border: 1px solid var(--ct-line);
+  border-radius: 10px;
+  background: var(--ct-elev);
+  color: var(--ct-tx);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+}
+.ct-pager button {
+  cursor: pointer;
+}
+.ct-pager button:hover:not(:disabled):not(.on) {
+  border-color: #3a4d6e;
+}
+.ct-pager button.on {
+  background: var(--ct-pri);
+  border-color: var(--ct-pri);
+  color: #fff;
+}
+.ct-pager button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+.ct-pager-gap {
+  border-color: transparent;
+  background: none;
+  color: var(--ct-tx3);
+}
+
+.ct-meta-date {
+  display: flex;
+  align-items: center; /* sejajar garis tengah */
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* Titik + badge satu grup supaya kalau turun baris, titiknya ikut */
+.ct-ext-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ct-dot {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: #64748b;
+  flex-shrink: 0;
+}
+
+.ct-meta-date .ct-ext-inline {
+  position: static;
+  margin: 0; /* hapus margin-left: auto, sekarang rapat di samping tanggal */
+  padding: 2px 8px;
+  font-size: 11px;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+/* ---------- Responsive ---------- */
+/* 4 kolom (desktop) -> 3 -> 2 (tablet & HP, kartu diperkecil) */
+@media (max-width: 1280px) {
+  .ct-grid {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+@media (max-width: 960px) {
+  .ct-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+@media (max-width: 800px) {
+  .ct-panel-grid,
+  .ct-dates {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 600px) {
+  .ct-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+  .ct-panel {
+    padding: 18px;
+  }
+}
+
+/* HP: grid tetap 2 kolom, isi kartu diperkecil */
+@media (max-width: 480px) {
+  .ct-page .admin-title {
+    font-size: 22px;
+  }
+
+  /* Kolom cari + tombol Cari + Filter muat satu baris */
+  .ct-search {
+    flex-wrap: nowrap;
+    gap: 8px;
+    margin-bottom: 16px;
+  }
+  .ct-search-field {
+    flex: 1 1 auto;
+  }
+  .ct-search-field input {
+    height: 42px;
+    padding-left: 38px;
+    font-size: 16px; /* iPhone tidak auto-zoom */
+  }
+  .ct-search-field .icon {
+    left: 12px;
+  }
+  .ct-search .ct-btn {
+    flex: none;
+    height: 42px;
+    padding: 0 14px;
+  }
+  /* Tombol Filter jadi ikon saja (badge jumlah filter tetap tampil) */
+  .ct-search .ct-btn-o {
+    gap: 4px;
+    padding: 0 12px;
+    font-size: 0;
+  }
+
+  /* Chip filter aktif */
+  .ct-chips {
+    gap: 6px;
+    margin-bottom: 16px;
+  }
+  .ct-chip {
+    height: 28px;
+    font-size: 12px;
+  }
+
+  /* Panel filter */
+  .ct-panel {
+    padding: 14px;
+  }
+  .ct-col {
+    gap: 12px;
+  }
+  .ct-panel-grid {
+    gap: 12px;
+  }
+  .ct-panel-foot .ct-btn {
+    flex: 1;
+  }
+
+  /* Judul daftar */
+  .ct-list-title {
+    margin-bottom: 12px;
+    font-size: 17px;
+  }
+
+  /* Kartu */
+  .ct-grid {
+    gap: 10px;
+  }
+  .ct-card {
+    gap: 7px;
+    padding: 8px;
+    border-radius: 10px;
+  }
+  .ct-poster {
+    border-radius: 6px;
+  }
+  .ct-poster-fb .icon {
+    width: 32px;
+    height: 32px;
+  }
+  .ct-tag {
+    padding: 1px 6px;
+    font-size: 10px;
+  }
+  .ct-tag-game {
+    top: 6px;
+    left: 6px;
+    max-width: calc(100% - 12px);
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .ct-tag-type {
+    right: 6px;
+    bottom: 6px;
+  }
+  /* Label status pindah ke kiri bawah supaya tidak menabrak label game */
+  .ct-tag-status {
+    top: auto;
+    right: auto;
+    bottom: 6px;
+    left: 6px;
+    max-width: calc(100% - 64px);
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .ct-meta {
+    gap: 4px;
+    font-size: 11px;
+  }
+  .ct-meta .icon {
+    width: 13px;
+    height: 13px;
+  }
+  .ct-meta-date {
+    gap: 4px;
+  }
+  .ct-meta-date .ct-ext-inline {
+    padding: 1px 6px;
+    font-size: 10px;
+  }
+  .ct-title {
+    font-size: 13px;
+  }
+  .ct-loc span {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  /* Hadiah & biaya disusun atas-bawah supaya angka tidak bertabrakan */
+  .ct-stats {
+    flex-direction: column;
+    gap: 4px;
+  }
+  .ct-right {
+    text-align: left;
+  }
+  .ct-stats span,
+  .ct-slot span {
+    font-size: 10px;
+  }
+  .ct-stats b,
+  .ct-slot b {
+    font-size: 12px;
+  }
+  .ct-bar {
+    height: 4px;
+    margin-top: 4px;
+  }
+  .ct-card .ct-btn {
+    height: 32px;
+    padding: 0 8px;
+    font-size: 12px;
+  }
+
+  /* Skeleton, kosong, & paginasi */
+  .ct-skel {
+    min-height: 260px;
+  }
+  .ct-state {
+    padding: 40px 14px;
+  }
+  .ct-state h3 {
+    font-size: 16px;
+  }
+  .ct-state p {
+    font-size: 13px;
+  }
+  .ct-pager {
+    gap: 6px;
+    margin-top: 24px;
+  }
+  .ct-pager button,
+  .ct-pager-gap {
+    min-width: 34px;
+    height: 34px;
+    font-size: 13px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ct-skel {
+    animation: none;
+  }
+  .ct-btn {
+    transition: none;
+  }
+}
+
+/* ===== HP: kartu turnamen lebih pendek ===== */
+@media (max-width: 480px) {
+  /* Poster lebih pendek */
+  .ct-poster {
+    aspect-ratio: 4 / 3;
+  }
+
+  /* Tanggal satu baris bersama ikonnya (terpotong "..." kalau kepanjangan) */
+  .ct-meta-date {
+    flex-wrap: nowrap;
+    min-width: 0;
+  }
+  .ct-meta-date > span:not(.ct-ext-group) {
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .ct-meta-date .icon {
+    flex: none;
+  }
+
+  /* Hadiah & biaya kembali berdampingan, label terpotong kalau kepanjangan */
+  .ct-stats {
+    flex-direction: row;
+    gap: 6px;
+  }
+  .ct-stats > div {
+    min-width: 0;
+  }
+  .ct-right {
+    text-align: right;
+  }
+  .ct-stats span {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .ct-stats b {
+    font-size: 11.5px;
+    white-space: nowrap;
+  }
+
+  /* Jarak antar isi lebih rapat */
+  .ct-card {
+    gap: 6px;
+  }
+  .ct-card .ct-btn {
+    height: 30px;
+  }
+}

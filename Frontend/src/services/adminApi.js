@@ -1,0 +1,702 @@
+import { USE_ADMIN_MOCK, USE_GAME_MOCK, API_BASE_URL } from "../config/env";
+import { apiRequest, ApiError } from "./httpClient";
+import { setPriorityLimitText } from "../utils/priority";
+import {
+  mockUsers,
+  mockRoles,
+  mockPermissionRoles,
+  mockDirectPermissions,
+  mockCategories,
+  mockGames,
+  mockPermissionList,
+  mockRoleList,
+} from "./mock/adminMock";
+
+const copy = (data) => JSON.parse(JSON.stringify(data));
+const wait = (ms = 300) => new Promise((resolve) => setTimeout(resolve, ms));
+
+const toList = (response) => {
+  const inner = response?.data ?? response;
+  if (Array.isArray(inner)) return inner;
+  if (Array.isArray(inner?.data)) return inner.data;
+  return [];
+};
+
+const roleName = (r) => (typeof r === "string" ? r : (r?.name ?? ""));
+
+const mapUser = (u) => ({
+  id: u.id_user,
+  username: u.username,
+  email: u.email,
+  role: roleName(u.roles?.[0]),
+  status: u.status,
+});
+
+export async function getUsers() {
+  if (USE_ADMIN_MOCK) {
+    await wait();
+    return copy(mockUsers);
+  }
+
+  const response = await apiRequest("/admin/users");
+  return toList(response).map(mapUser);
+}
+
+export async function getRoles() {
+  if (USE_ADMIN_MOCK) return [...mockRoles];
+
+  const response = await apiRequest("/admin/roles");
+  return toList(response).map(roleName);
+}
+
+export async function updateUsers(changes) {
+  if (USE_ADMIN_MOCK) {
+    await wait();
+
+    changes.forEach((c) => {
+      const target = mockUsers.find((u) => u.id === c.id);
+      if (target) {
+        Object.assign(target, {
+          role: c.role,
+          status: c.status,
+        });
+      }
+    });
+
+    return {
+      succeeded: changes.map((c) => c.id),
+      failed: [],
+      notes: {},
+    };
+  }
+
+  const succeeded = [];
+  const failed = [];
+  const notes = {};
+
+  for (const c of changes) {
+    try {
+      if (c.roleChanged) {
+        const res = await apiRequest(`/admin/users/${c.id}/roles`, {
+          method: "POST",
+          body: { role: c.role },
+        });
+        if (res?.message) notes[c.id] = res.message;
+      }
+
+      if (c.statusChanged) {
+        const res = await apiRequest(`/admin/users/${c.id}`, {
+          method: "PATCH",
+          body: { status: c.status },
+        });
+        if (res?.message && !notes[c.id]) notes[c.id] = res.message;
+      }
+
+      succeeded.push(c.id);
+    } catch (err) {
+      failed.push({
+        id: c.id,
+        status: err instanceof ApiError ? err.status : 0,
+        message: err instanceof ApiError ? err.message : "Gagal menyimpan.",
+      });
+    }
+  }
+
+  return { succeeded, failed, notes };
+}
+
+export async function deleteUser(id) {
+  if (USE_ADMIN_MOCK) {
+    await wait();
+
+    const index = mockUsers.findIndex((u) => u.id === id);
+    if (index >= 0) mockUsers.splice(index, 1);
+
+    return true;
+  }
+
+  await apiRequest(`/admin/users/${id}`, {
+    method: "DELETE",
+  });
+
+  return true;
+}
+
+export async function createUser({
+  username,
+  email,
+  password,
+  confirmPassword,
+  role,
+}) {
+  if (USE_ADMIN_MOCK) {
+    await wait();
+    if (mockUsers.some((u) => u.email.toLowerCase() === email.toLowerCase())) {
+      throw new ApiError("Data tidak valid.", 422, {
+        email: ["Email sudah terdaftar."],
+      });
+    }
+    mockUsers.push({
+      id: Date.now(),
+      username,
+      email,
+      role,
+      status: "aktif",
+    });
+    return true;
+  }
+
+  return apiRequest("/admin/users", {
+    method: "POST",
+    body: {
+      username,
+      email,
+      password,
+      password_confirmation: confirmPassword,
+      role,
+    },
+  });
+}
+
+export async function setUserRole(id, role) {
+  if (USE_ADMIN_MOCK) {
+    await wait();
+
+    const target = mockUsers.find((u) => u.id === id);
+    if (target) target.role = role;
+
+    return true;
+  }
+
+  return apiRequest(`/admin/users/${id}/roles`, {
+    method: "POST",
+    body: { role },
+  });
+}
+
+const permName = (p) => (typeof p === "string" ? p : (p?.name ?? ""));
+
+const namesOf = (list) => (Array.isArray(list) ? list : []).map(permName);
+
+export async function getUsersPermissions(ids) {
+  if (!Array.isArray(ids) || ids.length === 0) {
+    return {};
+  }
+
+  if (USE_ADMIN_MOCK) {
+    await wait(150);
+
+    const result = {};
+
+    ids.forEach((id) => {
+      const user = mockUsers.find((u) => String(u.id) === String(id));
+
+      if (!user) return;
+
+      const viaRoles =
+        mockPermissionRoles.find((r) => r.name === user.role)?.permissions ??
+        [];
+
+      const direct = mockDirectPermissions[id] ?? [];
+
+      result[id] = {
+        direct: [...direct],
+        viaRoles: [...viaRoles],
+        effective: [...new Set([...direct, ...viaRoles])],
+      };
+    });
+
+    return copy(result);
+  }
+
+  const query = new URLSearchParams();
+
+  ids.forEach((id) => {
+    query.append("ids[]", String(id));
+  });
+
+  const response = await apiRequest(
+    `/admin/users/permissions?${query.toString()}`,
+  );
+
+  const data = response?.data ?? {};
+  const result = {};
+
+  Object.entries(data).forEach(([id, permission]) => {
+    result[id] = {
+      direct: namesOf(permission.direct),
+      viaRoles: namesOf(permission.via_roles),
+      effective: namesOf(permission.effective),
+    };
+  });
+
+  return result;
+}
+
+export async function getUserPermissions(id) {
+  if (USE_ADMIN_MOCK) {
+    await wait(150);
+
+    const user = mockUsers.find((u) => u.id === id);
+
+    const viaRoles =
+      mockPermissionRoles.find((r) => r.name === user?.role)?.permissions ?? [];
+
+    const direct = mockDirectPermissions[id] ?? [];
+
+    return copy({
+      direct,
+      viaRoles,
+      effective: [...new Set([...viaRoles, ...direct])],
+    });
+  }
+
+  const response = await apiRequest(`/admin/users/${id}/permissions`);
+
+  const data = response?.data ?? {};
+
+  return {
+    direct: namesOf(data.direct),
+    viaRoles: namesOf(data.via_roles),
+    effective: namesOf(data.effective),
+  };
+}
+
+export async function setUserPermissions(id, permissions) {
+  if (USE_ADMIN_MOCK) {
+    await wait();
+    mockDirectPermissions[id] = [...permissions];
+    return true;
+  }
+
+  return apiRequest(`/admin/users/${id}/permissions`, {
+    method: "POST",
+    body: { permissions },
+  });
+}
+
+const mapPermission = (p) => ({
+  id: Number(p.id ?? p.id_permission),
+  name: permName(p),
+});
+
+export async function getPermissions() {
+  if (USE_ADMIN_MOCK) {
+    await wait(200);
+    return copy(mockPermissionList);
+  }
+  const response = await apiRequest("/admin/permissions");
+  return toList(response).map(mapPermission);
+}
+
+export async function getAllPermissions() {
+  return (await getPermissions()).map((p) => p.name);
+}
+
+const duplicateError = () =>
+  new ApiError("Data tidak valid.", 422, { name: ["Permission sudah ada."] });
+
+export async function createPermission(name) {
+  if (USE_ADMIN_MOCK) {
+    await wait();
+    if (mockPermissionList.some((p) => p.name === name)) throw duplicateError();
+    mockPermissionList.push({ id: Date.now(), name });
+    return true;
+  }
+  return apiRequest("/admin/permissions", { method: "POST", body: { name } });
+}
+
+export async function updatePermission(id, name) {
+  if (USE_ADMIN_MOCK) {
+    await wait();
+    if (mockPermissionList.some((p) => p.id !== id && p.name === name))
+      throw duplicateError();
+    const target = mockPermissionList.find((p) => p.id === id);
+    if (target) target.name = name;
+    return true;
+  }
+  return apiRequest(`/admin/permissions/${id}`, {
+    method: "PATCH",
+    body: { name },
+  });
+}
+
+export async function deletePermission(id) {
+  if (USE_ADMIN_MOCK) {
+    await wait();
+    const index = mockPermissionList.findIndex((p) => p.id === id);
+    if (index >= 0) mockPermissionList.splice(index, 1);
+    return true;
+  }
+  await apiRequest(`/admin/permissions/${id}`, { method: "DELETE" });
+  return true;
+}
+
+const API_ORIGIN = API_BASE_URL ? new URL(API_BASE_URL).origin : "";
+
+const toMediaUrl = (value) => {
+  if (!value) return null;
+  if (/^(https?:|data:|blob:)/.test(value)) return value;
+  return `${API_ORIGIN}/storage/${String(value).replace(/^\/?(storage\/)?/, "")}`;
+};
+
+const toId = (value) => Number(value);
+
+const mapCategory = (c) => ({
+  id: toId(c.id_kategori ?? c.id),
+  name: c.nama_kategori ?? c.nama ?? c.name,
+});
+
+const mapGame = (g) => ({
+  id: toId(g.id_game ?? g.id),
+  name: g.nama_game ?? g.nama ?? g.name,
+  avatar: g.avatar_url ?? toMediaUrl(g.avatar),
+  categoryIds: (g.kategoris ?? g.categories ?? g.kategori ?? []).map((c) =>
+    toId(c.id_kategori ?? c.id ?? c),
+  ),
+});
+
+export async function getCategories() {
+  if (USE_GAME_MOCK) {
+    await wait();
+    return copy(mockCategories);
+  }
+  const response = await apiRequest("/admin/categories");
+  return toList(response).map(mapCategory);
+}
+
+export async function createCategory(name) {
+  if (USE_GAME_MOCK) {
+    await wait();
+    if (
+      mockCategories.some((c) => c.name.toLowerCase() === name.toLowerCase())
+    ) {
+      throw new ApiError("Data tidak valid.", 422, {
+        name: ["Kategori sudah ada."],
+      });
+    }
+    mockCategories.push({ id: Date.now(), name });
+    return true;
+  }
+  return apiRequest("/admin/categories", {
+    method: "POST",
+    body: { nama_kategori: name },
+  });
+}
+
+export async function updateCategory(id, name) {
+  if (USE_GAME_MOCK) {
+    await wait();
+    if (
+      mockCategories.some(
+        (c) => c.id !== id && c.name.toLowerCase() === name.toLowerCase(),
+      )
+    ) {
+      throw new ApiError("Data tidak valid.", 422, {
+        name: ["Kategori sudah ada."],
+      });
+    }
+    const target = mockCategories.find((c) => c.id === id);
+    if (target) target.name = name;
+    return true;
+  }
+  return apiRequest(`/admin/categories/${id}`, {
+    method: "PATCH",
+    body: { nama_kategori: name },
+  });
+}
+
+export async function deleteCategory(id) {
+  if (USE_GAME_MOCK) {
+    await wait();
+    const index = mockCategories.findIndex((c) => c.id === id);
+    if (index >= 0) mockCategories.splice(index, 1);
+    return true;
+  }
+  await apiRequest(`/admin/categories/${id}`, { method: "DELETE" });
+  return true;
+}
+
+export async function getGames() {
+  if (USE_GAME_MOCK) {
+    await wait();
+    return copy(mockGames);
+  }
+  const response = await apiRequest("/admin/games");
+  return toList(response).map(mapGame);
+}
+
+const buildGameForm = ({ name, avatarFile, categoryIds }) => {
+  const form = new FormData();
+  form.append("nama_game", name);
+  if (avatarFile) form.append("avatar", avatarFile);
+  categoryIds.forEach((id) => form.append("category_ids[]", String(id)));
+  return form;
+};
+
+export async function createGame(values) {
+  if (USE_GAME_MOCK) {
+    await wait();
+    mockGames.push({
+      id: Date.now(),
+      name: values.name,
+      avatar: values.avatarFile ? URL.createObjectURL(values.avatarFile) : null,
+      categoryIds: values.categoryIds,
+      status: "aktif",
+      used: false,
+    });
+    return true;
+  }
+  return apiRequest("/admin/games", {
+    method: "POST",
+    body: buildGameForm(values),
+  });
+}
+
+export async function updateGame(id, values) {
+  if (USE_GAME_MOCK) {
+    await wait();
+    const target = mockGames.find((g) => g.id === id);
+    if (target) {
+      Object.assign(target, {
+        name: values.name,
+        categoryIds: values.categoryIds,
+        status: values.status,
+      });
+      if (values.avatarFile)
+        target.avatar = URL.createObjectURL(values.avatarFile);
+    }
+    return true;
+  }
+  const form = buildGameForm(values);
+  form.append("_method", "PATCH");
+  return apiRequest(`/admin/games/${id}`, { method: "POST", body: form });
+}
+
+export async function deleteGame(id) {
+  if (USE_GAME_MOCK) {
+    await wait();
+    const target = mockGames.find((g) => g.id === id);
+    if (target?.used) {
+      throw new ApiError(
+        "Game sudah digunakan turnamen dan tidak dapat dihapus.",
+        409,
+      );
+    }
+    const index = mockGames.findIndex((g) => g.id === id);
+    if (index >= 0) mockGames.splice(index, 1);
+    return true;
+  }
+  await apiRequest(`/admin/games/${id}`, { method: "DELETE" });
+  return true;
+}
+
+const roleDuplicate = () =>
+  new ApiError("Data tidak valid.", 422, { name: ["Role sudah ada."] });
+
+export async function getRolesWithPermissions() {
+  if (USE_ADMIN_MOCK) {
+    await wait();
+    return copy(mockRoleList);
+  }
+  const response = await apiRequest("/admin/roles");
+
+  return toList(response).map((r) => ({
+    id: Number(r.id),
+    name: roleName(r),
+    permissions: (r.permissions ?? []).map(permName),
+  }));
+}
+
+export async function createRole(name) {
+  if (USE_ADMIN_MOCK) {
+    await wait();
+    if (mockRoleList.some((r) => r.name.toLowerCase() === name.toLowerCase()))
+      throw roleDuplicate();
+    mockRoleList.push({ id: Date.now(), name, permissions: [] });
+    return { id: null };
+  }
+  const response = await apiRequest("/admin/roles", {
+    method: "POST",
+    body: { name },
+  });
+  const data = response?.data ?? response;
+  return { id: data?.id ? Number(data.id) : null };
+}
+
+export async function updateRoleName(id, name) {
+  if (USE_ADMIN_MOCK) {
+    await wait();
+    if (
+      mockRoleList.some(
+        (r) => r.id !== id && r.name.toLowerCase() === name.toLowerCase(),
+      )
+    ) {
+      throw roleDuplicate();
+    }
+    const target = mockRoleList.find((r) => r.id === id);
+    if (target) target.name = name;
+    return true;
+  }
+  return apiRequest(`/admin/roles/${id}`, { method: "PATCH", body: { name } });
+}
+
+export async function setRolePermissions(id, permissions) {
+  if (USE_ADMIN_MOCK) {
+    await wait();
+    const target = mockRoleList.find((r) => r.id === id);
+    if (target) target.permissions = [...permissions];
+    return true;
+  }
+  return apiRequest(`/admin/roles/${id}/permissions`, {
+    method: "POST",
+    body: { permissions },
+  });
+}
+
+export async function deleteRole(id) {
+  if (USE_ADMIN_MOCK) {
+    await wait();
+    const index = mockRoleList.findIndex((r) => r.id === id);
+    if (index >= 0) mockRoleList.splice(index, 1);
+    return true;
+  }
+  await apiRequest(`/admin/roles/${id}`, { method: "DELETE" });
+  return true;
+}
+
+const fileName = (path) => (path ? String(path).split("/").pop() : "");
+const mediaOf = (url, path) => url ?? toMediaUrl(path);
+
+export async function getAdminSubmissions() {
+  const url = "/admin/pengajuan-turnamen";
+  const first = await apiRequest(url);
+  const receivedAt = Date.now();
+  setPriorityLimitText(first?.meta?.teks_batas_verifikasi);
+  const rows = [...toList(first)];
+
+  const lastPage = Math.min(Number(first?.data?.last_page) || 1, 20);
+  if (lastPage > 1) {
+    const rest = await Promise.all(
+      Array.from({ length: lastPage - 1 }, (_, i) =>
+        apiRequest(`${url}?page=${i + 2}`),
+      ),
+    );
+    rest.forEach((r) => rows.push(...toList(r)));
+  }
+
+  return rows.map((s) => ({
+    id: Number(s.id_pengajuan),
+    name: s.nama_turnamen ?? "-",
+    tag: s.game?.kategoris?.[0]?.nama_kategori ?? "",
+    organizer:
+      s.nama_penyelenggara ??
+      s.player?.user?.username ??
+      s.player?.username ??
+      "-",
+    agencyName: s.nama_instansi ?? "",
+    agencyPhone: s.nomor_instansi ?? "",
+    createdAt: s.created_at ?? "",
+
+    resubmittedAt: s.diajukan_ulang_pada ?? null,
+    status: s.status ?? "",
+    deadline: s.batas_verifikasi ?? null,
+    overdue: s.melewati_batas === true,
+    secondsLeft: s.sisa_detik == null ? null : Number(s.sisa_detik),
+    receivedAt,
+  }));
+}
+
+export async function getAdminLockStatus() {
+  const res = await apiRequest("/admin/status-kunci");
+  const d = res?.data ?? {};
+  const sub = d.pengajuan_turnamen ?? {};
+  const cancel = d.pembatalan_turnamen ?? {};
+  return {
+    locked: d.terkunci === true,
+    submissionLateIds: (sub.terlambat ?? []).map((t) => Number(t.id_pengajuan)),
+    cancellationLateIds: (cancel.terlambat ?? []).map((t) =>
+      Number(t.id_pengajuan_pembatalan),
+    ),
+    submissionLimitText: sub.teks_batas_verifikasi ?? "",
+    cancellationLimitText: cancel.teks_batas_verifikasi ?? "",
+  };
+}
+
+export async function getAdminSubmissionDetail(id) {
+  const response = await apiRequest(`/admin/pengajuan-turnamen/${id}`);
+  return mapAdminSubmissionDetail(response?.data ?? response);
+}
+
+export function mapAdminSubmissionDetail(d = {}) {
+  const pay = d.pembayaran ?? {};
+  const fee = d.pendanaan ?? {};
+
+  return {
+    id: Number(d.id_pengajuan),
+    name: d.nama_turnamen ?? "-",
+    organizer: d.nama_penyelenggara ?? d.player?.user?.username ?? "-",
+    submitterUsername: d.player?.user?.username || "-",
+    agencyName: d.nama_instansi ?? "",
+    agencyPhone: d.nomor_instansi ?? "",
+    organizerPhone: d.nomor_telepon_penyelenggara ?? "",
+    status: d.status ?? "",
+    createdAt: d.created_at ?? "",
+    resubmittedAt: d.diajukan_ulang_pada ?? null,
+    posterUrl: mediaOf(d.poster_url, d.poster),
+    game: d.game?.nama_game ?? "-",
+    type: String(d.tipe_turnamen ?? "").toLowerCase(),
+    province: d.kota?.provinsi?.nama_provinsi ?? "",
+    city: d.kota?.nama_kota ?? "",
+    address: d.deskripsi_lokasi ?? "",
+    minRoster: d.min_roster ?? "",
+    maksRoster: d.maks_roster ?? "",
+    slot: d.slot ?? "",
+    closeDate: d.jadwal_pendaftaran_tutup ?? "",
+    matchDate: d.jadwal_main ?? "",
+    description: d.deskripsi_turnamen ?? "",
+    prize: d.total_hadiah,
+    hadiahLainnya: (d.hadiah_lainnya ?? []).map((h) => ({
+      nama_hadiah: h.nama_hadiah ?? "",
+      keterangan: h.keterangan ?? "",
+    })),
+    funding: (d.sumber_pendanaan ?? []).map((s) => s.nama_sumber ?? String(s)),
+    sponsors: (d.sponsor ?? []).map((s) => ({
+      name: s.nama_sponsor,
+      contact: s.kontak_sponsor,
+    })),
+    rincian: (d.rincian ?? []).map((r) => ({
+      peruntukanDana: r.peruntukanDana ?? "",
+      keterangan: r.keterangan ?? "",
+      nominal: r.nominal,
+    })),
+    feeType: String(fee.jenis_biaya ?? d.jenis_biaya ?? "").toLowerCase(),
+    fee: fee.biaya_pendaftaran,
+
+    paymentMethod: String(pay.metode_pembayaran ?? "").toLowerCase(),
+    qrisUrl: mediaOf(pay.qris_url, pay.qris),
+    qrisName: fileName(pay.qris),
+    account: pay.no_rekening ?? "",
+
+    ktpUrl: mediaOf(d.ktp_url, d.ktp),
+    ktpName: fileName(d.ktp) || "ktp",
+  };
+}
+
+export const approveSubmission = (id) =>
+  apiRequest(`/admin/pengajuan-turnamen/${id}/approve`, { method: "POST" });
+
+export const rejectSubmission = (id, alasan) =>
+  apiRequest(`/admin/pengajuan-turnamen/${id}/reject`, {
+    method: "POST",
+    body: { alasan_admin: alasan },
+  });
+
+export const requestRevision = (id, alasan) =>
+  apiRequest(`/admin/pengajuan-turnamen/${id}/revision`, {
+    method: "POST",
+    body: { alasan_admin: alasan },
+  });
+
+export const releaseSubmission = (id) =>
+  apiRequest(`/admin/pengajuan-turnamen/${id}/release`, { method: "POST" });
