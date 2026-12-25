@@ -144,3 +144,11 @@
     font-size: 11px;
   }
 }
+
+.pp-trophies + .tw-box {
+  padding: 18px 24px 24px;
+}
+
+.pm-card .pp-trophies + .tw-box {
+  padding: 0;
+}

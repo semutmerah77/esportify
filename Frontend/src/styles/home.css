@@ -634,3 +634,11 @@ article.hm-card:hover {
     min-height: 240px;
   }
 }
+
+.hm-squad-empty {
+  text-align: center;
+}
+
+.hm-squad-empty .hm-actions {
+  justify-content: center;
+}
